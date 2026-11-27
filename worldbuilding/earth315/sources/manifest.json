@@ -1,0 +1,97 @@
+{
+  "collection": "Earth315 source manuscripts",
+  "archived_on": "2026-11-27",
+  "source_count": 15,
+  "files": [
+    {
+      "path": "originals/01-CH-NG-1.docx",
+      "bytes": 16766,
+      "sha256": "e065d8bbca1b68a99ae61cd705f50033ac48917bfe9166e5e3ed218dc833bc29",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/02-CH-NG-2.docx",
+      "bytes": 16333,
+      "sha256": "a38c658bbc1bad53c152c93bfd82ecbfff2fe980a8fec3b5a21ed70b997d3169",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/03-CH-NG-3.docx",
+      "bytes": 20662,
+      "sha256": "860923f792ffb1f539a5238504b68a1afae68bec67c84e776ef2df7c1d2aafd9",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/04-CHUONG_4_NHAT_KY_NHA_VAN.docx",
+      "bytes": 38718,
+      "sha256": "853fa4f6b26fa374b769d516d3a93305df5c037377b9a937689a0d7c08cfd447",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/05-CHUONG_5_LANH_DIA_QUAI_THU.docx",
+      "bytes": 38354,
+      "sha256": "167a5e6533262ef50bbaf8d066319496ca287faf2a727b0b7b941398ed67684b",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/06-CHUONG_6_HOI_LAP_VINH_CUU_SURREAL.docx",
+      "bytes": 38450,
+      "sha256": "c5d9ad2187ef39fb79eb1d667e7e81421e2cd8442fda81b010244dde283f0197",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/07-CHUONG_7_LOI_CUOI_DEN_TOAN_NHAN_LOAI.docx",
+      "bytes": 31701,
+      "sha256": "038d7e8779301d608bf41556d63a9c189988832e38bf61fd8d6b5c54af01c49c",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/08-name.docx",
+      "bytes": 18214,
+      "sha256": "5d322d2897a0f9dfe736e6878d3037bd52e790566b485585abf088bda2173cb1",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/09-EARTH315_Full_Compilation_English.docx",
+      "bytes": 41368,
+      "sha256": "9b70a030234128b6ed4b5e5f4439ee9013564ee9031547db360fa4b3eef26c07",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/10-CHUONG_8_THAN_XAC_MAY_MOC_GIAC_MO_BAT_TU.docx",
+      "bytes": 28210,
+      "sha256": "037ce1634ec9d321ba3b5dd263153f28c21ad609e4c3d1c0623f19dd34366121",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/11-CHUONG_10_TU_THI_VUONG.docx",
+      "bytes": 29209,
+      "sha256": "ad30295fc225fec9a0233f487f5bba86264825ccc98ed76b864105cc22c23af7",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/12-CHUONG_9_GIAC_MO_KHONG_CUA_TOI.docx",
+      "bytes": 29418,
+      "sha256": "3fbed67a68c18dc52d58fffcfdad6b23593db3d9ce9daa8daeb2e7d0a94d22a4",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/13-CH-NG-11_DAM_LAY_PHAN_BOI.docx",
+      "bytes": 19157,
+      "sha256": "966f1f2b368cb075d2aef2edf49444bc6a8ee2fb524032e122a50827470b312d",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/14-NgoaiTruyen1_Mot_ngay_lam_viec.docx",
+      "bytes": 20234,
+      "sha256": "be55375f1f8a2991deeab12eba616ba250d4225c9f3dd5d16113eb03f7ac7b54",
+      "status": "historical-source"
+    },
+    {
+      "path": "originals/15-Chuong12_bay_dan.docx",
+      "bytes": 16675,
+      "sha256": "cbb25c192d30160124bf3d159331cf58e081ce5358a112330803329e59adb148",
+      "status": "historical-source"
+    }
+  ]
+}

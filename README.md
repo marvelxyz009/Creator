@@ -1,4 +1,18 @@
-# AetherForge Creator Framework
+# Creator — Ý tưởng và worldbuilding
+
+Creator là nơi lưu các ý tưởng sáng tác, thế giới hư cấu, lore và bản thảo của dự án. Mỗi thế giới có mục riêng để theo dõi quy tắc, nhân vật, niên biểu và lịch sử biên tập.
+
+## Danh mục thế giới
+
+| Dự án | Nội dung | Đọc từ đây |
+|---|---|---|
+| **Earth315** | Kinh dị ký ức, công nghệ giữ lại sự sống và xã hội sau thảm họa PX-V. | [Trang Earth315](worldbuilding/earth315/README.md) · [12 chương và ngoại truyện](worldbuilding/earth315/manuscript/vi/README.md) · [Lore](worldbuilding/earth315/canon/01-world-bible.md) |
+
+[Quy ước tổ chức kho ý tưởng](worldbuilding/README.md). Bản thảo và worldbuilding có thể đọc trực tiếp trên GitHub; những công cụ bên dưới phục vụ quy trình sáng tác khi cần.
+
+---
+
+## AetherForge Creator Framework
 
 A multi-agent framework for producing literary narrative through structured prompts, schemas, and validation — designed to resist the statistical regression to mean known as "AI smell." Inspired by [BMAD-METHOD](https://github.com/bmadcode/BMAD-METHOD)'s approach: repo-based docs, prompts, workflows; AI agents do the work inside your IDE; the framework provides validation and orchestration.
 
