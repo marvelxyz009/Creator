@@ -1,0 +1,16 @@
+# World DNA v0.8 — Living Laws
+
+## Three regions
+Lumen Root Basin (growth and living catalysis), Glasswater Expanse (imprint and charge accumulation), Still Dunes (fracture and inertial drag). A world seed determines mirrored/jittered relay, creature, obstacle and material placement; each biome has its own palette and decoration grammar. Layouts share a broad east-west region template, not an unrestricted procedural world. All required material families are present locally. The navigation solver checks access within interaction distance on a 28-unit grid, and a material solver verifies required phenomena using the starting pike or focus. The solver abstracts combat risk and does not guarantee real-time survival.
+
+## Twelve laws
+Relation is retained from the relay network. Eleven property-driven material laws: conductive transmission, memory imprint, structural fracture, regenerative growth, charge accumulation, elastic rebound, inertial drag, energy insulation, living catalysis, temporal arrest, impulse conversion. The seven new rules are defined by threshold combinations of the existing six material genes, not by material names. High-priority composite rules are evaluated before basic rules. A reaction records observation; two completed reactions confirm the law. Charge and imprint have stored state with expiration. Inertia and stasis slow movement; insulation grants nearby protection; rebound displaces nearby nonboss enemies; growth heals. A catalyst, capacitor or converter may send a signal to a compatible nearby node within 190 units. Propagation is bounded to two additional hops, with visited-node tracking; reaction damage never recursively becomes a material stimulus. No infinite loop or unlimited chain.
+
+## Two routes
+Both require disabling the two relays. Combat route: defeat the guardian. Knowledge route: confirm the two local laws, approach the sanctuary, press E; the guardian is spared. It becomes calm once both relay and knowledge requirements are met. This is a non-boss-kill route, not a guarantee of zero incidental casualties. Knowledge from previous regions is retained but the local evidence must be confirmed anew. The next expedition carries the creature genome, weapon materials, inventory, discoveries, and chronicle, and restores up to 35% max vitality. A completed route records its outcome. Three regions form the current prototype campaign; players may also start from any region. Older saves migrate into a legacy Lumen layout retaining current positions and existing material samples.
+
+## Presentation
+Region map, palette, terrain decoration, sanctuary marker, local law objectives, Codex states (unobserved, observed, verified here, recorded, elsewhere), reaction fields, transfer beams, chronicle and next-region action. Existing creature renderer, weapon delivery and skill grammar retained. No new creature asset files.
+
+## Remaining gates
+Full browser/visual/audio and performance validation, topology variation beyond shared template, deeper puzzle chains, ecology pressure and population responses, NPC/faction memory and story, production quality motion/IK.

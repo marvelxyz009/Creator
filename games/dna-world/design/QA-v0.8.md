@@ -1,0 +1,11 @@
+# v0.8 QA — World DNA
+
+## Verified in JavaScript isolates
+- 1204 deterministic region assertions, including 300 seeded layouts across all 3 biomes, repeatability, material-state validation, grid access and a two-law objective solver using starter weapons. Layout signatures differed across the 300 samples.
+- 1100 law confirmation cases (11 material laws × 100 seeds), all reproduced to confirmed state using starter pike/focus signals; 227/300 sampled regions contain at least one viable transfer source/neighbor within range. Relation separately covered by legacy combat tests.
+- 33 world integration assertions: actual weapon-driven verification of all three local objective pairs, both completion routes, preservation of guardian on restoration, route lock, region progression, genome/weapon/knowledge carry, persistence, old save migration, a two-node conversion/discharge chain and drag effect. Tests position the player and enemies directly for isolation rather than playing each map in real time.
+- Regressions: legacy engine 20/20, prior skill integration 17/17, prior matter integration 25/25; 9236 material/weapon assertions after family expansion, 52 procedural weapon-art checks. Creature renderer and skill grammar are unchanged.
+- 35 mocked DOM/UI checks over 138 simulated animation frames, no errors: start, choose biome, weapons, forge, mutation, save/load, region HUD, restoration interaction, chronicle and next-region action. All eight scripts in standalone play.html match modular source.
+
+## Open
+The local container cannot resolve raw.githubusercontent.com, so the exact final GitHub game was not played in a real Chromium session. DOM/canvas tests use mocked drawing and are not pixel, audio, FPS or complete playthrough validation. The map is a seeded variation of three curated templates, not a fully generated open world. Reachability/experiment solver does not model enemy attacks or all possible custom builds. Some visual effects reuse the existing material primitives. Ecology, NPC factions, full narrative, IK, and production performance remain open.
