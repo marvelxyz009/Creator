@@ -1,0 +1,10 @@
+# DNA World — Web Edition
+Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a living world.
+
+- [Approved Visual Genesis Lab v0.3](prototypes/genesis-v03.html): exact baseline, 3 procedural families, independent genome recombination.
+- [Game design](design/WEB-GDD.md)
+- [Implementation roadmap](design/IMPLEMENTATION.md)
+- [Play the vertical slice](index.html) (open locally after downloading this folder).
+- Run `node tests/engine.test.cjs` from this folder for engine checks once the slice files are present.
+
+No runtime AI, external images, or backend required. Preserve the baseline. The gameplay slice uses generated render assets and is not the finished game.

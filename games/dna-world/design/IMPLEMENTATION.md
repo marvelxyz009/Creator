@@ -1,0 +1,25 @@
+# Implementation roadmap / acceptance
+Work in order. Preserve approved v0.3 and add new files; do not rewrite functioning features just for novelty. Review screenshots and runtime behavior after each milestone.
+
+| ID | Task | Dependencies | Acceptance |
+|---|---|---|---|
+| DW-00 | Archive exact approved prototype + GDD | none | Git blob matches v0.3; lab runs offline |
+| DW-01 | Extract visual genome API | 00 | Seed, genes, lineage compile to same morphology; render transparent sprites from approved meshes; no pair recipes |
+| DW-02 | Fixed-step gameplay core | 01 | Deterministic combat, bounded timers, movement, aim, dodge, damage and death |
+| DW-03 | Lumen Root Basin playable | 02 | Traversable map, linked creatures, relay severing, guardian, restart, clear goal, codex evidence and success |
+| DW-04 | Genome mutation | 01–03 | Collect, inspect, accept/reject; gameplay + mesh expression change; bounded ancestry; save/reload |
+| DW-05 | Browser QA | 01–04 | Desktop keyboard/mouse, UI readable, no fatal errors, actual screenshots and automated tests, record CPU/GPU limits |
+| DW-06 | Frame registry & v0.3 migration | 01 | Stable keyed IDs, generic anchors, preserve old seeded specimens, test 100 generated morphs |
+| DW-07 | Curated 9 additional base frames | 06 | All 12 frames individually reviewed; no per-pair fusion; sensible inherited traits in ≥100 samples |
+| DW-08 | Improved pose/rig and material system | 07 | IK foot placement, wings/tentacles/hover, smooth surface connections, attack readable, LOD |
+| DW-09 | Core operators + skill DNA compiler | 02,06 | Budgeted operators, triggers, deterministic validation, visible provenance |
+| DW-10 | Weapon delivery and VFX DNA | 09 | 4 weapon classes, shared operator-based VFX/audio; distinct tactical behaviors |
+| DW-11 | Rule grammar and codex | 03,09 | At least 12 local rules; evidence, hypothesis and test; solver validation of generated objectives |
+| DW-12 | 3 procedural biomes | 11 | Traversable seeds, no unreachable required node, telegraph local laws, multiple routes |
+| DW-13 | Ecology, adaptation | 12 | Local pressure and population reaction, meaningful new opportunities; stable simulation budget |
+| DW-14 | NPC/faction & memory | 13 | Witnessed event ledger, attitudes, actual world effects, not random flavor text |
+| DW-15 | Story & endings | 14 | Restoration/symbiosis/transformation emerge from state; clear objectives, chronicle |
+| DW-16 | Infinity / Lab integration | 11–15 | Replay seed, export genome, generated rule combinations validated |
+| DW-17 | Performance/mobile/release | 05,16 | Real-device profiling, LOD, responsive touch, versioned saves, accessibility, release review |
+
+Status: DW-00 committed; DW-01–04 in vertical-slice implementation; DW-05 must report verified results honestly. DW-06 onward remain planned. New work belongs in this folder until a dedicated repository is created by the owner.
