@@ -6,3 +6,8 @@
 - 319 registry/genome/game integration assertions in JS isolate including all 144 ordered frame combinations and ancestry normalization, migration, selectable new frames, seeded encounters. Existing 20 engine assertions pass.
 - Updated game starts with any of 12 frames, selects six distinct normal enemy frames by seed and a recombined guardian, and migrates v0.4 saves. Full real browser game pass, GPU/FPS, IK, mesh intersection and art QA remain open. Finite geometry is not proof of aesthetic or anatomical correctness. The new frames use shared geometry/locomotion approximations; no true underwater physics, flight, or swarm AI yet.
 - Next: DW-08 refine attachment seams, body silhouette and motion/IK; then budgeted skill DNA operators (DW-09).
+
+## v0.5.1 follow-up
+- Actual Chromium pixel regression: all 16 legacy raster comparisons identical (three original pure body plans and a migrated v0.3 hybrid, four directions each).
+- High-detail inspection uses a 720 × 588 source canvas, while gameplay and gallery keep 240 × 196 rasters. High-detail previews are not retained in the sprite LRU. Chromium interaction test passed with no page errors.
+- Added executable `node tests/biodiversity.test.cjs`: 419 assertions, including all 144 ordered combinations and 100 geometry builds. Maximum 51040 triangles in the sampled hybrids.
