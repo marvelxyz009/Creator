@@ -1,0 +1,10 @@
+# v0.10 QA — World Memory
+
+## Verified in JavaScript isolates
+- 917 memory-module assertions, including 300 seeded regional layouts (100 seeds × 3 regions), all three envoy sites reachable per layout, deterministic initialization, actual line-of-sight/witness behavior, private actions, event deduplication, bounded reputation and ledger, contracts and one-use support, regional memory carry. A 256-event long-ledger scenario retained exact local witnessed count and still recorded the public resolution.
+- 27 engine integration assertions: witnessed gifts, private/witnessed wild kills, actual material/law evidence, finite contract rewards, ecology regeneration, protective ward, material supplies, public restoration, saved reputation and migration without invented witnesses.
+- 19 v0.9 ecology integration regression assertions passed with memory disabled; existing world, ecology, visual, skill and matter source contracts preserved.
+- 62 mocked DOM/canvas UI assertions over 177 simulated animation frames, zero reported errors, including all old flows, envoy markers/prompt, contract acceptance/claim, support, journal, exit keys and faction carry. Exact equality of all ten inline scripts with their modular source in play.html was checked on the final bundle.
+
+## Open
+No real-browser playthrough performed on the final v0.10 build. The current GitHub connector supplies source into a JS isolate; the local browser previously could not fetch the raw GitHub source. UI smoke tests mock drawing and do not prove visual quality, audio, hardware performance or complete play balance. NPCs are stationary noncombat envoys with bounded authored dialogue, not autonomous agents. Faction conflict is represented by reputation and support, not territorial wars. Story/endings, multi-region simulation, animation IK, mobile controls and production QA remain open.
