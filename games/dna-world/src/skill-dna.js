@@ -1,0 +1,50 @@
+/* Shared Skill DNA grammar. Deterministic, budgeted, no per-species ability recipes. */
+function makeSkillDNA(){
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*100)/100;
+ const coreNames=["Energy","Form","Time","Stability","Mutation","Relation","Memory"];
+ const shapeNames={arc:"Crescent",beam:"Lance",radial:"Nova",chain:"Weave",self:"Aegis"};
+ const names={damage:"Rend",shield:"Ward",slow:"Still",echo:"Echo",heal:"Bloom",push:"Surge"};
+ const opBudget={damage:3,shield:2,slow:2,echo:2,heal:2,push:1};
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ function compile(g,m={},slot="Q"){
+  let v=coreNames.map((_,i)=>clamp(Number(g.genes?.[i])||0,0,100)/100);
+  let [e,f,t,s,u,r,me]=v;let trait=k=>clamp(Number(m[k])||0,0,1);
+  let scores=slot==="R"?{arc:f*.45+trait("claw")*.22,beam:e*.36+t*.28+trait("fin")*.16,radial:u*.50+trait("tentacle")*.23,chain:r*.60+trait("cluster")*.24,self:s*.78+trait("shell")*.25}:{arc:f*.62+trait("claw")*.24,beam:e*.48+t*.24+trait("fin")*.19+trait("elongation")*.09,radial:u*.47+e*.21+trait("tentacle")*.18,chain:r*.67+trait("cluster")*.23,self:-1};
+  let shape=Object.keys(scores).sort((a,b)=>scores[b]-scores[a])[0];
+  let budget=slot==="Q"?6:7;
+  let ops=shape==="self"?[]:[{kind:"damage",value:round((slot==="Q"?20:26)+e*(slot==="Q"?25:31))}];let used=ops.length?3:0;
+  let candidates=[{kind:"shield",score:s*.8+trait("shell")*.13,value:round(12+s*22),duration:round(2+s*2)},{kind:"slow",score:t*.86,value:round(.22+t*.25),duration:round(1.4+t*1.6)},{kind:"echo",score:me*.91,value:round(.23+me*.23),delay:round(.85-t*.32)},{kind:"heal",score:u*.67+trait("branch")*.16,value:round(6+u*12)},{kind:"push",score:f*.65+e*.15,value:round(25+f*32)}];
+  if(slot==="R"){for(let c of candidates)if(c.kind==="shield"||c.kind==="heal")c.score+=.18;}
+  if(shape==="self"){candidates.sort((a,b)=>b.score-a.score);candidates=candidates.filter(c=>c.kind==="shield"||c.kind==="heal");}
+  else candidates.sort((a,b)=>b.score-a.score);
+  for(let c of candidates){if(ops.length>=3||used+opBudget[c.kind]>budget||c.score<.33)continue;let {score,...op}=c;ops.push(op);used+=opBudget[c.kind];}
+  if(!ops.length){ops.push({kind:"shield",value:14,duration:2});used=2;}
+  let range=round(shape==="arc"?85+f*48:shape==="beam"?165+f*100:shape==="radial"?88+f*56:shape==="chain"?136+r*72:0);
+  let maxTargets=shape==="chain"?Math.min(4,2+Math.floor(r*3)):shape==="self"?0:shape==="beam"?3:4;
+  let main=ops.find(o=>o.kind!=="damage")||ops[0];
+  let cost=round(14+used*2.4+e*6+(slot==="R"?5:0));
+  return {version:1,slot,name:shapeNames[shape]+" "+names[main.kind],shape,range,halfAngle:round(.66+f*.37),width:round(23+f*19),jump:round(86+r*50),maxTargets,cost,cooldown:round((slot==="Q"?3.7:6.1)-t*(slot==="Q"?1.1:1.45)+used*.1),budget,used,ops,provenance:coreNames.map((name,i)=>({name,weight:Math.round(v[i]*100)})).sort((a,b)=>b.weight-a.weight).slice(0,3)};
+ }
+ function validate(k){return !!(k&&["arc","beam","radial","chain","self"].includes(k.shape)&&k.used<=k.budget&&k.ops?.length>0&&k.ops.length<=3&&k.ops.every(o=>Object.hasOwn(opBudget,o.kind)&&Number.isFinite(o.value)&&o.value>=0)&&k.ops.reduce((s,o)=>s+opBudget[o.kind],0)===k.used&&Number.isFinite(k.range)&&k.range>=0&&k.range<=300&&k.maxTargets>=0&&k.maxTargets<=4&&k.cost>0&&k.cost<=70&&k.cooldown>0);}
+ function targets(k,origin,aim,entities){
+  if(k.shape==="self")return [];
+  let a=Math.atan2(aim.y-origin.y,aim.x-origin.x),ux=Math.cos(a),uy=Math.sin(a);
+  let live=entities.filter(x=>!x.dead&&x.hp>0).slice().sort((x,y)=>dist(x,origin)-dist(y,origin)||x.id-y.id);
+  if(k.shape==="chain"){let first=live.filter(x=>dist(x,origin)<=k.range&&Math.abs(wrap(Math.atan2(x.y-origin.y,x.x-origin.x)-a))<=1.15).sort((x,y)=>dist(x,aim)-dist(y,aim)||x.id-y.id)[0];if(!first)return [];let selected=[first];while(selected.length<k.maxTargets){let prev=selected[selected.length-1],next=live.filter(x=>!selected.includes(x)&&dist(prev,x)<=k.jump).sort((x,y)=>dist(x,prev)-dist(y,prev)||x.id-y.id)[0];if(!next)break;selected.push(next);}return selected;}
+  return live.filter(x=>{let dx=x.x-origin.x,dy=x.y-origin.y,d=Math.hypot(dx,dy);if(k.shape==="radial")return d<=k.range;if(k.shape==="beam"){let along=dx*ux+dy*uy;return along>=0&&along<=k.range&&Math.abs(dx*uy-dy*ux)<=k.width*.5;}return d<=k.range&&Math.abs(wrap(Math.atan2(dy,dx)-a))<=k.halfAngle;}).slice(0,k.maxTargets);
+ }
+ // Each operator receives a bounded context. Follow-up echo does not re-enter this dispatcher.
+ const handlers={
+  damage:(op,c)=>c.selected.forEach((target,i)=>c.damage(target,op.value*(c.skill.shape==="chain"?Math.pow(.78,i):1))),
+  shield:(op,c)=>c.shield(op.value,op.duration),
+  slow:(op,c)=>c.selected.forEach(t=>c.slow(t,op.value,op.duration)),
+  echo:(op,c)=>{let d=c.skill.ops.find(x=>x.kind==="damage");if(d)c.selected.forEach((t,i)=>c.echo(t,d.value*op.value*(c.skill.shape==="chain"?Math.pow(.78,i):1),op.delay));},
+  heal:(op,c)=>c.heal(op.value),
+  push:(op,c)=>c.selected.forEach(t=>c.push(t,op.value))
+ };
+ function execute(skill,context){if(!validate(skill))throw Error("Invalid skill budget");for(let op of skill.ops)handlers[op.kind](op,{...context,skill});}
+ function describe(k){return k.ops.map(o=>o.kind==="damage"?Math.round(o.value)+" damage"+(k.shape==="chain"?" (−22% each jump)":""):o.kind==="shield"?Math.round(o.value)+" shield / "+o.duration+"s":o.kind==="slow"?Math.round(o.value*100)+"% slow / "+o.duration+"s":o.kind==="echo"?Math.round(o.value*100)+"% delayed damage":o.kind==="heal"?Math.round(o.value)+" vitality restored":Math.round(o.value)+" knockback").join(" · ");}
+ return {compile,validate,targets,execute,describe,coreNames,opBudget};
+}
+if(typeof module==="object"&&module.exports)module.exports=makeSkillDNA;else globalThis.DNASkills=makeSkillDNA();
