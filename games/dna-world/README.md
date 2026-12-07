@@ -5,11 +5,12 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Matter DNA & Weapon Delivery v0.7](design/MATTER-DNA-v0.7.md)
 - [Implementation roadmap](design/IMPLEMENTATION.md)
 - [Play the vertical slice](play.html) — download this one standalone HTML file and open with Chrome/Edge. No installation. The modular development entry point is [index.html](index.html).
-- Controls: WASD move, mouse/LMB or J strike, Q signature skill, R secondary skill, Space dodge, E interact/absorb, Esc pause. Q/R use cursor direction or character facing.
-- Tests from this folder: `node tests/engine.test.cjs`, `node tests/biodiversity.test.cjs`, `node tests/skill-dna.test.cjs`, `node tests/skill-integration.test.cjs`.
+- Controls: WASD move, mouse/LMB or J strike, Q signature skill, R secondary skill, Space dodge, E interact/absorb/sample, 1–4 switch weapons, F reforge, Esc pause. Q/R use cursor direction or character facing.
+- Tests from this folder: `node tests/engine.test.cjs`, `node tests/biodiversity.test.cjs`, `node tests/skill-dna.test.cjs`, `node tests/skill-integration.test.cjs`, `node tests/matter-dna.test.cjs`, `node tests/matter-integration.test.cjs`, `node tests/weapon-art.test.cjs`.
 
-See [v0.6 Skill DNA and Motion design](design/SKILL-DNA-v0.6.md), [v0.6 QA](design/QA-v0.6.md), [v0.5 verification and known limits](design/QA-v0.5.md) and the [v0.4 report](design/QA-v0.4.md).
+See [v0.7 QA](design/QA-v0.7.md), [v0.6 Skill DNA and Motion design](design/SKILL-DNA-v0.6.md), [v0.6 QA](design/QA-v0.6.md), [v0.5 verification and known limits](design/QA-v0.5.md) and the [v0.4 report](design/QA-v0.4.md).
 
 No runtime AI, external images, or backend required. Preserve the baseline. The gameplay slice uses generated render assets and is not the finished game.
