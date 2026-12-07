@@ -4,7 +4,7 @@
 - 3,860 material/weapon assertions: seeded repeatability, bounds, trait recombination, property-only rules, cooldown, reproducible evidence, sampling and single-use crafting.
 - 25 matter/engine integration assertions: focus discharge, memory imprint, fracture, growth healing, swept bow collision, crafting changes skills, old-save migration and persistence, mixed stress bounds.
 - Regression: legacy engine 20, skill integration 17, biodiversity 419 (100 mesh builds). Creature rendering and skill compiler code unchanged from v0.6.
-- 23 simulated DOM/UI assertions across 108 simulated frames before portrait addition: new life, keyboard and button equip, HUD update, Q/R, empty forge, material prompt, sample, forge confirmation, persistence, existing mutation preview and accept; no reported errors. Exact offline bundle source equality checked.
+- 26 simulated DOM/UI assertions across 108 simulated frames on the final bundle: new life, keyboard and button equip, HUD update, Q/R, empty forge, material prompt, sample, forge confirmation, persistence, existing mutation preview and accept, current and recombined weapon portraits; no reported errors. Exact offline bundle source equality checked. Reproducible via node tests/ui-smoke.test.cjs.
 - 24 deterministic weapon portrait checks: four forms × five base materials plus four reforging variants.
 
 ## Open / honest limitations
