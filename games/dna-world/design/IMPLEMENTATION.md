@@ -22,4 +22,4 @@ Work in order. Preserve approved v0.3 and add new files; do not rewrite function
 | DW-16 | Infinity / Lab integration | 11–15 | Replay seed, export genome, generated rule combinations validated |
 | DW-17 | Performance/mobile/release | 05,16 | Real-device profiling, LOD, responsive touch, versioned saves, accessibility, release review |
 
-Status: DW-00 committed; DW-01–04 in vertical-slice implementation; DW-05 must report verified results honestly. DW-06 onward remain planned. New work belongs in this folder until a dedicated repository is created by the owner.
+Status: DW-00–04 implemented at prototype scope. DW-05 partial: 20 deterministic engine assertions, actual-genome relation/shield/recombination smoke checks, and isolated Chromium CPU-raster test of 16 views (3 pure frames and 1 hybrid) plus one walk pose; full browser gameplay pass and GPU/device benchmarks remain open. DW-06 onward remain planned. New work belongs in this folder until a dedicated repository is created by the owner.

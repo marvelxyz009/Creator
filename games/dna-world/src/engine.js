@@ -21,7 +21,7 @@ function makeEngine(genetics){
  function rawHit(w,e,amount){if(e.dead)return;const dmg=Math.min(e.hp,amount);e.hp-=dmg;e.hit=.18;effect(w,e.x,e.y-22,"number",.65,{text:Math.round(dmg)});if(e.hp<=.001)kill(w,e);}
  function hit(w,e,amount,propagate=true){
   if(e.dead)return;
-  if(e.boss){if(w.relays.some(r=>r.active))amount*=.15;rawHit(w,e,amount);return;}
+  if(e.boss){if(w.relays.some(r=>r.active))amount=Math.min(amount*.15,Math.max(0,e.hp-1));rawHit(w,e,amount);return;}
   let relay=w.relays[e.group],targets=w.enemies.filter(o=>!o.dead&&!o.boss&&o.group===e.group&&o!==e);
   if(propagate&&relay.active&&targets.length){const before=targets.map(t=>t.hp);let shared=amount*.38;rawHit(w,e,amount-shared);targets.forEach((t,i)=>{rawHit(w,t,shared/targets.length);if(t.hp<before[i])effect(w,e.x,e.y,"link",.4,{tx:t.x,ty:t.y});});if(!relay.observed){relay.observed=true;note(w,"Observation: striking one creature changes the health of another.");}}
   else {rawHit(w,e,amount);if(!relay.active&&relay.observed&&!relay.verified){relay.verified=true;discover(w);}}
@@ -41,13 +41,15 @@ function makeEngine(genetics){
   if(input.dodge&&p.dodge<=0&&p.energy>=16){p.energy-=16;p.dodge=.83;p.invuln=.24;let a=l?Math.atan2(my,mx):p.dir;p.dx=Math.cos(a);p.dy=Math.sin(a);effect(w,p.x,p.y,"dash",.3);}
   if(p.dodge>.61){move(p,p.x+p.dx*530*dt,p.y+p.dy*530*dt);}else if(l){move(p,p.x+mx*s.speed*dt,p.y+my*s.speed*dt);}
   if(input.attack)strike(w,input.ax??p.x+Math.cos(p.dir)*100,input.ay??p.y+Math.sin(p.dir)*100);
-  if(input.pulse)strike(w,p.x,p.y,true);
+  if(input.pulse&&w.status==="playing")strike(w,p.x,p.y,true);
+  if(w.status!=="playing")return;
   if(input.interact)interact(w);
+  if(w.pending)return;
   for(let e of w.enemies){if(e.dead)continue;e.hit=Math.max(0,e.hit-dt);e.cd=Math.max(0,e.cd-dt);let d=dist(p,e),range=e.boss?94:50,speed=e.boss?73:86;
    if(e.wind>0){e.wind-=dt;if(e.wind<=0){if(d<range+20)playerHurt(w,e.boss?32:13);effect(w,e.x,e.y,"enemyhit",.35,{r:range});e.cd=e.boss?1.7:1.1;}}else if(d<range&&e.cd<=0){e.wind=e.boss?.64:.40;effect(w,e.x,e.y,"warning",e.wind,{r:range+20});}
    else if(d<(e.boss?300:225)&&d>range*.8){let dx=p.x-e.x,dy=p.y-e.y;e.dir=Math.atan2(dy,dx);move(e,e.x+dx/d*speed*dt,e.y+dy/d*speed*dt);}
   }
-  for(let echo of w.echoes){echo.wait-=dt;if(echo.wait<=0){let e=w.enemies.find(e=>e.id===echo.id&&!e.dead);if(e){rawHit(w,e,echo.amount);effect(w,e.x,e.y,"echo",.35);}}}w.echoes=w.echoes.filter(e=>e.wait>0);
+  for(let echo of w.echoes){echo.wait-=dt;if(echo.wait<=0){let e=w.enemies.find(e=>e.id===echo.id&&!e.dead);if(e){hit(w,e,echo.amount,false);effect(w,e.x,e.y,"echo",.35);}}}w.echoes=w.echoes.filter(e=>e.wait>0);
   w.effects=w.effects.filter(e=>(e.life-=dt)>0);
  }
  function serialize(w){return JSON.stringify({...w,pending:null,effects:[],echoes:[]});}

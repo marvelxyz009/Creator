@@ -26,7 +26,7 @@ function changeMode(m){mode=m;$("overlay").hidden=m==="playing";keys.clear();pre
 function attachPicture(parent,g,dir=0){try{let src=V.bake(g,dir,0),c=document.createElement("canvas");c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0);parent.prepend(c);}catch(e){console.error("Creature preview",e);}}
 function startDialog(){changeMode("start");let d=$("dialog");d.innerHTML='<div class="eyebrow">Genesis / new expedition</div><h2>Become something new.</h2><p>Choose a body plan and a tendency. The seed determines the underlying genome; your actions and the basin will change it.</p><div class="choices" id="choices"></div><div class="fields"><label>Birth tendency<select id="origin"><option value="adaptive">Adaptive · mutation</option><option value="hunter">Hunter · energy</option><option value="guardian">Guardian · stability</option></select></label><label>World seed<input id="seed" type="number" min="0" max="4294967295" value="73201"></label></div><div class="dialog-actions"><button id="cancelStart">Cancel</button><button class="primary" id="begin">Awaken →</button></div>';
  let opts=$("choices");names.forEach((n,i)=>{let btn=document.createElement("button");btn.className="choice"+(i===choice?" active":"");btn.innerHTML="<strong>"+n+"</strong><small>"+["Quadruped","Serpentine","Arthropod"][i]+"</small>";btn.onclick=()=>{choice=i;opts.querySelectorAll("button").forEach((b,j)=>b.classList.toggle("active",i===j))};opts.append(btn);attachPicture(btn,V.pure(73201,i,i));});
- $("cancelStart").disabled=!w;$("cancelStart").onclick=()=>w&&changeMode(w.status==="playing"?"playing":w.status);
+ $("cancelStart").disabled=!w;$("cancelStart").onclick=()=>{if(!w)return;if(w.status==="playing"){changeMode("playing");canvas.focus()}else endDialog();};
  $("begin").onclick=()=>{let s=Number($("seed").value);if(!Number.isFinite(s))s=73201;w=E.create(s>>>0,choice,$("origin").value);terrain=createTerrain(w.seed);try{V.bake(w.p.genome,0,0)}catch(e){console.error(e)}changeMode("playing");save();hud();canvas.focus();};
 }
 function save(){if(!w||w.pending)return;try{localStorage.setItem(saveKey,E.serialize(w));$("save").textContent="Saved";setTimeout(()=>$("save").textContent="Save",900)}catch(e){$("save").textContent="Save unavailable";}}
@@ -53,9 +53,9 @@ function hud(){if(!w)return;let p=w.p,s=E.stats(p.genome),disabled=w.relays.filt
 function sprite(e,scale,now,player=false){
  let dir=((Math.round((e.dir||0)/(Math.PI/2))%4)+4)%4,pose=player&&(keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD"))?Math.floor(now*5)%2:0;
  let image=V.request(e.genome,dir,pose);if(!image){V.request(e.genome,0,0);let c=V.colors(e.genome);circle(ctx,e.x,e.y-12,13,c.skin,c.glow,2);return}
- let h=scale*image.height/image.width;ctx.save();if(!player&&e.hit>0)ctx.filter="brightness(1.65)";if(player&&e.invuln>0)ctx.globalAlpha=.7;let bob=player?Math.sin(now*4)*1.6:Math.sin(now*2+e.id)*1.2;
+ let iw=scale*image.width/180,h=scale*image.height/180;ctx.save();if(!player&&e.hit>0)ctx.filter="brightness(1.65)";if(player&&e.invuln>0)ctx.globalAlpha=.7;let bob=player?Math.sin(now*4)*1.6:Math.sin(now*2+e.id)*1.2;
  ctx.fillStyle="#07131596";ctx.beginPath();ctx.ellipse(e.x,e.y+2,scale*.39,scale*.12,0,0,Math.PI*2);ctx.fill();
- ctx.drawImage(image,e.x-scale/2,e.y-h+10+bob,scale,h);ctx.restore();
+ ctx.drawImage(image,e.x-iw/2,e.y-h+10+bob,iw,h);ctx.restore();
 }
 function render(now){size();ctx.clearRect(0,0,W,H);if(!w){ctx.fillStyle="#17322f";ctx.fillRect(0,0,W,H);return;}camera();ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(terrain,0,0);let p=w.p;
  for(let r of w.relays){if(r.active){for(let e of w.enemies)if(!e.dead&&!e.boss&&e.group===r.id){let mid=[(r.x+e.x)/2,(r.y+e.y)/2+14];line(ctx,[[r.x,r.y],mid,[e.x,e.y]],"#61c9a829",9);line(ctx,[[r.x,r.y],mid,[e.x,e.y]],"#a0efb96a",1.5);let t=(now*.5+e.id*.2)%1;circle(ctx,r.x+(e.x-r.x)*t,r.y+(e.y-r.y)*t,2.5,"#d2ffe0");}}
