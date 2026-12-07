@@ -9,9 +9,9 @@ function makeEngine(genetics){
   genome.genes=genome.genes.map((g,i)=>clamp(g+(origin==="guardian"&&i===3?18:origin==="hunter"&&i===0?18:origin==="adaptive"&&i===4?12:0),0,100));
   const st=stats(genome),p={x:150,y:460,hp:st.hp,energy:100,genome,dir:0,attack:0,pulse:0,dodge:0,invuln:0,dx:0,dy:0};
   let relays=[{id:0,x:575,y:325,active:true,observed:false,verified:false},{id:1,x:1010,y:600,active:true,observed:false,verified:false}];
-  let enemies=[];const coords=[[520,205,0,0],[685,300,1,0],[605,450,0,0],[900,610,2,1],[1090,530,1,1],[1080,765,2,1]];
-  coords.forEach(([x,y,f,g],i)=>{let gg=genetics.pure((seed+104729*(g*3+f+1))>>>0,f,g+2);enemies.push({id:i,x,y,hp:62,maxHp:62,genome:gg,group:g,cd:.25+i*.13,wind:0,hit:0,dir:2,boss:false,dead:false});});
-  enemies.push({id:6,x:1270,y:435,hp:240,maxHp:240,genome:genetics.combine(genetics.pure(seed+998,2,1),genetics.pure(seed+424,1,3),.42),group:-1,cd:1,wind:0,hit:0,dir:2,boss:true,dead:false});
+  let enemies=[];const frameCount=genetics.frames?.length||3,offset=frameCount>3?seed%frameCount:0;const coords=[[520,205,0,0],[685,300,1,0],[605,450,0,0],[900,610,2,1],[1090,530,1,1],[1080,765,2,1]];
+  coords.forEach(([x,y,f,g],i)=>{let frame=frameCount>3?(offset+i*5)%frameCount:f;let gg=genetics.pure((seed+104729*(i+1))>>>0,frame,(g+i)%6);enemies.push({id:i,x,y,hp:62,maxHp:62,genome:gg,group:g,cd:.25+i*.13,wind:0,hit:0,dir:2,boss:false,dead:false});});
+  enemies.push({id:6,x:1270,y:435,hp:240,maxHp:240,genome:genetics.combine(genetics.pure((seed+998)>>>0,frameCount>3?(offset+7)%frameCount:2,1),genetics.pure((seed+424)>>>0,frameCount>3?(offset+10)%frameCount:1,3),.42),group:-1,cd:1,wind:0,hit:0,dir:2,boss:true,dead:false});
   return {version:1,seed,origin,p,relays,enemies,drops:[],effects:[],clock:0,status:"playing",pending:null,discoveries:[],echoes:[],log:["You awaken in Lumen Root Basin.","Reach the far sanctuary. Observe the linked life around you."],kills:0,mutations:0};
  }
  function note(w,s){w.log.unshift(s);if(w.log.length>12)w.log.length=12;}
@@ -53,7 +53,7 @@ function makeEngine(genetics){
   w.effects=w.effects.filter(e=>(e.life-=dt)>0);
  }
  function serialize(w){return JSON.stringify({...w,pending:null,effects:[],echoes:[]});}
- function restore(str){try{let w=JSON.parse(str);if(w.version!==1||!w.p||!Array.isArray(w.enemies)||w.enemies.length!==7||w.relays?.length!==2||w.p.genome.genes?.length!==7||!Number.isFinite(w.p.hp)||!Number.isFinite(w.p.x)||!Number.isFinite(w.p.y))return null;return w;}catch{return null;}}
+ function restore(str){try{let w=JSON.parse(str);if(w.version!==1||!w.p||!Array.isArray(w.enemies)||w.enemies.length!==7||w.relays?.length!==2||w.p.genome.genes?.length!==7||!Number.isFinite(w.p.hp)||!Number.isFinite(w.p.x)||!Number.isFinite(w.p.y))return null;if(genetics.migrate){for(let entity of [w.p,...w.enemies,...(w.drops||[])])entity.genome=genetics.migrate(entity.genome);}return w;}catch{return null;}}
  return {create,step,stats,hit,interact,decide,strike,serialize,restore,dist,obstacles,MAX_X,MAX_Y,coreNames};
 }
 if(typeof module==='object'&&module.exports)module.exports=makeEngine;else globalThis.makeDNAEngine=makeEngine;

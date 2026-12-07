@@ -1,7 +1,7 @@
 (function journey(){
 "use strict";
 const $=id=>document.getElementById(id),canvas=$("world"),ctx=canvas.getContext("2d"),map=$("minimap"),mctx=map.getContext("2d"),V=globalThis.DNAVisual,E=globalThis.makeDNAEngine(V),saveKey="dna-world-journal-v04";
-const names=["Vesper","Nacre","Aegis"],col=["#e6ae75","#cbd9c3","#a1bbec","#b6c9bc","#d5a3c1","#91dec3","#b7b1eb"];
+const names=V.frames.map(f=>f.name),col=["#e6ae75","#cbd9c3","#a1bbec","#b6c9bc","#d5a3c1","#91dec3","#b7b1eb"];
 let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y:0,down:false,valid:false},W=1000,H=620,D=1,cam={x:0,y:0},last=performance.now(),acc=0,lastHud=0,lastSave=0,lastBake=0,terrain=null;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));function rng(s){return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;}}
 function circle(c,x,y,r,fill,stroke=null,lw=1){c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke()}}
@@ -25,7 +25,7 @@ function screenPointer(ev){let r=canvas.getBoundingClientRect();pointer.x=ev.cli
 function changeMode(m){mode=m;$("overlay").hidden=m==="playing";keys.clear();pressed.clear();pointer.down=false;}
 function attachPicture(parent,g,dir=0){try{let src=V.bake(g,dir,0),c=document.createElement("canvas");c.width=src.width;c.height=src.height;c.getContext("2d").drawImage(src,0,0);parent.prepend(c);}catch(e){console.error("Creature preview",e);}}
 function startDialog(){changeMode("start");let d=$("dialog");d.innerHTML='<div class="eyebrow">Genesis / new expedition</div><h2>Become something new.</h2><p>Choose a body plan and a tendency. The seed determines the underlying genome; your actions and the basin will change it.</p><div class="choices" id="choices"></div><div class="fields"><label>Birth tendency<select id="origin"><option value="adaptive">Adaptive · mutation</option><option value="hunter">Hunter · energy</option><option value="guardian">Guardian · stability</option></select></label><label>World seed<input id="seed" type="number" min="0" max="4294967295" value="73201"></label></div><div class="dialog-actions"><button id="cancelStart">Cancel</button><button class="primary" id="begin">Awaken →</button></div>';
- let opts=$("choices");names.forEach((n,i)=>{let btn=document.createElement("button");btn.className="choice"+(i===choice?" active":"");btn.innerHTML="<strong>"+n+"</strong><small>"+["Quadruped","Serpentine","Arthropod"][i]+"</small>";btn.onclick=()=>{choice=i;opts.querySelectorAll("button").forEach((b,j)=>b.classList.toggle("active",i===j))};opts.append(btn);attachPicture(btn,V.pure(73201,i,i));});
+ let opts=$("choices");names.forEach((n,i)=>{let btn=document.createElement("button");btn.className="choice"+(i===choice?" active":"");btn.innerHTML="<strong>"+n+"</strong><small>"+V.frames[i].locomotion+"</small>";btn.onclick=()=>{choice=i;opts.querySelectorAll("button").forEach((b,j)=>b.classList.toggle("active",i===j))};opts.append(btn);attachPicture(btn,V.pure(73201,i,i%6));});
  $("cancelStart").disabled=!w;$("cancelStart").onclick=()=>{if(!w)return;if(w.status==="playing"){changeMode("playing");canvas.focus()}else endDialog();};
  $("begin").onclick=()=>{let s=Number($("seed").value);if(!Number.isFinite(s))s=73201;w=E.create(s>>>0,choice,$("origin").value);terrain=createTerrain(w.seed);try{V.bake(w.p.genome,0,0)}catch(e){console.error(e)}changeMode("playing");save();hud();canvas.focus();};
 }
