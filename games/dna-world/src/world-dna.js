@@ -1,0 +1,40 @@
+/* Seeded region templates, reachability validation and knowledge-route objective. */
+function makeWorldDNA(){
+ const width=1440,height=920,step=28;
+ const biomes=[
+  {id:"lumen",name:"Lumen Root Basin",subtitle:"Region 01 · Symbiotic field",theme:{ground:"#1a3932",edge:"#0c2424",path:"#9ab184",stone:"#426b57",accent:"#8ce1aa"},required:["growth","catalysis"],families:["lattice","imprint","shale","root","catalyst","converter","root","catalyst","lattice","rebound"],flavor:"Living conduits carry energy through root and crystalline structures. Restore the sanctuary or break the guardian."},
+  {id:"glasswater",name:"Glasswater Expanse",subtitle:"Region 02 · Memory field",theme:{ground:"#263842",edge:"#151f38",path:"#91afc9",stone:"#52687d",accent:"#b3c8f7"},required:["imprint","capacitor"],families:["lattice","imprint","shale","root","capacitor","stasis","capacitor","imprint","converter","insulator"],flavor:"The glass remembers energy and impact. Stored charge can awaken neighboring structures."},
+  {id:"stilldunes",name:"Still Dunes",subtitle:"Region 03 · Inertial field",theme:{ground:"#42362b",edge:"#211e2b",path:"#c2a782",stone:"#79624e",accent:"#f1c58a"},required:["fracture","inertia"],families:["lattice","imprint","shale","root","inertia","rebound","insulator","inertia","shale","converter"],flavor:"Dense and elastic matter redirects force. Experiment with momentum, drag and brittle structures."}
+ ];
+ const familyForRule={conductance:"lattice",imprint:"imprint",fracture:"shale",growth:"root",capacitor:"capacitor",rebound:"rebound",inertia:"inertia",insulation:"insulator",catalysis:"catalyst",stasis:"stasis",conversion:"converter"};
+ const ruleAction={conductance:3,imprint:1,fracture:1,growth:3,capacitor:3,rebound:1,inertia:1,insulation:3,catalysis:3,stasis:3,conversion:1};
+ function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
+ function hash(seed,i){return (Math.imul(seed>>>0,1664525)+Math.imul(i+1,1013904223))>>>0;}
+ const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ function region(seed,id="lumen",legacy=false){
+  let index=biomes.findIndex(b=>b.id===id);if(index<0)throw Error("Unknown biome");let b=biomes[index],rs=hash(seed,index),r=rng(rs),flip=legacy?1:r()<.5?-1:1,j=n=>Math.round((r()-.5)*2*n),point=(x,y)=>({x,y:460+(y-460)*flip});
+  const spawn={x:150,y:460},guardian=legacy?{x:1270,y:435}:point(1270,430+j(34)),sanctuary={x:1320,y:guardian.y};
+  let relays=legacy?[{x:575,y:325},{x:1010,y:600}]:[point(560+j(30),320+j(30)),point(1000+j(30),610+j(30))];
+  let enemies=[[520,205],[685,300],[605,450],[900,610],[1090,530],[1080,765]].map(([x,y],i)=>({...legacy?{x,y}:point(x+j(30),y+j(30)),group:i<3?0:1}));
+  const reserved=[spawn,guardian,sanctuary,...relays,...enemies],old=[[298,358,"lattice"],[275,555,"imprint"],[470,495,"shale"],[440,610,"root"],[750,560,"lattice"],[753,298,"imprint"],[1155,320,"shale"],[1190,580,"root"]];
+  let slots=[[410,202],[690,730],[890,235],[1100,700],[225,655],[825,460],[340,780],[1180,170],[730,150],[925,800],[495,785],[1170,790]];
+  let obstacles=(legacy?slots.slice(0,6):slots.slice(0,8+Math.floor(r()*5))).map(([x,y],i)=>legacy?{x,y,r:[55,58,48,52,40,32][i]}:{...point(x+j(25),y+j(25)),r:27+Math.floor(r()*30)}).filter(o=>legacy||reserved.every(q=>d(o,q)>o.r+55));
+  let sites=legacy?old.map(s=>s.slice()):[];
+  const familyList=legacy?b.families.filter(f=>!["lattice","imprint","shale","root"].includes(f)):b.families;
+  // Seeded jitter + greedy placement, guaranteed accessible separation. First cluster provides a transfer partner.
+  const anchors=[[320,355],[415,355],[310,550],[460,530],[690,410],[785,410],[985,340],[1080,340],[1160,565],[1230,640],[395,300],[870,560],[1130,225],[635,620],[1030,765],[550,745]];
+  for(let f of familyList){let chosen=null;function valid(q){return q.x>=220&&q.x<=1260&&q.y>=105&&q.y<=810&&obstacles.every(o=>d(o,q)>=o.r+48)&&reserved.every(a=>d(a,q)>=64)&&sites.every(a=>d({x:a[0],y:a[1]},q)>=74);}
+    for(let attempt=0;attempt<anchors.length*3&&!chosen;attempt++){let i=attempt%anchors.length,[x,y]=anchors[i],q=point(x+j(12+Math.floor(attempt/anchors.length)*7),y+j(12+Math.floor(attempt/anchors.length)*7));if(valid(q))chosen=q;}
+    if(!chosen)for(let y=120;y<810&&!chosen;y+=40)for(let x=240;x<1240&&!chosen;x+=40){let q={x,y};if(valid(q))chosen=q;}
+    if(!chosen)throw Error("No site slot");sites.push([chosen.x,chosen.y,f]);
+  }
+  return {version:1,id,index,seed:rs,legacy,name:b.name,subtitle:b.subtitle,theme:{...b.theme},required:[...b.required],flavor:b.flavor,spawn,guardian,sanctuary,relays,obstacles,enemies,sites};
+ }
+ function reachable(reg){let cols=Math.floor(width/step),rows=Math.floor(height/step),key=(x,y)=>y*cols+x,pass=(x,y)=>{let q={x:x*step+step/2,y:y*step+step/2};return q.x>=24&&q.x<=width-24&&q.y>=24&&q.y<=height-24&&reg.obstacles.every(o=>d(o,q)>o.r+18)};let sx=Math.floor(reg.spawn.x/step),sy=Math.floor(reg.spawn.y/step),seen=new Set(),queue=[];if(pass(sx,sy)){seen.add(key(sx,sy));queue.push([sx,sy]);}for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy,k=key(a,b);if(a>=0&&a<cols&&b>=0&&b<rows&&!seen.has(k)&&pass(a,b)){seen.add(k);queue.push([a,b]);}}}return point=>queue.some(([x,y])=>d(point,{x:x*step+step/2,y:y*step+step/2})<52);}
+ function validate(reg){if(!reg||!biomes.some(b=>b.id===reg.id)||reg.relays?.length!==2||reg.enemies?.length!==6||!Array.isArray(reg.obstacles)||!Array.isArray(reg.sites))return false;let access=reachable(reg);return [reg.spawn,reg.sanctuary,reg.guardian,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))].every(access)&&reg.required.every(k=>reg.sites.some(s=>s[2]===familyForRule[k])&&ruleAction[k]!==undefined);}
+ function next(id){let i=biomes.findIndex(b=>b.id===id);return biomes[i+1]?.id||null;}
+ function canRestore(w){return !!(w.region&&w.relays.every(r=>!r.active)&&w.region.required.every(k=>w.matter.evidence[k]?.confirmed));}
+ function solveMaterial(M,reg,genome={genes:[22,22,22,22,22,22,22]}){let w=M.newWorld(reg.seed,reg.sites),weapons=M.starter(reg.seed),confirmed=[];for(let rule of reg.required){let n=w.nodes.find(n=>n.material.family===familyForRule[rule]),signal=M.stimulus(genome,weapons[ruleAction[rule]]);for(let i=0;i<8&&!w.evidence[rule]?.confirmed;i++){M.react(w,n,signal);M.tick(w,Math.max(.5,n.cooldown+.08));}if(w.evidence[rule]?.confirmed)confirmed.push(rule);}return confirmed;}
+ return {biomes,region,validate,reachable,next,canRestore,ruleAction,familyForRule,solveMaterial};
+}
+if(typeof module==="object"&&module.exports)module.exports=makeWorldDNA;else globalThis.DNAWorld=makeWorldDNA();
