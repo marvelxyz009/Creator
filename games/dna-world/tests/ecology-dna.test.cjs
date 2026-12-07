@@ -1,0 +1,15 @@
+const fs=require('node:fs'),path=require('node:path');const scope={},doc={createElement:()=>({getContext:()=>({})})};new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
+function ecologicalChecks(V,S,M,W,C,mk){
+ const E=mk(V,S,M,W,C);let n=0;const ok=(x,msg)=>{if(!x)throw Error(msg);n++};let results={cases:0,maxPopulation:0,births:0,hunts:0,deaths:0,adaptations:0};
+ for(let i=0;i<60;i++)for(let b of W.biomes){let seed=i*104729+41,w=E.create(seed,i%12,"adaptive",b.id);ok(C.validate(w)&&C.living(w).length===8,"valid initialized community "+b.id+"/"+i);ok(new Set(C.living(w).map(e=>e.eco.role)).size===3,"role diversity");ok(E.serialize(w)===E.serialize(E.create(seed,i%12,"adaptive",b.id)),"deterministic start");ok(E.restore(E.serialize(w))!==null,"save roundtrip");}
+ function simulation(seed,biome,seconds){let w=E.create(seed,seed%12,"adaptive",biome);w.p.x=48;w.p.y=48;const move=(w,e,x,y)=>{let nx=Math.max(24,Math.min(1416,x)),ny=Math.max(24,Math.min(896,y));for(let o of w.region.obstacles){let dx=nx-o.x,dy=ny-o.y,d=Math.hypot(dx,dy),r=o.r+16;if(d<r){if(d<.01){nx=o.x+r;ny=o.y;}else{nx=o.x+dx/d*r;ny=o.y+dy/d*r;}}}e.x=nx;e.y=ny;};
+ const hooks={naturalDeath(e,cause){if(e.dead)return;e.dead=true;e.hp=0;C.death(w,e,cause);},effect(){},hurtPlayer(){}};
+ for(let j=0;j<seconds*2;j++){if(j%30===0){let a=C.living(w).find(e=>e.eco.role!=="hunter");if(a)C.onHit(w,a,30,j%60===0?"impact":"energy");}C.tick(w,.5,V,hooks);for(let e of C.living(w))C.moveActor(w,e,.5,move);if(j%10===0){ok(C.validate(w),"bounded sim state");ok(C.living(w).length<=C.cap,"population cap");results.maxPopulation=Math.max(results.maxPopulation,C.living(w).length);}}
+ return w;}
+ for(let i=0;i<12;i++)for(let b of W.biomes){let w=simulation(123+i*77,b.id,120),r=C.summary(w);results.cases++;results.births+=r.births;results.hunts+=r.hunts;results.deaths+=r.naturalDeaths;results.adaptations+=r.adaptations;ok(C.validate(w),"valid final state");ok(r.population<=C.cap&&r.resources>=0&&r.resources<=100,"summary bounds");}
+ let a=simulation(273,"lumen",30),b=simulation(273,"lumen",30);ok(JSON.stringify(a)===JSON.stringify(b),"deterministic accelerated replay");
+ let w=E.create(42,0),g=C.living(w).find(e=>e.eco.role==="grazer"),mate=C.living(w).find(e=>e!==g&&e.eco.role==="grazer");g.x=300;g.y=750;mate.x=365;mate.y=750;for(let e of [g,mate]){e.eco.age=30;e.eco.reserve=90;e.eco.birthCD=0;}let child=C.birth(w,g,mate,V);ok(child&&child.genome.lineage.generation===1&&w.ecology.births===1,"offspring lineage");ok(g.eco.reserve===70&&!C.birth(w,g,mate,V),"birth resource cost");
+ for(let i=0;i<8;i++){g.eco.adaptCD=0;C.onHit(w,g,40,"energy");C.adapt(w,g,V);}ok(g.eco.resistance.energy===.20,"adaptation capped");ok(g.genome.genes.every(v=>v>=0&&v<=100),"genetic bounds");
+ return {assertions:n,...results};
+}
+console.log(ecologicalChecks(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/engine.js')));

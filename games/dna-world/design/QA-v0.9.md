@@ -1,0 +1,11 @@
+# v0.9 QA — Living Ecosystem
+
+## Verified in JS test isolates
+- 2549 reproducible ecology assertions: 180 initialized communities (60 seeds × three regions), initial role diversity, determinism and save roundtrip; 36 accelerated 120-second local ecology runs; deterministic replay, offspring inheritance and resistance cap. In the 36 runs: 179 births, 75 successful hunts, 82 natural deaths and 218 adaptations; sampled maximum wild population 14/14. These are aggregate simulation events, not player telemetry.
+- 19 integration assertions through the actual engine, including peaceful inheritance, donation persistence, pressure-driven adaptation, depletion from harvesting, player versus natural mortality, old-save migration and regional carry. The 180-second 60-Hz engine test produced 8 births, 3 successful hunts, 4 natural deaths and 12 remaining wild organisms.
+- 33 v0.8 world integration regression assertions passed with ecology disabled, preserving the original simulation contract.
+- 44 mocked DOM/canvas UI checks across 159 simulated animation frames, zero reported errors. Tests cover the prior flows plus ecosystem HUD, nearby inspection, energy sharing and peaceful mutation acceptance. All nine inline scripts in play.html equal the modular sources.
+- Earlier v0.8 map generation and material tests still apply to unchanged world/matter modules. Creature renderer, skill grammar and material rules were not rewritten.
+
+## Open
+Local Chromium is installed but the container cannot resolve raw.githubusercontent.com; final committed v0.9 was not exercised in a real browser in this iteration. UI tests mock drawing, so they cannot establish actual FPS, render quality, input latency, audio or end-to-end play balance. Population is capped local simulation with simplified steering and a single active region; previous regions are snapshots. Warden and guardian combat remain scripted encounter roles. Food-chain balance, extinction/recovery, full IK and broader narrative still need validation.

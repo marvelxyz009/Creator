@@ -1,0 +1,22 @@
+# Ecology DNA v0.9 — Living Ecosystem
+
+## Design and runtime
+The active region retains the seven original encounter slots (six linked wardens and the guardian), and begins with eight independently generated wild organisms. Three ecological roles are inferred from the same seven core genes, not from a body-frame name: grazers forage, hunters seek prey when hungry, symbionts share energy. A wild creature's phenotype still comes from the approved genome renderer. Genes affect metabolic consumption, foraging capacity, locomotion, resilience and attack. The ecology is deterministic from region seed and persisted RNG state.
+
+The physiology and intent layer updates at 2 Hz; normal movement is integrated at the gameplay timestep. Wild creatures may flee, wander, forage, hunt, share or challenge the player after provocation. Local obstacle avoidance uses steering plus the existing collision resolver, not global AI pathfinding. Warden/guardian encounters retain their existing combat and relay mechanics. Total living wild fauna is capped at 14, in addition to the seven original encounter slots. Dead wild actors are pruned, DNA drops capped at 36, effects remain bounded. Distant wild sprites use idle poses and a fixed direction to reduce bake requests.
+
+## Resources and pressure
+Every material node has a nutrient reserve, capacity and regeneration rate derived from its Growth gene. Feeding consumes finite reserves; harvest depletes them, energetic growth/catalysis replenishes them, damaging reactions deplete them. The player accumulates disturbance via damage, kills and extraction, while nonviolent support and time reduce it. Disturbance slows regeneration and high pressure inhibits breeding. It is a local proxy for ecological damage, not a fully simulated food web or chemistry system.
+
+Predators can kill prey; natural deaths do not increment player kill counts. Nearby nutrient reserves receive a small recycling bonus, and DNA drops can be collected. Symbionts transfer a bounded amount of reserve to hungry neighbors. Reproduction requires two nearby, mature, well-fed compatible-role adults, available safe placement and a population slot. The same genome recombination system produces the offspring, with bounded variation and some inherited resistance. Each birth spends 20 reserve per parent and imposes a 32-second cooldown.
+
+Repeated player impact/energy damage raises exposure pressure. Surviving organisms can alter Stability, Form/Relation and Time with an adaptation cooldown; each matching resistance step is 5%, capped at 20% per channel. Wild movement pace is influenced by Time, and genome changes invalidate prior skill/visual expression. Warden combat speed remains based on the existing encounter rules. Not an immunity mechanic or a global hard counter. New offspring inherit only a fraction of parent resistance. Diet remains fixed for a living adult; offspring derive a role from the new genome.
+
+## Symbiotic imprint
+G (or the sidebar action) shares 12 player energy, restores up to 18 of the nearby wild organism's reserve, improves trust by 38 percentage points and reduces hostility. Gifts have a cooldown. At 76% trust an undonated organism offers a 28%-donor genome recombination. The existing preview shows resulting body, stats and Q/R abilities; accept consumes up to 16 additional energy, the donor survives and cannot donate again. Rejecting does not consume the imprint. An aggression event may reduce trust; this is not pet ownership or capture.
+
+## Consequence and persistence
+Population, reserves, hostility, genealogy, ecological counters and RNG persist in local saves. Previous save formats acquire an initial wild community. The chronicle snapshots each completed region's ecology. Restoration versus conquest changes initial nutrient reserve/disturbance in the next region by bounded amounts. Previous regions are recorded as snapshots, not simulated in the background. The sidebar reports population composition, reserves, disturbance, births, hunts, deaths, adaptations and gifts; nearby inspector, colored indicators, resource rings and event feedback expose the underlying systems.
+
+## Next work
+DW-13 first local implementation. Improve pathfinding, pacing and extinction/colonization across linked regions; add NPC/faction memory and real story consequences (DW-14/15). Complete actual-browser playtesting, art/animation polish, performance profiling and mobile controls. No full ecosystem across unloaded chunks, no breeding editor, no multiplayer yet.
