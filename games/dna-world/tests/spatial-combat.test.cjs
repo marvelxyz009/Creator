@@ -1,10 +1,10 @@
 const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElement:()=>({getContext:()=>({})})};
 new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
-const V=scope.DNAVisual,make=require('../src/engine.js'),S=require('../src/skill-dna.js')(),M=require('../src/matter-dna.js')(),W=require('../src/world-dna.js')(),E=make(V,S,M,W,require('../src/ecology-dna.js')(),require('../src/memory-dna.js')()),flat=make(V,S,M,W);
+const V=scope.DNAVisual,make=require('../src/engine.js'),S=require('../src/skill-dna.js')(),M=require('../src/matter-dna.js')(),W=require('../src/world-dna.js')(),E=make(V,S,M,W,require('../src/ecology-dna.js')(),require('../src/memory-dna.js')()),flat=make(V,S,M,W,null,null);
 function checkSpatial(V,E,flat){
  let n=0,ok=(x,m)=>{if(!x)throw Error(m);n++},run=(w,input,count=1,F=flat)=>{for(let i=0;i<count;i++)F.step(w,input,1/60);return w;};
  const world=(family=4,region="stilldunes",F=flat)=>{let w=F.create(73201,family,"adaptive",region);w.p.x=65;w.p.y=65;for(let e of w.enemies)e.dead=true;for(let r of w.relays)r.active=false;return w;};
- const target=(w,x,y,z=0)=>{let e=w.enemies[0];e.dead=false;e.hp=e.maxHp=100;e.x=x;e.y=y;e.altitude=z;e.cd=e.skillCD=100;e.wind=0;e.queued=null;e.genome=V.pure(234,4,0);return e;};
+ const target=(w,x,y,z=0)=>{let e=w.enemies[0];e.dead=false;e.hp=e.maxHp=100;e.x=x;e.y=y;e.altitude=z;e.cd=e.skillCD=100;e.wind=100;e.queued=null;e.genome=V.pure(234,4,0);return e;};
  let w=world(),p=w.p,t=target(w,165,65,85),k={shape:"beam",range:160,width:12,maxTargets:3},aim={x:t.x,y:t.y,altitude:85};
  ok(flat.spatialTargets(w,k,p,aim,[t]).length===1,"aim up hits");ok(flat.spatialTargets(w,k,p,{...aim,altitude:0},[t]).length===0,"wrong elevation misses");
  let v=flat.aimDirection3(p,aim);ok(Math.abs(Math.hypot(v.x,v.y,v.z)-1)<1e-6&&v.z>0,"unit spatial direction");
