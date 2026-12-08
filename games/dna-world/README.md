@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Core VFX v0.13](design/CORE-VFX-v0.13.md): seven Core expressions, articulated creature legs and render optimization.
+- [VFX Lab v0.13](prototypes/vfx-lab-v013.html): select a Core and review actual cast timing.
 - [Combat polish v0.12](design/COMBAT-POLISH-v0.12.md): weighted limbs, weapon timing, shadows, bloom, GPU packing and quality controls.
 - [VFX Lab v0.12](prototypes/vfx-lab-v012.html): actual game cast preview and replay timeline.
 - [3D combat v0.11](design/3D-COMBAT-v0.11.md): real-time WebGL2 scene, mesh LOD/worker, camera orbit and weapon attachments.

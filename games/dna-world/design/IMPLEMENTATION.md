@@ -31,3 +31,7 @@ Prioritize real 3D, performance, and combat feel per player feedback before DW-1
 
 ## v0.12 combat presentation
 DW-05/08/10/17 further advanced at prototype scope: weighted two-bone limb deformation for upright/rooted rigs, wrist/two-hand support and biological mount, local shadows/bloom, richer biome geometry, quality and reduced motion, GPU-ready worker buffers, timed basic attack, impact feedback and synthesized transients, isolated VFX Lab. Local browser script provided. Full game hardware benchmark, actual playthrough, collision-safe universal IK, mature art/audio, story and Infinity remain open.
+
+
+## v0.13 Core expression and performance
+DW-05/08/10/17: articulated quad/arthropod/hybrid legs, model bounds, smoother heading; distinct Core effect grammar, operator markers, local lighting; chunk/frustum culling, half-rate Balanced shadows and adaptive quality, real-browser CI and frame-time benchmark. Narrative/Infinity remain deferred.
