@@ -76,6 +76,22 @@ function runUI(sources,standalone){
   let surfaced=sea.diag().state().p;
   ok(surfaced.altitude===0&&sea.el("swimStatus").textContent.includes("surface"),"B surfaces "+useGPU+" / "+surfaced.altitude+" / "+sea.el("swimStatus").textContent);
  }
+ for(let useGPU of [false,true]){
+  for(let trial of ["plunge","breach"]){
+   let w=a.E.create(73201,trial==="plunge"?4:1,"adaptive",trial==="plunge"?"stilldunes":"glasswater");if(trial==="plunge"){w.p.x=65;w.p.y=65;w.p.altitude=110;}else{w.p.x=w.region.water.x;w.p.y=w.region.water.y;w.p.altitude=-100;w.p.waterborne=true;}
+   let lab=makeHarness(sources,a.E.serialize(w),useGPU);lab.tick(3);
+   let m=lab.diag().actionState().maneuver;ok(m.kind===trial&&m.ready,"spatial HUD ready "+trial+" "+useGPU);
+   lab.key("KeyH");lab.tick(3);lab.key("KeyH",false);
+   ok(lab.diag().actionState().maneuver.phase==="windup","H commits "+trial+" "+useGPU);
+   let start=lab.diag().state().p.altitude;lab.tick(65);
+   let state=lab.diag().state().p,post=lab.diag().actionState().maneuver;
+   ok(post.phase==="ready"&&post.remaining>0&&(trial==="plunge"?state.altitude<start:state.altitude>start),"spatial movement releases "+trial+" "+useGPU);
+   ok(lab.diag().renderer()===(useGPU?"webgl2":"2d")&&lab.errors.length===0,"spatial render flow "+trial+" "+useGPU);
+  }
+  let w=a.E.create(73201,4,"adaptive","stilldunes");w.p.x=65;w.p.y=65;w.p.altitude=110;
+  let air=makeHarness(sources,a.E.serialize(w),useGPU);air.tick(3);air.key("KeyQ");air.tick(3);air.key("KeyQ",false);
+  ok(air.diag().actionState().pulse>0&&air.diag().state().p.altitude>40,"Q available while airborne "+useGPU);
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===11&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
