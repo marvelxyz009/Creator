@@ -26,6 +26,36 @@ function makeOrganCompiler(coreNames){
  function validate(k){return !!(k&&organs.some(d=>d.id===k.id&&d.organ===k.organ&&d.shape===k.shape)&&Number.isFinite(k.damage)&&k.damage>=15&&k.damage<=42&&Number.isFinite(k.range)&&k.range>40&&k.range<=180&&k.cost>=16&&k.cost<=26&&k.cooldown>=3&&k.cooldown<=7&&k.wind>=.20&&k.wind<=.40&&Number.isInteger(k.maxTargets)&&k.maxTargets>0&&k.maxTargets<=4&&(!k.linked||(k.linked!==k&&!k.linked.linked&&k.linked.id!==k.id&&validate(k.linked))));}
  return {compile,validate,organs};
 }
+// Creature mastery: functional morphology prototypes, never a frame-ID dispatch.
+// Distances use only expressed anatomy. Hybrid traits can cross the same decision boundaries.
+function makeMasteryCompiler(){
+ const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),round=v=>Math.round(v*100)/100;
+ const keys=["legs","fin","shell","tail","jaw","claw","spread","elongation","crest","bend","wing","tentacle","branch","cluster","mineral"];
+ const weights=[1.2,1.3,1.1,.85,1.2,1.15,.75,1.05,.65,.85,1.8,1.6,1.8,1.8,1.7];
+ const rows=[
+ ["rend","Ravenous Rend","arc","head","bite",76,38, .54,1,25,22,5.8,.30,"#e9a27c","any","A precise bite exploits a weakened target; restores vitality only from a successful weakened-target strike.",[4,.08,.39,.78,.86,.20,.25,.38,.67,.12,0,0,0,0,0]],
+ ["coil","Serpent Coil","beam","axial","tail",116,32,.55,1,17,24,6.3,.34,"#73d9db","any","Lock one target in a two-pulse constriction. Escape its range or line of sight to break the coil.",[0,.93,.25,.94,.50,.10,.46,.96,.87,.90,0,0,0,0,0]],
+ ["bastion","Carapace Retort","self","core","shell",82,0,3.14,1,18,24,7,.36,"#e5c78c","any","Brace for the next direct strike; reduce its damage and counter an attacker in close range.",[6,.13,.96,.16,.18,.95,.91,.18,.49,.24,0,0,0,0,0]],
+ ["sever","Tendon Sever","arc","appendages","claw",91,26,.62,1,22,22,6,.32,"#e9e3b3","any","An anatomically precise strike damages the target's appendages, weakening movement and organ use.",[2,.08,.54,.12,.22,.56,.43,.32,.60,.25,.04,.06,.02,.03,.15]],
+ ["gale","Gale Vector","arc","appendages","wing",137,54,.88,3,20,26,6.2,.38,"#b4e7ff","any","A broad wing-driven shock displaces enemies. Airborne delivery increases the impulse.",[2,.48,.38,.56,.72,.44,.44,.46,.64,.22,.97,.02,.03,.01,.08]],
+ ["torpedo","Pressure Lance","beam","axial","tail",166,36,.45,2,26,27,6.5,.36,"#69c9f2","any","Pierce up to two targets; submerged delivery gains range and slows prey while recovering a little oxygen.",[0,.96,.45,.96,.63,.14,.54,.72,.48,.65,.07,.12,.01,.02,.14]],
+ ["grove","Root Sanctuary","self","appendages","root",76,0,3.14,1,0,26,8.2,.45,"#a8e18f","ground","Plant a stationary restorative grove; recover vitality and anatomy inside it while nearby enemies are slowed.",[4,.13,.48,.24,.15,.36,.76,.26,.82,.52,.10,.18,.96,.12,.12]],
+ ["fracture","Faultline Break","beam","core","shell",156,48,.5,2,30,29,7,.48,"#e4af76","ground","Ground shock fractures cover and strikes enemies along the line; heavy mineral bodies channel the impact.",[2,.05,.96,.10,.15,.70,.83,.24,.42,.08,.01,.03,.08,.08,.98]],
+ ["veil","Refraction Shroud","self","core","core",0,0,3.14,1,0,22,6.8,.22,"#c5b1ff","any","A brief refractive membrane absorbs most of one direct hit and restores energy on contact; no damage immunity.",[0,.35,.25,.66,.05,.05,.30,.48,.82,.76,.32,.67,.02,.08,.34]],
+ ["snare","Tendril Anchor","chain","appendages","tentacle",134,40,1.15,1,19,25,6.5,.38,"#d2a5ee","any","Anchor one target with three timed pulls. Distance, cover and organ injury can break the tether.",[0,.50,.55,.10,.17,.22,.87,.15,.48,.83,.04,.98,.08,.03,.11]],
+ ["recoil","Elastic Rebound","self","core","core",92,0,3.14,3,0,25,7,.28,"#a0eed4","any","Compress to absorb part of incoming damage for a short interval, then release a bounded radial counterburst.",[0,.12,.15,.41,.08,.04,.94,.15,.12,.92,.02,.34,.10,.18,.09]],
+ ["chorus","Harmonic Cascade","chain","core","core",154,38,1.15,3,23,27,6.8,.37,"#f0aed9","any","Chain a resonant strike across up to three organisms; multi-target contact leaves a timed echo on each survivor.",[0,.31,.62,.14,.08,.15,.72,.24,.64,.42,.09,.23,.12,.98,.58]]
+ ];
+ const profiles=Object.freeze(rows.map(([id,name,shape,part,organ,range,width,halfAngle,maxTargets,damage,cost,cooldown,wind,color,habitat,desc,prototype])=>Object.freeze({id,name,shape,part,organ,range,width,halfAngle,maxTargets,damage,cost,cooldown,wind,color,habitat,desc,prototype:Object.freeze(prototype)})));
+ function expression(m={},p){let d=0,total=0;for(let i=0;i<keys.length;i++){let v=keys[i]==="legs"?cl((Number(m[keys[i]])||0)/6):cl(Number(m[keys[i]])||0),q=keys[i]==="legs"?p.prototype[i]/6:p.prototype[i];d+=weights[i]*(v-q)**2;total+=weights[i];}return 1-Math.sqrt(d/total);}
+ function compile(g,m={}){let ranked=profiles.map(p=>({p,affinity:expression(m,p)})).sort((a,b)=>b.affinity-a.affinity||a.p.id.localeCompare(b.p.id)),best=ranked[0],next=ranked[1],p=best.p,[e,f,t,s,u,r,me]=g.genes.map(v=>cl((Number(v)||0)/100)),blend=g.lineage?.generation>0&&best.affinity-next.affinity<.12?next.p.id:null,eff=cl((best.affinity-.58)/.42,0,1);let {prototype,...base}=p;
+  // Close secondary expression improves efficiency, never grants a second full technique.
+  let affinity=round(best.affinity),secondary=blend?Object.freeze({id:blend,name:next.p.name,affinity:round(next.affinity),costReduction:2}):null;
+  return Object.freeze({...base,version:1,affinity,secondary,damage:p.damage?round(p.damage*(.88+.22*e+.10*eff)):0,range:round(p.range*(.93+.12*f)),cost:round(p.cost+(1-eff)*2-(secondary?2:0)),cooldown:round(p.cooldown-.40*t),wind:round(p.wind*(1.04-.08*t)),jump:round(78+24*r),power:round(.85+.2*eff)});
+ }
+ function validate(k){let p=profiles.find(q=>q.id===k?.id);return !!(p&&k.version===1&&k.shape===p.shape&&k.part===p.part&&k.organ===p.organ&&k.habitat===p.habitat&&Number.isFinite(k.affinity)&&k.affinity>=0&&k.affinity<=1&&k.range>=0&&k.range<=180&&k.damage>=0&&k.damage<=42&&k.cost>=18&&k.cost<=32&&k.cooldown>=5&&k.cooldown<=9&&k.wind>=.20&&k.wind<=.52&&Number.isInteger(k.maxTargets)&&k.maxTargets===p.maxTargets&&k.power>=.85&&k.power<=1.05&&(!k.secondary||profiles.some(q=>q.id===k.secondary.id&&q.id!==k.id)&&k.secondary.costReduction===2));}
+ return {profiles,compile,validate,expression};
+}
 function makeSkillDNA(){
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*100)/100;
  const coreNames=["Energy","Form","Time","Stability","Mutation","Relation","Memory"];
@@ -88,6 +118,6 @@ function makeSkillDNA(){
  };
  function execute(skill,context){if(!validate(skill))throw Error("Invalid skill budget");for(let op of skill.ops)handlers[op.kind](op,{...context,skill});}
  function describe(k){return k.ops.map(o=>o.kind==="damage"?Math.round(o.value)+" damage"+(k.shape==="chain"?" (−22% each jump)":""):o.kind==="shield"?Math.round(o.value)+" shield / "+o.duration+"s":o.kind==="slow"?Math.round(o.value*100)+"% slow / "+o.duration+"s":o.kind==="echo"?Math.round(o.value*100)+"% delayed damage":o.kind==="heal"?Math.round(o.value)+" vitality restored":Math.round(o.value)+" knockback").join(" · ");}
- return {compile,validate,targets,execute,describe,visualSignature,coreVisual,coreNames,opBudget,organDNA};
+ return {compile,validate,targets,execute,describe,visualSignature,coreVisual,coreNames,opBudget,organDNA,masteryDNA:makeMasteryCompiler()};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeSkillDNA;else globalThis.DNASkills=makeSkillDNA();
