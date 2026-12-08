@@ -1,0 +1,46 @@
+name: DNA World spatial browser QA
+on:
+  push:
+    branches: [dna-world-v029-movement]
+    paths:
+      - 'games/dna-world/play.html'
+      - 'games/dna-world/prototypes/spatial-lab-v029.html'
+      - 'games/dna-world/scripts/browser-spatial-check.cjs'
+      - '.github/workflows/dna-world-spatial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dna-world-spatial-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  spatial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: games/dna-world
+    env:
+      DNA_SOFTWARE_GPU: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic tests
+        run: |
+          set -e
+          for f in tests/*.test.cjs; do node "$f"; done
+      - name: Install isolated browser tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Chromium spatial combat studio and controls
+        run: node scripts/browser-spatial-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dna-world-spatial-qa
+          path: games/dna-world/qa-spatial/
+          retention-days: 3
+          if-no-files-found: ignore
