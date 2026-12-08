@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Creature Identity v0.28](design/CREATURE-IDENTITY-v0.28.md): inherited directional defense, anatomical counterplay, distinct posture and live Warden trials.
+- [Creature Studio v0.28](prototypes/vfx-lab-v028.html): paired defensive / unguarded review.
 - [Combat Overhaul v0.27](design/COMBAT-OVERHAUL-v0.27.md): committed three-stage weapon chains, body-volume contacts, directional reactions, input priority and contact VFX.
 - [Creature Studio v0.27](prototypes/vfx-lab-v027.html): all four weapon sequences with verified release timing.
 - [Visual Overhaul v0.26](design/VISUAL-OVERHAUL-v0.26.md): cover-aware camera, directional daylight, surface relief, scenic silhouettes, gait transitions and movement audio.
