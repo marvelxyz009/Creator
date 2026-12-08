@@ -216,7 +216,8 @@ function meshData(g,detail=1){
  const groups=['body',...Object.keys(rig).filter(k=>k!=='body')];for(let g of Object.keys(rig))if(rig[g].joints)groups.push(g+'$lower');const parts=scene.map(o=>({vertices:o.vertices,indices:o.indices,group:Math.max(0,groups.indexOf(o.group)),mat:o.mat,...(rig[o.group]?.joints?{group2:groups.indexOf(o.group+'$lower'),joints:rig[o.group].joints}:{})}));
  const mode=frameInfo[family].locomotion,bodyScale=family===1?[1.10+(genes[1]-50)*.0015,.94,1]:[1,1,1],shape=shapeTransform(),factors=bodyScale.map((x,i)=>x*shape[i]);
  let socket;const m=expression();if(rig.arm1){socket={group:groups.indexOf('arm1$lower'),point:[...rig.arm1.joints[2]],kind:'grip'};}else{let q=sample(bodyPath,.64);socket={group:0,point:[q[0],q[1]+q[4]*.73,q[2]+q[3]*.63],kind:'harness'};}
- return {parts,groups,rig:clone(rig),factors,mode,hover:hovering(),socket,triangles,genes:[...genes],frameId:frameIds[family]};
+ const bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};for(let o of scene){let p=rig[o.group]?.pivot||[0,0,0];for(let i=0;i<o.vertices.length;i+=6)for(let j=0;j<3;j++){let v=(o.vertices[i+j]+p[j])*factors[j];bounds.min[j]=Math.min(bounds.min[j],v);bounds.max[j]=Math.max(bounds.max[j],v);}}
+ return {parts,groups,rig:clone(rig),factors,mode,hover:hovering(),socket,bounds,triangles,genes:[...genes],frameId:frameIds[family]};
 }
 
 function packGPU(parts){
