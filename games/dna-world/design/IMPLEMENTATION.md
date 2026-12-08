@@ -39,3 +39,7 @@ DW-05/08/10/17: articulated quad/arthropod/hybrid legs, model bounds, smoother h
 
 ## v0.14 creature studio and lightweight rendering
 DW-05/08/10/17: deterministic surface atlas and fitted micro-seams, specialized vertex-lit Performance shader, static/rigged paths and reduced uniform payloads, anatomy-aware ten action curves and animated bow, isolated model/locomotion studio, real-browser fixed-resolution comparisons. Need device benchmark, deeper art pass and full IK/collision QA; story/Infinity unchanged.
+
+
+## v0.15 living anatomy
+GPU-only fitted ribs/jaw/joint details, highlight/bloom control, anatomical and weapon emitter sockets, pose-attached charge/beam/chain, visual projectile transition, buffered attacks and sequence review. Existing damage rules unchanged; full contact/IK and device QA open.
