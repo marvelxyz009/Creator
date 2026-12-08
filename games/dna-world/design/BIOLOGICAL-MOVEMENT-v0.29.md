@@ -1,4 +1,4 @@
-# Biological Movement v0.29 — development slices A, B and C
+# Biological Movement v0.29 — development slices A, B, C and D
 
 ## A — inherited surface traversal
 
@@ -12,8 +12,8 @@ Hold Shift with directional movement. A cached morphology score selects wing-ass
 Hold B to climb and sustain flight; release B to glide down. WASD moves horizontally. The wing morphology threshold is 0.52, appendage integrity must be at least 15%, and mass influences altitude cap, lift speed and energy cost. The player has independent altitude and vertical velocity; no teleportation, free invulnerability or unlimited flight. Altitude is measured in simulation units (28 units per displayed meter). For the tested base wing genome, the ceiling is approximately 5.4 m.
 
 - Conservative cover cylinders use the existing renderer's cover heights. Flying above a low obstacle allows genuine horizontal overflight. Descending over solid cover or a Warden/Guardian volume holds clearance and glides toward a safe edge. Ground behavior remains unchanged.
-- Ground melee and local ground hazards have limited vertical reach. Beam and chain skills can threaten airborne targets. Existing ground attacks, defense, dodge and close interactions require landing; timed damage already inflicted is not erased by flight.
-- Warden Airward locks an aim position and height, warns before release, and can be evaded by leaving the horizontal beam or changing altitude sufficiently. Normal Warden movement remains grounded.
+- Ground melee and local ground hazards have limited vertical reach. Beam and chain skills can threaten airborne targets. At slice B, ground attacks, defense, dodge and close interactions required landing; slice D enables airborne attacks, while defense, dodge and interactions still require landing. timed damage already inflicted is not erased by flight.
+- Warden Airward locks an aim position and height, warns before release, and can be evaded by leaving the horizontal beam or changing altitude sufficiently. At slice B, normal Warden movement remained grounded; slice D introduces winged Warden flight.
 - Model, attached sockets, camera, labels, projected shadow, wing pose, takeoff/landing sound and airward effects track the altitude. 2D fallback shows a projected elevation line and raised sprite.
 - Save preserves valid altitude, clears transient lift and vertical velocity, and restores a safe glide. Legacy saves initialize at ground level; invalid airborne geometry/altitude is rejected.
 - The simulation remains a constrained vertical extension, not a general rigid-body 3D physics engine.
@@ -31,10 +31,10 @@ Hold B to climb and sustain flight; release B to glide down. WASD moves horizont
 - New deterministic optional basins: Living Tidal Pool (Lumen, 112 world units / 4 m deep), Mnemonic Deep (Glasswater, 148 units / 5.29 m). Placement avoids mandatory objectives, routes and cover. Legacy-layout regions and Still Dunes stay dry. Existing envoys in newly flooded areas move to dry sites on migration.
 - The actor altitude coordinate is signed; negative altitude is genuine depth. Circular basins have a flat deep bed and sloped shore. The rendered bed uses the same radial depth profile as simulation. No flat terrain covers the interior. Shore movement smoothly follows the rising floor; positions below the bed are rejected on load.
 - WASD swims in water; hold Z to dive, B to surface. B still controls flight on land. DNA fin/tail/flexibility/tendril scores determine water speed, depth limit, oxygen efficiency and vertical acceleration. Dense bodies are less adapted. Aquatic specialists can reach the full depth; less adapted creatures can dive up to 42 units (1.5 m) before integrity scaling. Specialists retain depth when idle; others slowly surface. Drag, energy cost and finite vertical acceleration prevent instant directional changes.
-- Oxygen decreases at depth; low reserves or serious injury force ascent. Oxygen recovers near the surface. Submerged ground interactions are blocked. Melee, core skills, guards and weapon attacks work at depth; vertical reach, sloping-bed ray occlusion and underwater projectile drag are authoritative. The bow is a fixed-depth projectile, not fully aimed in 3D.
+- Oxygen decreases at depth; low reserves or serious injury force ascent. Oxygen recovers near the surface. Submerged ground interactions are blocked. Melee, core skills, guards and weapon attacks work at depth; vertical reach, sloping-bed ray occlusion and underwater projectile drag are authoritative. At slice C, the bow was fixed-depth; slice D adds explicit elevation aiming.
 - Two existing wildlife slots per new basin become resident aquatic hunter and grazer when matching genomes are available. They seek food, flee, hunt and track a target's depth; contact is depth-limited. Basin nutrient reserves regenerate and deplete. Companion and world progression systems are retained.
 - WebGL: actual lowered basin mesh, translucent water surface, shoreline stones, submerged plants, wake/bubble VFX, depth-following camera, water fog, swim rig and positional audio. Canvas fallback shows a depth-offset sprite and basin contours. Minimap marks the basin. HUD shows depth, oxygen and controls.
-- Limitations: finite circular basins, simplified lift/buoyancy and drag, no general fluid solver, no refraction or caustics simulation, no free vertical aiming for player ranged weapons, and no airborne player combat yet.
+- Limitations: finite circular basins, simplified lift/buoyancy and drag, no general fluid solver, no refraction or caustics simulation, no free vertical aiming for player ranged weapons, and no airborne player combat in slice C.
 
 ## C — verified QA
 
@@ -44,6 +44,24 @@ Hold B to climb and sustain flight; release B to glide down. WASD moves horizont
 - Existing world generation, integration, ecology (including 180 simulated seconds), memory, combat, identity, GPU preparation, anatomy, presentation, VFX, skill, matter, weapon art, biodiversity and rig tests passed in the isolated harness. Skill assertions use equivalent strict checks in the harness; Node's standard assert module is not available there.
 - Offline play.html rebuilt from all eleven synchronized modules. Real Chromium visuals, performance and device compatibility remain unverified. Do not mark this development branch production-ready.
 
-## D — next
+## D — Spatial Combat
 
-Expand flight and aquatic combat: pitch/elevation targeting, attacks while airborne, distinct aquatic and aerial skills, AI flying pursuers, vertical hit volumes and a dedicated interactive environment comparison studio. Follow with real-browser visual and performance QA before main release.
+- Targeted elevation input is optional. The renderer selects the visible creature under the cursor and sends its signed altitude; the Canvas fallback uses a projected sprite position. Untargeted planar actions preserve the old behavior. Aerial attacks can be queued and released without landing; sustained lift consumes energy, pauses ascent during a committed attack, and obeys existing cooldowns.
+- Explicit spatial attacks use actual 3D distances and angles: spherical radial range, directional cone, finite beam segment and chained jumps. Projectile velocity has three components, with swept sphere contacts, finite cover cylinders and sloped-bed collision. Water drag applies while submerged. Ground material reaction damage and push are vertically limited.
+- H triggers Wing Plunge above 36 units with wing DNA, or Tidal Breach below -36 units with aquatic DNA. Both require functional anatomy and 24 energy; 0.26 s committed windup, maximum 142-unit path, 5.2 s recovery. The real actor moves along a swept path, stops at first contact or terrain and damages one target; there is no invulnerability. Movement is interrupted by stagger or critical organ injury. The cooldown persists on save but the transient movement plan does not.
+- Winged Wardens pursue airborne players with a separate bounded flight reserve, track height and use existing queued combat. Ground Wardens keep Airward. Warden flight is limited to combat pursuit and uses cover-aware descent. Aquatic residents keep depth-aware pursuit.
+- New GPU windup paths, spatial beam/projectile direction, maneuver pose/VFX, sound and HUD. Aiming does not guarantee a hit on a moving target. Airborne defense and dodge remain locked to preserve the earlier balance; ground interactions still require landing/surfacing.
+- [Spatial Combat Studio](../prototypes/spatial-lab-v029.html): seven deterministic real-engine trials, playback, timeline seeking, speed controls, camera orbit and comparison between correct and incorrect elevation. The studio does not write a journey save.
+
+### D — QA
+
+- 230/230 spatial-combat assertions passed, 40/40 spatial-studio assertions passed.
+- 138/138 UI mock checks, including H in air and water, airborne Q and both renderer modes.
+- 224/224 ground traversal, 179/179 vertical flight (updated obsolete airborne-attack prohibition), 1,502/1,502 aquatic assertions.
+- Regression suites for engine, biological combat, identity, GPU preparation, anatomy, presentation, VFX review, skill integration, matter integration, world integration, ecology integration, memory integration and world laws passed in the isolated JavaScript harness.
+- Seven studio scenarios replay deterministically: ground→air aimed shot 28.101 damage, horizontal control 0, air→air strike 33.372, plunge 38.8, angled underwater shot 28.101, breach 38.8; the live aerial Warden trial inflicted about 7.25 damage on the player.
+- Both offline HTML bundles match their embedded modules. Browser pixels, actual GPU performance, camera readability and device compatibility have not been verified in Chromium on this development branch. Do not mark it production-ready or merge solely on mock tests.
+
+## E — next
+
+Real-browser visual QA and performance stabilization, deeper anatomy-specific aerial/aquatic skills, improved 3D contact visualization and hit reactions, AI coordination across air/water/land, player targeting polish, and release candidate integration after validation.
