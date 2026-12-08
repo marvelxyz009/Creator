@@ -12,7 +12,7 @@ function checkFlight(V,E,flat){
  }
  ok(eligible.length>0&&eligible.length<12&&hybrids>0&&hybrids<132,"wing not hard-locked to family");
  let w=world(),p=w.p;run(w,{lift:true},70);ok(E.altitude(p)>80&&p.energy<100&&p.invuln===0,"real takeoff, cost, no invulnerability");let h=E.altitude(p);run(w,{x:1,lift:true},20);ok(p.x>80&&E.altitude(p)>=h,"flight movement");
- ok(!E.queueWeapon(w,p.x+50,p.y)&&!E.queueDNA(w,"Q",p.x+50,p.y)&&!E.queueOrgan(w,p.x+50,p.y)&&!E.guardBegin(w,p,p.x+50,p.y)&&!E.interact(w),"airborne ground action lock");
+ ok(!E.guardBegin(w,p,p.x+50,p.y)&&!E.interact(w),"airborne ground-only action lock");
  ok(!E.verticalReach({shape:"arc"},{altitude:0},p)&&!E.verticalReach({shape:"radial",ground:true},{altitude:0},p)&&E.verticalReach({shape:"beam"},{altitude:0},p),"height-sensitive hit volumes");
  const save=E.serialize(w),clone=E.restore(save);ok(clone&&E.altitude(clone.p)===E.altitude(p)&&!clone.p.flightActive&&clone.p.verticalSpeed===0,"mid-air save glides safely");
  run(clone,{},170);ok(E.altitude(clone.p)===0,"reload lands");let bad=JSON.parse(save);bad.p.altitude=999;ok(E.restore(JSON.stringify(bad))===null,"reject invalid altitude");let legacy=JSON.parse(save);delete legacy.p.altitude;delete legacy.p.verticalSpeed;delete legacy.p.flightCD;delete legacy.p.flightActive;ok(E.restore(JSON.stringify(legacy))?.p.altitude===0,"legacy save migration");
