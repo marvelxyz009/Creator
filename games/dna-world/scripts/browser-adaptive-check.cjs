@@ -1,0 +1,16 @@
+// Real Chromium / WebGL2 AI review and telegraph regression.
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-adaptive');fs.mkdirSync(out,{recursive:true});
+const trials=[['rend',.82,2.7],['coil',1.17,2.7],['bastion',.55,2.7],['sever',.76,2.7],['gale',.82,2.7],['torpedo',.85,2.7],['grove',1.3,3.9],['fracture',.92,2.7],['veil',.58,2.7],['snare',1.14,2.7],['recoil',1.68,3.1],['chorus',.82,2.7],['squad-ground',1.3,4.5],['squad-air',1.7,4.2],['squad-water',2.4,4.5],['coil-escape',1.12,2.7]];
+(async()=>{let browser,report={backend:'Chromium WebGL2',trials:[],errors:[]};try{
+ let args=['--enable-unsafe-swiftshader'];if(process.env.DNA_SOFTWARE_GPU==='1')args.push('--use-gl=angle','--use-angle=swiftshader');
+ browser=await chromium.launch({headless:true,args,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ const ctx=await browser.newContext({viewport:{width:1120,height:800},deviceScaleFactor:1}),page=await ctx.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+ await page.goto(pathToFileURL(path.join(root,'prototypes/adaptive-lab-v030.html')).href);
+ const ready=(expect=null)=>page.waitForFunction(expect=>{let d=window.dnaAdaptiveDiagnostics,g=d?.renderer,r=d?.rendered?.();return g?.available()&&g.stats().models>0&&g.stats().pending===0&&g.stats().draws>0&&(!expect||r?.trial===expect[0]&&Math.abs(r.time-expect[1])<.025);},expect,{timeout:30000});
+ await ready();await page.selectOption('#quality','0');
+ for(let [id,t,end] of trials){await page.evaluate(([id,t])=>dnaAdaptiveDiagnostics.seek(id,t),[id,t]);await ready([id,t]);await page.screenshot({path:path.join(out,id+'.png')});let metrics=await page.evaluate(()=>{let g=dnaAdaptiveDiagnostics.renderer,s=g.stats();return {gl:g.checkGL(),draws:s.draws,triangles:s.triangles,fxVerts:s.vfxVerts,anchors:g.emitterDiagnostics().every(a=>a.core.every(Number.isFinite)&&a.head.every(Number.isFinite))}});let final=await page.evaluate(([id,end])=>dnaAdaptiveDiagnostics.seek(id,end),[id,end]);if(metrics.gl!==0||!metrics.anchors||!metrics.draws||!metrics.triangles||!Number.isFinite(final.received)||final.maxWindups>2||final.maxMasteryWindups>1)throw Error(id+" invalid render or budget "+JSON.stringify(metrics));report.trials.push({id,metrics,final});console.log(id,JSON.stringify({metrics,final}));}
+ let rows=Object.fromEntries(report.trials.map(x=>[x.id,x.final]));if(!(rows.rend.healed>0&&rows.coil.received>rows['coil-escape'].received&&rows.grove.allyHealed>0&&rows.fracture.coverDamage>0&&rows['squad-air'].maxHeight>50&&rows['squad-water'].maxDepth>40))throw Error('adaptive outcomes');
+ await page.evaluate(()=>dnaAdaptiveDiagnostics.seek('rend',0));await page.click('#play');await page.waitForFunction(()=>dnaAdaptiveDiagnostics.state().received>0,{},{timeout:30000});report.livePlayback=true;
+ if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;
+ }catch(e){report.failure=String(e);report.passed=false;process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();}})();
