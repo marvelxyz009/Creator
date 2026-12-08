@@ -1,4 +1,4 @@
-# Biological Movement v0.29 — development slices A, B, C and D
+# Biological Movement v0.29 — development slices A, B, C, D and E
 
 ## A — inherited surface traversal
 
@@ -62,6 +62,17 @@ Hold B to climb and sustain flight; release B to glide down. WASD moves horizont
 - Seven studio scenarios replay deterministically: ground→air aimed shot 28.101 damage, horizontal control 0, air→air strike 33.372, plunge 38.8, angled underwater shot 28.101, breach 38.8; the live aerial Warden trial inflicted about 7.25 damage on the player.
 - Both offline HTML bundles match their embedded modules. Browser pixels, actual GPU performance, camera readability and device compatibility have not been verified in Chromium on this development branch. Do not mark it production-ready or merge solely on mock tests.
 
-## E — next
+## E — Combat & Visual Refinement (development)
 
-Real-browser visual QA and performance stabilization, deeper anatomy-specific aerial/aquatic skills, improved 3D contact visualization and hit reactions, AI coordination across air/water/land, player targeting polish, and release candidate integration after validation.
+- One authoritative clipped spatial ray now controls beam range, cover damage and beam endpoints. The ray terminates at cover, basin slope or world height/bounds rather than rendering an unrestricted streak. Legacy planar attacks retain their existing selection rules.
+- Spatial cast windups and arcs use a directional plane; radial effects use three orthogonal rings. Core glyphs and several organ effects follow the signed altitude. Hit metadata records front/back/side and vertical approach; the weapon contact retains an explicit point at release, rather than following a target after contact.
+- Model posture and arm IK respond to elevation aim. The fallback renderer projects projectiles, labels, floating damage and directional effect paths at their altitude. The 3D reticle identifies the selected target and signals obstructed line of sight, excludes a bonded companion, and favors nearer targets when projected hit regions overlap.
+- Per-frame combat aim is shared by the fixed-step loop; Spatial Studio limits HUD refresh to 10 Hz. These changes reduce repeated work; do not claim a measured FPS improvement without a benchmark.
+- Ecology: near-basin residents use aquatic behavior and cannot be recruited into terrestrial pack plans. Displaced residents outside the home zone can participate in land behavior. A wet map retains two dry hunters plus one resident aquatic hunter, one aquatic grazer and the original eight initial wildlife slots. Existing land-pack behavior is covered by the actual society test.
+- 124 dedicated refinement assertions, 258 living-society assertions including 12 simulated worlds, 230 spatial-combat, 1,502 aquatic, 179 flight, 138 UI mock and 40 spatial-studio checks passed in the isolated harness. Existing combat, identity, anatomy, presentation, GPU mock, VFX and ecology/memory suites rechecked where relevant.
+- Rebuilt play.html, original VFX lab and Spatial Studio with synchronized sources.
+- Real browser QA: branch-only workflow .github/workflows/dna-world-spatial.yml and scripts/browser-spatial-check.cjs run the complete Node test directory followed by Chromium/SwiftShader, seven live trial snapshots, frame timings, actual WebGL errors and two real H input trials. The first run exposed a society regression, subsequently repaired. The complete rebuilt commit is under a separate CI run. Use the workflow result/artifact rather than treating mock tests as proof of real rendering.
+
+## Remaining release gates
+
+Complete the real Chromium run and inspect contact screenshots and performance report; fix any remaining browser failures before main integration. Actual hardware/mobile FPS and visual quality require review on target devices. Broader cooperative three-environment AI and additional distinct organ skill animations remain future work. Flight defense/dodge remains restricted as in slice D.
