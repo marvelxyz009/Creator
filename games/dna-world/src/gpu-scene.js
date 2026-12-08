@@ -36,7 +36,8 @@ function createGPUScene(canvas,V,opts={}){
  function rod(parts,a,b,r0,r1,material,sides=7){let dir=unit(sub(b,a)),x=unit(cross(Math.abs(dir[1])>.9?[0,0,1]:[0,1,0],dir)),z=cross(dir,x),pts=[],faces=[];for(let [p,r] of [[a,r0],[b,r1]])for(let i=0;i<sides;i++){let t=i*2*PI/sides;pts.push(add(p,add(mul(x,Math.cos(t)*r),mul(z,Math.sin(t)*r))));}for(let i=0;i<sides;i++){let j=(i+1)%sides;faces.push([i,j,j+sides,i+sides]);}faces.push(Array.from({length:sides},(_,i)=>sides-1-i),Array.from({length:sides},(_,i)=>sides+i));mesh(parts,pts,faces,material);}
  function prism(parts,outline,thick,material){let pts=[...outline.map(q=>[q[0],-thick,q[1]]),...outline.map(q=>[q[0],thick,q[1]])],n=outline.length,faces=[Array.from({length:n},(_,i)=>i),Array.from({length:n},(_,i)=>2*n-1-i)];for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);mesh(parts,pts,faces,material);}
  let regionKey=null,land=null,weaponKey=null,weaponMesh=null,draws=0,tris=0,builds=0,buildMs=0,quality=1.0,frameCount=0,avgMs=16.7,lastTime=0,lastResize=0,viewport={w:1,h:1};
- const models=new Map(),weak=new WeakMap(),pending=new Map(),visibleKeys=new Set(),weaponTrail=[];let focus=null,az=.86,el=.64,dist=15,mode=1,eye=[0,8,10],center=[0,1,0],vp=I(),right=[1,0,0],forward=[0,0,-1],up=[0,1,0],fov=46*PI/180,aspect=1,stopped=false,lost=false;
+ const models=new Map(),weak=new WeakMap(),pending=new Map(),visibleKeys=new Set(),weaponTrail=[];let meshWorker=null,workerBusy=null,readyMesh=null,workerURL=null;
+ try{if(opts.workerFactory)meshWorker=opts.workerFactory();}catch(e){meshWorker=null;}let focus=null,az=.86,el=.64,dist=15,mode=1,eye=[0,8,10],center=[0,1,0],vp=I(),right=[1,0,0],forward=[0,0,-1],up=[0,1,0],fov=46*PI/180,aspect=1,stopped=false,lost=false;
  const presets=[{name:"Close",distance:9,elevation:.38},{name:"Action",distance:15,elevation:.64},{name:"Tactical",distance:23,elevation:1.05}];
  function changeCamera(){mode=(mode+1)%3;dist=presets[mode].distance;el=presets[mode].elevation;return presets[mode].name;}
  function orbit(dx,dy){az-=dx*.006;el=cl(el+dy*.005,.22,1.30);}
@@ -58,10 +59,15 @@ function createGPUScene(canvas,V,opts={}){
  land=upload(parts);
  }
  function modelKey(g){let k=weak.get(g);if(k===undefined){k=JSON.stringify(V.compact(g));weak.set(g,k);}return k;}
- function model(g,priority,detail){let k=modelKey(g)+'/'+detail;visibleKeys.add(k);let cached=models.get(k);if(cached){cached.last=frameCount;return cached;}if(!pending.has(k)||priority<pending.get(k).priority)pending.set(k,{g,priority,detail});return null;}
- function buildOne(){if(!pending.size)return;let [key,item]=[...pending].sort((a,b)=>a[1].priority-b[1].priority)[0];pending.delete(key);let t=performance.now(),data=V.meshData(item.g,item.detail);if(data.groups.length>BONES)throw Error("Anatomy exceeds bone budget");let gpu=upload(data.parts);models.set(key,{gpu,groups:data.groups,rig:data.rig,factors:data.factors,hover:data.hover,mode:data.mode,genes:data.genes,socket:data.socket,frameId:data.frameId,last:frameCount});builds++;buildMs=performance.now()-t;
- // Evict GPU buffers, never rebuild a model merely because it changes pose.
+ function model(g,priority,detail){let k=modelKey(g)+'/'+detail;visibleKeys.add(k);let cached=models.get(k);if(cached){cached.last=frameCount;return cached;}if(workerBusy?.key!==k&&readyMesh?.key!==k&&(!pending.has(k)||priority<pending.get(k).priority))pending.set(k,{g,priority,detail});return null;}
+ function storeMesh(key,data,ms){if(data.groups.length>BONES)throw Error("Anatomy exceeds bone budget");let gpu=upload(data.parts);models.set(key,{gpu,groups:data.groups,rig:data.rig,factors:data.factors,hover:data.hover,mode:data.mode,genes:data.genes,socket:data.socket,frameId:data.frameId,last:frameCount});builds++;buildMs=ms;
  while(models.size>28){let old=[...models].filter(([k])=>!visibleKeys.has(k)).sort((a,b)=>a[1].last-b[1].last)[0];if(!old)break;dispose(old[1].gpu);models.delete(old[0]);}
+ }
+ function workerFail(){if(workerBusy&&visibleKeys.has(workerBusy.key))pending.set(workerBusy.key,workerBusy.item);workerBusy=null;readyMesh=null;if(meshWorker)meshWorker.terminate();meshWorker=null;}
+ if(meshWorker){meshWorker.onmessage=e=>{let task=workerBusy;workerBusy=null;if(!task||e.data?.key!==task.key||e.data.error){if(task)pending.set(task.key,task.item);workerFail();return;}readyMesh=e.data;};meshWorker.onerror=()=>workerFail();}
+ function buildOne(){if(readyMesh){let r=readyMesh;readyMesh=null;if(visibleKeys.has(r.key)&&!models.has(r.key))storeMesh(r.key,r.data,r.ms);}
+ if(!pending.size||workerBusy)return;let [key,item]=[...pending].sort((a,b)=>a[1].priority-b[1].priority)[0];pending.delete(key);if(models.has(key))return;if(meshWorker){workerBusy={key,item};try{meshWorker.postMessage({key,g:item.g,detail:item.detail});return;}catch(e){workerFail();return;}}
+ let t=performance.now(),data=V.meshData(item.g,item.detail);storeMesh(key,data,performance.now()-t);
  }
  function pose(data,actor,time){let walk=!!actor.moving,cast=cl((actor.castAnim||0)/.36,0,1),swing=Math.sin((1-cast)*PI)*Number(cast>0),t=walk?(actor.motionTime||time):time,cycle=t*(2.8+data.genes[2]*.023),bob=data.hover?Math.sin(time*2.2)*.09:walk?Math.sin(cycle*2)*.04:Math.sin(time*1.5)*.012;let root=mm(T(.13*swing,bob,0),mm(rz(-.10*swing),S(...data.factors)));
  if(data.mode==="swimmer"&&walk)root=mm(root,ry(Math.sin(cycle)*.12));if(data.mode==="amorphous"&&walk)root=mm(root,S(1+Math.sin(cycle)*.05,1-Math.sin(cycle)*.07,1));identityBones();
@@ -112,6 +118,6 @@ function createGPUScene(canvas,V,opts={}){
  effects(w,time,list);gl.enable(gl.BLEND);gl.depthMask(false);drawFX(opaqueFX,false);drawFX(addFX,true);gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);return true;}
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;});
  canvas.addEventListener("webglcontextrestored",()=>{lost=true;});
- return {render,aim,moveVector,orbit,zoom,changeCamera,project,labels:()=>projected,mode:()=>presets[mode].name,available:()=>!lost&&!stopped,stats:()=>({draws,triangles:Math.round(tris),models:models.size,pending:pending.size,builds,lastBuildMs:Math.round(buildMs*10)/10,gpuMeshMB:Math.round([...models.values()].reduce((s,m)=>s+m.gpu.bytes,0)/104857.6)/10,quality:Math.round(quality*100),frameMs:Math.round(avgMs*10)/10}),setQuality:n=>{quality=cl(n,.55,1.25);},stop:()=>{stopped=true;for(let o of models.values())dispose(o.gpu);models.clear();dispose(land);dispose(weaponMesh);}};
+ return {render,aim,moveVector,orbit,zoom,changeCamera,project,labels:()=>projected,mode:()=>presets[mode].name,available:()=>!lost&&!stopped,stats:()=>({draws,triangles:Math.round(tris),models:models.size,pending:pending.size+(workerBusy?1:0),worker:!!meshWorker,builds,lastBuildMs:Math.round(buildMs*10)/10,gpuMeshMB:Math.round([...models.values()].reduce((s,m)=>s+m.gpu.bytes,0)/104857.6)/10,quality:Math.round(quality*100),frameMs:Math.round(avgMs*10)/10}),setQuality:n=>{quality=cl(n,.55,1.25);},stop:()=>{stopped=true;meshWorker?.terminate();for(let o of models.values())dispose(o.gpu);models.clear();dispose(land);dispose(weaponMesh);}};
 }
 if(typeof module==='object'&&module.exports)module.exports=createGPUScene;else globalThis.createDNAGPUScene=createGPUScene;
