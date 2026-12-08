@@ -61,8 +61,8 @@ function makeEcologyDNA(){
   for(let i=0;i<8;i++){let desired=["grazer","grazer","hunter","symbiont","grazer","hunter","symbiont","grazer"][i],g=null;for(let k=0;k<64;k++){let seed=(random(state)*4294967296)>>>0,frame=Math.floor(random(state)*(genetics.frames?.length||3));g=genetics.pure(seed,frame,Math.floor(random(state)*6));if(roleOf(g)===desired)break;}let pos=spawnPoint(w,state);if(pos&&g){let e=actor(g,state.nextId++,pos.x,pos.y,roleOf(g));e.eco.reserve=round(55+random(state)*27);w.enemies.push(e);}}
   const basin=w.region.water;if(basin&&genetics.frames&&genetics.morph){
    state.waterNutrients=72;let residents=[];
-   for(let [i,role] of ["grazer","hunter"].entries()){let e=w.enemies.filter(a=>a.id>=1000&&a.eco.role===role&&!residents.includes(a)).at(-1);if(!e)continue;let g=null;for(let j=0;j<128;j++){let candidate=genetics.pure((basin.x*7919+basin.y*104729+w.region.seed+j*97+i*199)>>>0,j%2?5:1,(i+j)%6);if(roleOf(candidate)===role){g=candidate;break;}}if(!g)continue;
-    let f=profile(g,role),dir=(i?0:Math.PI)+.3;e.genome=g;e.maxHp=e.hp=f.maxHp;e.x=basin.x+Math.cos(dir)*basin.radius*.29;e.y=basin.y+Math.sin(dir)*basin.radius*.29;e.eco.waterHome=basin.id;e.eco.intent={kind:"waterForage",x:basin.x,y:basin.y};e.eco.reserve=i?62:76;residents.push(e);
+   for(let [i,role] of ["grazer","hunter"].entries()){let replacementRole=role==="hunter"?"symbiont":role,e=w.enemies.filter(a=>a.id>=1000&&a.eco.role===replacementRole&&!residents.includes(a)).at(-1);if(!e)continue;let g=null;for(let j=0;j<128;j++){let candidate=genetics.pure((basin.x*7919+basin.y*104729+w.region.seed+j*97+i*199)>>>0,j%2?5:1,(i+j)%6);if(roleOf(candidate)===role){g=candidate;break;}}if(!g)continue;
+    let f=profile(g,role),dir=(i?0:Math.PI)+.3;e.genome=g;e.eco.role=role;e.maxHp=e.hp=f.maxHp;e.x=basin.x+Math.cos(dir)*basin.radius*.29;e.y=basin.y+Math.sin(dir)*basin.radius*.29;e.eco.waterHome=basin.id;e.eco.intent={kind:"waterForage",x:basin.x,y:basin.y};e.eco.reserve=i?62:76;residents.push(e);
    }
   }
   event(state,"A living community has settled among the material fields.");return state;
