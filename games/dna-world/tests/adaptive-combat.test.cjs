@@ -1,0 +1,32 @@
+const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElement:()=>({getContext:()=>({})})};
+new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
+const V=scope.DNAVisual,S=require('../src/skill-dna.js')(),M=require('../src/matter-dna.js')(),W=require('../src/world-dna.js')(),C=require('../src/ecology-dna.js')(),N=require('../src/memory-dna.js')(),make=require('../src/engine.js'),R=require('../src/adaptive-review.js')(V,S,M,W,C,N,make),G=require('../src/gpu-scene.js');
+let n=0,ok=(x,m)=>{if(!x)throw Error(m);n++},rows={};
+for(let q of R.cases){let a=R.seek(q.id,q.duration),b=R.summary(a),c=R.summary(R.seek(q.id,q.duration));ok(JSON.stringify(b)===JSON.stringify(c),"deterministic "+q.id);ok(Number.isFinite(b.energy)&&b.energy>=0&&b.energy<=100,"energy "+q.id);ok(b.maxWindups<=2&&b.maxMasteryWindups<=1,"attack budget "+q.id);let events=b.events.filter(e=>!e.self);for(let i=1;i<events.length;i++)ok(events[i].at-events[i-1].at>=.30-1e-6,"start spacing "+q.id);if(!q.id.startsWith("squad"))ok(b.releases>0,"actual AI release "+q.id);rows[q.id]=b;
+ let start=R.create(q.id);R.advance(start);if(start.focus.queued?.kind==="mastery")ok(G.masteryPose(start.focus)?.id===start.focus.queued.k.id,"enemy mastery pose "+q.id);
+}
+ok(rows.rend.healed>0&&rows.rend.received>0&&rows.rend.reason==="exploit weakened prey","predator");
+ok(rows.coil.received>rows["coil-escape"].received&&rows["coil-escape"].received>0,"dodge escapes subsequent damage");
+ok(rows.bastion.received>0&&rows.bastion.damage>0,"reactive retort");
+ok(rows.sever.playerIntegrity<90,"target appendage injury");
+ok(rows.gale.received>0&&rows.gale.maxHeight>50,"airborne gust");
+ok(rows.torpedo.received>0&&rows.torpedo.maxDepth>50,"submerged pressure");
+ok(rows.grove.healed>0&&rows.grove.allyHealed>0&&rows.grove.received===0,"heals actual allies not player");
+ok(rows.fracture.coverDamage>0&&rows.fracture.received===0,"cover shock cannot hit through wall");
+ok(rows.veil.damage>0&&rows.veil.received===0,"veil not a free counter");
+ok(rows.snare.playerX>65,"pull target");
+ok(rows.recoil.received>0&&rows.recoil.damage>0,"stored counter");
+ok(rows.chorus.reason==="resonate with ally"&&rows.chorus.received>0,"chorus teamwork");
+ok(rows["squad-ground"].events.length>=4&&rows["squad-ground"].maxWindups===2,"multiple attack turns");
+ok(rows["squad-air"].maxHeight>50&&rows["squad-air"].events.some(e=>e.kind==="antiAir"),"air interceptor and ground fire");
+ok(rows["squad-water"].maxDepth>40&&rows["squad-water"].wardens.some(a=>a.role==="shore-watch"&&a.height>=-1),"aquatic pursuit and shore role");
+let s=R.create("rend"),E=s.E,w=s.w,e=s.focus;e.masteryEnergy=0;ok(!E.enemyMasteryDecision(w,e),"insufficient reserve");e.masteryEnergy=82;e.injury={head:0};ok(!E.enemyMasteryDecision(w,e),"critical organ");e.injury={};e.eco.role="hunter";ok(!E.enemyMasteryDecision(w,e),"wildlife stays separate");
+s=R.create("rend");E=s.E;w=s.w;e=s.focus;R.advance(s);ok(e.queued?.kind==="mastery","initial commit");e.injury={head:0};let hp=w.p.hp,cd=e.masteryCD;for(let i=0;i<20;i++)R.advance(s);ok(!e.queued&&!e.masteryReleases&&e.masteryCD<cd&&w.p.hp===hp,"injury interrupts paid windup");
+s=R.create("bastion");E=s.E;w=s.w;e=s.focus;e.hp=e.maxHp;e.lastWoundAt=undefined;ok(!E.enemyMasteryDecision(w,e),"no blind defense");
+s=R.create("grove");E=s.E;w=s.w;e=s.focus;e.hp=e.maxHp;e.injury={};ok(!E.enemyMasteryDecision(w,e),"no wasteful heal");
+s=R.create("torpedo");E=s.E;w=s.w;e=s.focus;e.oxygen=4;e.swimEmergency=true;let old=E.altitude(e);for(let i=0;i<60;i++)R.advance(s);ok(E.altitude(e)>old+20&&!e.masteryReleases&&e.intent==="Surface for oxygen","oxygen emergency interrupts attack");
+s=R.create("bastion");for(let i=0;i<20;i++)R.advance(s);E=s.E;w=s.w;e=s.focus;ok(e.masteryGuard&&e.masteryCD>0,"live enemy guard");let save=E.restore(E.serialize(w)),saved=save?.enemies.find(a=>a.id===e.id);ok(saved&&!saved.masteryGuard&&!saved.queued&&!saved.masteryRetort&&saved.masteryCD>0&&saved.masteryEnergy>=0&&saved.masteryEnergy<=100,"save clears transient enemy state");
+s=R.create("coil");while(!s.focus.enemyMasteryLink&&s.frame<100)R.advance(s);E=s.E;e=s.focus;w=s.w;ok(!!e.enemyMasteryLink,"hostile tether");E.hit(w,e,9999,false,"impact");ok(e.dead&&!e.enemyMasteryLink&&!e.queued,"death clears commitment");
+let max=0,minGap=99,starts=0,unique=new Set();for(let seed of [41,73,151,229]){let t=R.create("squad-ground"),w=t.w,E=t.E;w.p.hp=2000;for(let i=0;i<4;i++)t.actors[i].genome=V.pure(seed*7919,(seed+i*3)%12,0);let last=0;for(let i=0;i<900;i++){E.step(w,{},1/60);let q=w.enemies.filter(e=>!e.dead&&e.queued&&!(e.queued.kind==="mastery"&&e.queued.k.shape==="self"));max=Math.max(max,q.length);ok(q.length<=2&&q.filter(e=>e.queued.kind==="mastery").length<=1,"long encounter budget");let tempo=w.encounterTempo;if(tempo&&tempo.starts>last){if(last)minGap=Math.min(minGap,w.clock-t.lastStart);t.lastStart=w.clock;last=tempo.starts;unique.add(tempo.lastActor);starts++;}}}
+ok(starts>12&&minGap>=.30-1e-5&&unique.size>=3,"sustained shared turns");
+console.log({assertions:n,scenarios:R.cases.length,stressSeeds:4,maxWindups:max,minGap,starts,attackers:unique.size});
