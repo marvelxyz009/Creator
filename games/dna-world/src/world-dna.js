@@ -11,6 +11,18 @@ function makeWorldDNA(){
  function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
  function hash(seed,i){return (Math.imul(seed>>>0,1664525)+Math.imul(i+1,1013904223))>>>0;}
  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ // One deterministic optional basin, placed away from mandatory content. All depths are world units.
+ function waterBasin(reg){
+  if(reg.legacy||reg.id==="stilldunes")return null;
+  let r=rng(reg.seed^0x57617472),preferred={x:240,y:r()<.5?180:740},reserved=[reg.spawn,reg.guardian,reg.sanctuary,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))];
+  const route=[reg.spawn,...reg.relays,reg.sanctuary],lineDist=(q,a,b)=>{let dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1)));return d(q,{x:a.x+t*dx,y:a.y+t*dy});};
+  for(let radius of (reg.id==="glasswater"?[150,135,120,105,90]:[126,114,102,90])){
+   let best=null;for(let y=radius+42;y<=height-radius-42;y+=24)for(let x=radius+42;x<=width-radius-42;x+=24){let q={x,y};if(reserved.some(a=>d(a,q)<radius+86)||reg.obstacles.some(o=>d(o,q)<o.r+radius+30)||route.slice(1).some((b,i)=>lineDist(q,route[i],b)<radius+72))continue;
+    let score=d(q,preferred)+x*.08;if(!best||score<best.score)best={x,y,score};
+   }if(best)return Object.freeze({id:reg.id+":basin",name:reg.id==="lumen"?"Living Tidal Pool":"Mnemonic Deep",x:best.x,y:best.y,radius,maxDepth:reg.id==="lumen"?112:148,plateau:.40});
+  }return null;
+ }
+ function waterDepth(b,x,y){if(!b)return 0;let t=Math.hypot(x-b.x,y-b.y)/b.radius;return b.maxDepth*Math.max(0,Math.min(1,(1-t)/(1-b.plateau)));}
  function region(seed,id="lumen",legacy=false){
   let index=biomes.findIndex(b=>b.id===id);if(index<0)throw Error("Unknown biome");let b=biomes[index],rs=hash(seed,index),r=rng(rs),flip=legacy?1:r()<.5?-1:1,j=n=>Math.round((r()-.5)*2*n),point=(x,y)=>({x,y:460+(y-460)*flip});
   const spawn={x:150,y:460},guardian=legacy?{x:1270,y:435}:point(1270,430+j(34)),sanctuary={x:1320,y:guardian.y};
@@ -28,7 +40,7 @@ function makeWorldDNA(){
     if(!chosen)for(let y=120;y<810&&!chosen;y+=40)for(let x=240;x<1240&&!chosen;x+=40){let q={x,y};if(valid(q))chosen=q;}
     if(!chosen)throw Error("No site slot");sites.push([chosen.x,chosen.y,f]);
   }
-  return {version:1,id,index,seed:rs,legacy,name:b.name,subtitle:b.subtitle,theme:{...b.theme},required:[...b.required],flavor:b.flavor,spawn,guardian,sanctuary,relays,obstacles,enemies,sites};
+  let reg={version:1,id,index,seed:rs,legacy,name:b.name,subtitle:b.subtitle,theme:{...b.theme},required:[...b.required],flavor:b.flavor,spawn,guardian,sanctuary,relays,obstacles,enemies,sites};reg.water=waterBasin(reg);return reg;
  }
  function reachable(reg){let cols=Math.floor(width/step),rows=Math.floor(height/step),key=(x,y)=>y*cols+x,pass=(x,y)=>{let q={x:x*step+step/2,y:y*step+step/2};return q.x>=24&&q.x<=width-24&&q.y>=24&&q.y<=height-24&&reg.obstacles.every(o=>d(o,q)>o.r+18)};let sx=Math.floor(reg.spawn.x/step),sy=Math.floor(reg.spawn.y/step),seen=new Set(),queue=[];if(pass(sx,sy)){seen.add(key(sx,sy));queue.push([sx,sy]);}for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy,k=key(a,b);if(a>=0&&a<cols&&b>=0&&b<rows&&!seen.has(k)&&pass(a,b)){seen.add(k);queue.push([a,b]);}}}return point=>queue.some(([x,y])=>d(point,{x:x*step+step/2,y:y*step+step/2})<52);}
  function validate(reg){if(!reg||!biomes.some(b=>b.id===reg.id)||reg.relays?.length!==2||reg.enemies?.length!==6||!Array.isArray(reg.obstacles)||!Array.isArray(reg.sites))return false;let access=reachable(reg);return [reg.spawn,reg.sanctuary,reg.guardian,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))].every(access)&&reg.required.every(k=>reg.sites.some(s=>s[2]===familyForRule[k])&&ruleAction[k]!==undefined);}
@@ -43,7 +55,7 @@ function makeWorldDNA(){
   let r=rng(reg.seed^0x7025edca),access=reachable(reg),used=[],reserved=[reg.spawn,reg.sanctuary,reg.guardian,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))],north=r()<.5?1:-1;
   let anchors=[[260,460-north*315],[760,460+north*330],[1230,460-north*300]];
   for(let [i,[name,kind,description]] of landmarksByRegion[reg.id].entries()){let [x,y]=anchors[i],q=null;
-   function valid(a){return a.x>=80&&a.x<=1360&&a.y>=80&&a.y<=840&&reg.obstacles.every(o=>d(o,a)>o.r+34)&&reserved.every(o=>d(o,a)>76)&&used.every(o=>d(o,a)>180)&&access(a);}
+   function valid(a){return a.x>=80&&a.x<=1360&&a.y>=80&&a.y<=840&&reg.obstacles.every(o=>d(o,a)>o.r+34)&&reserved.every(o=>d(o,a)>76)&&used.every(o=>d(o,a)>180)&&(!reg.water||d(reg.water,a)>reg.water.radius+90)&&access(a);}
    for(let k=0;k<72&&!q;k++){let a=k*2.399963+reg.index*.6,rad=k===0?0:22+Math.floor(k/6)*19,point={x:Math.round(x+Math.cos(a)*rad),y:Math.round(y+Math.sin(a)*rad)};if(valid(point))q=point;}
    if(!q)for(let yy=90;yy<=830&&!q;yy+=35)for(let xx=90;xx<=1350&&!q;xx+=35)if(valid({x:xx,y:yy}))q={x:xx,y:yy};
    if(!q)throw Error("No expedition landmark");used.push(Object.freeze({...q,id:reg.id+":"+kind,name,kind,description,radius:kind==="shelter"?70:65,hidden:kind==="cache"}));
@@ -56,6 +68,6 @@ function makeWorldDNA(){
  function next(id){let i=biomes.findIndex(b=>b.id===id);return biomes[i+1]?.id||null;}
  function canRestore(w){return !!(w.region&&w.relays.every(r=>!r.active)&&w.region.required.every(k=>w.matter.evidence[k]?.confirmed));}
  function solveMaterial(M,reg,genome={genes:[22,22,22,22,22,22,22]}){let w=M.newWorld(reg.seed,reg.sites),weapons=M.starter(reg.seed),confirmed=[];for(let rule of reg.required){let n=w.nodes.find(n=>n.material.family===familyForRule[rule]),signal=M.stimulus(genome,weapons[ruleAction[rule]]);for(let i=0;i<8&&!w.evidence[rule]?.confirmed;i++){M.react(w,n,signal);M.tick(w,Math.max(.5,n.cooldown+.08));}if(w.evidence[rule]?.confirmed)confirmed.push(rule);}return confirmed;}
- return {biomes,region,validate,reachable,landmarks,climate,next,canRestore,ruleAction,familyForRule,solveMaterial};
+ return {biomes,region,validate,reachable,landmarks,waterDepth,waterBasin,climate,next,canRestore,ruleAction,familyForRule,solveMaterial};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeWorldDNA;else globalThis.DNAWorld=makeWorldDNA();
