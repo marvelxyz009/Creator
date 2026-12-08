@@ -26,6 +26,21 @@ function makeSkillDNA(){
   let cost=round(14+used*2.4+e*6+(slot==="R"?5:0));
   return {version:1,slot,name:shapeNames[shape]+" "+names[main.kind],shape,range,halfAngle:round(.66+f*.37),width:round(23+f*19),jump:round(86+r*50),maxTargets,cost,cooldown:round((slot==="Q"?3.7:6.1)-t*(slot==="Q"?1.1:1.45)+used*.1),budget,used,ops,provenance:coreNames.map((name,i)=>({name,weight:Math.round(v[i]*100)})).sort((a,b)=>b.weight-a.weight).slice(0,3)};
  }
+ // Visual expressions use the same immutable genome and actual compiled operators.
+ const coreVisual={
+  Energy:{color:"#63e9ff",accent:"#d7fbff",glyph:"plasma"},
+  Form:{color:"#ffc781",accent:"#fff1ce",glyph:"shards"},
+  Time:{color:"#a8c6ff",accent:"#e9f1ff",glyph:"clock"},
+  Stability:{color:"#e8ca78",accent:"#fff1c4",glyph:"lattice"},
+  Mutation:{color:"#83e6a1",accent:"#d6ffd4",glyph:"tendril"},
+  Relation:{color:"#ed9fc8",accent:"#ffe2f0",glyph:"weave"},
+  Memory:{color:"#ad91f4",accent:"#eee0ff",glyph:"echo"}
+ };
+ function visualSignature(k,g,colors={}){
+  let primary=coreVisual[k.provenance?.[0]?.name]?k.provenance[0].name:coreNames[0],secondary=coreVisual[k.provenance?.[1]?.name]?k.provenance[1].name:primary,a=coreVisual[primary],b=coreVisual[secondary],hex=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:a.color,blend=(x,y,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(x.slice(i,i+2),16)*(1-t)+parseInt(y.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+  let seed=(Math.imul(g.seed>>>0,1664525)^Math.imul(k.slot==="R"?2:1,1013904223)^Math.imul(g.genes.reduce((s,v,i)=>s+v*(i+1),0),2654435761))>>>0;
+  return {version:1,primary,secondary,glyph:a.glyph,color:blend(a.color,hex(colors.glow),.28),accent:a.accent,secondaryColor:blend(b.color,hex(colors.accent),.16),seed,power:round(.7+(k.provenance?.[0]?.weight||50)*.006),operators:k.ops.map(o=>o.kind)};
+ }
  function validate(k){return !!(k&&["arc","beam","radial","chain","self"].includes(k.shape)&&k.used<=k.budget&&k.ops?.length>0&&k.ops.length<=3&&k.ops.every(o=>Object.hasOwn(opBudget,o.kind)&&Number.isFinite(o.value)&&o.value>=0)&&k.ops.reduce((s,o)=>s+opBudget[o.kind],0)===k.used&&Number.isFinite(k.range)&&k.range>=0&&k.range<=300&&k.maxTargets>=0&&k.maxTargets<=4&&k.cost>0&&k.cost<=70&&k.cooldown>0);}
  function targets(k,origin,aim,entities){
   if(k.shape==="self")return [];
@@ -45,6 +60,6 @@ function makeSkillDNA(){
  };
  function execute(skill,context){if(!validate(skill))throw Error("Invalid skill budget");for(let op of skill.ops)handlers[op.kind](op,{...context,skill});}
  function describe(k){return k.ops.map(o=>o.kind==="damage"?Math.round(o.value)+" damage"+(k.shape==="chain"?" (−22% each jump)":""):o.kind==="shield"?Math.round(o.value)+" shield / "+o.duration+"s":o.kind==="slow"?Math.round(o.value*100)+"% slow / "+o.duration+"s":o.kind==="echo"?Math.round(o.value*100)+"% delayed damage":o.kind==="heal"?Math.round(o.value)+" vitality restored":Math.round(o.value)+" knockback").join(" · ");}
- return {compile,validate,targets,execute,describe,coreNames,opBudget};
+ return {compile,validate,targets,execute,describe,visualSignature,coreVisual,coreNames,opBudget};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeSkillDNA;else globalThis.DNASkills=makeSkillDNA();
