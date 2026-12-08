@@ -65,6 +65,17 @@ function runUI(sources,standalone){
   air.key("KeyB",false);air.tick(12);ok(air.el("flightStatus").textContent.includes("Gliding"),"release glides "+useGPU);
   air.tick(65);ok(air.diag().state().p.altitude===0&&air.errors.length===0,"actual landing and renderer flow "+useGPU);
  }
+ for(let useGPU of [false,true]){
+  let w=a.E.create(73201,1,"adaptive","glasswater");w.p.x=w.region.water.x;w.p.y=w.region.water.y;
+  let sea=makeHarness(sources,a.E.serialize(w),useGPU);sea.tick(8);
+  ok(sea.diag().mode()==="playing"&&!sea.el("oxygenPanel").hidden&&sea.el("swimDetails").textContent.includes("Z dive"),"aquatic HUD "+useGPU);
+  sea.key("KeyZ");sea.tick(50);let dive=sea.diag().state().p;
+  ok(dive.altitude<-35&&dive.oxygen<100&&sea.el("swimStatus").textContent.includes("submerged"),"Z dives and consumes oxygen "+useGPU);
+  ok(sea.diag().renderer()===(useGPU?"webgl2":"2d")&&sea.errors.length===0,"underwater rendering mode "+useGPU);
+  sea.key("KeyZ",false);sea.key("KeyB");sea.tick(160);sea.key("KeyB",false);sea.tick(15);
+  let surfaced=sea.diag().state().p;
+  ok(surfaced.altitude===0&&sea.el("swimStatus").textContent.includes("surface"),"B surfaces "+useGPU+" / "+surfaced.altitude+" / "+sea.el("swimStatus").textContent);
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===11&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
