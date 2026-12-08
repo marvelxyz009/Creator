@@ -57,6 +57,14 @@ function runUI(sources,standalone){
   travel.key(key,false);travel.key("KeyD",false);travel.tick(15);
   ok(travel.el("traverseStatus").textContent!=="Active"&&travel.errors.length===0,"release traversal without UI errors "+useGPU);
  }
+ for(let useGPU of [false,true]){
+  let wing=a.E.create(73201,4,"adaptive","lumen"),air=makeHarness(sources,a.E.serialize(wing),useGPU);
+  air.tick(8);ok(air.diag().mode()==="playing"&&air.el("altitudeStatus").textContent.includes("B hold"),"wing flight HUD "+useGPU);
+  air.key("KeyB");air.tick(30);
+  let elevated=air.diag().state().p;ok(elevated.altitude>20&&elevated.energy<100&&air.el("flightStatus").textContent.includes("Flying"),"B raises altitude, costs energy and HUD "+useGPU);
+  air.key("KeyB",false);air.tick(12);ok(air.el("flightStatus").textContent.includes("Gliding"),"release glides "+useGPU);
+  air.tick(65);ok(air.diag().state().p.altitude===0&&air.errors.length===0,"actual landing and renderer flow "+useGPU);
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===11&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
