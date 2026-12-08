@@ -32,9 +32,30 @@ function makeWorldDNA(){
  }
  function reachable(reg){let cols=Math.floor(width/step),rows=Math.floor(height/step),key=(x,y)=>y*cols+x,pass=(x,y)=>{let q={x:x*step+step/2,y:y*step+step/2};return q.x>=24&&q.x<=width-24&&q.y>=24&&q.y<=height-24&&reg.obstacles.every(o=>d(o,q)>o.r+18)};let sx=Math.floor(reg.spawn.x/step),sy=Math.floor(reg.spawn.y/step),seen=new Set(),queue=[];if(pass(sx,sy)){seen.add(key(sx,sy));queue.push([sx,sy]);}for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy,k=key(a,b);if(a>=0&&a<cols&&b>=0&&b<rows&&!seen.has(k)&&pass(a,b)){seen.add(k);queue.push([a,b]);}}}return point=>queue.some(([x,y])=>d(point,{x:x*step+step/2,y:y*step+step/2})<52);}
  function validate(reg){if(!reg||!biomes.some(b=>b.id===reg.id)||reg.relays?.length!==2||reg.enemies?.length!==6||!Array.isArray(reg.obstacles)||!Array.isArray(reg.sites))return false;let access=reachable(reg);return [reg.spawn,reg.sanctuary,reg.guardian,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))].every(access)&&reg.required.every(k=>reg.sites.some(s=>s[2]===familyForRule[k])&&ruleAction[k]!==undefined);}
+ // Optional expedition landmarks preserve the canonical map's collision and story geometry.
+ const landmarksByRegion={
+  lumen:[["Canopy Watch","vista","A canopy of ancient living conduits."],["Root Haven","shelter","A sheltered pocket of regenerative tissue."],["Buried Heart","cache","An old seed of living material."]],
+  glasswater:[["Mirror Reach","vista","A quiet overlook of refracting glass."],["Echo Refuge","shelter","A pocket insulated from the resonant fields."],["Lost Mnemonic","cache","A preserved shard of encoded matter."]],
+  stilldunes:[["Windcut Crest","vista","An exposed ridge of compacted mineral."],["Anchor Hollow","shelter","A hollow protected from the shifting sands."],["Fossil Vault","cache","An ancient fragment trapped in dense ore."]]
+ };
+ const expeditionCache=new WeakMap();
+ function landmarks(reg){if(!reg||!landmarksByRegion[reg.id])return [];let old=expeditionCache.get(reg);if(old)return old;
+  let r=rng(reg.seed^0x7025edca),access=reachable(reg),used=[],reserved=[reg.spawn,reg.sanctuary,reg.guardian,...reg.relays,...reg.enemies,...reg.sites.map(([x,y])=>({x,y}))],north=r()<.5?1:-1;
+  let anchors=[[260,460-north*315],[760,460+north*330],[1230,460-north*300]];
+  for(let [i,[name,kind,description]] of landmarksByRegion[reg.id].entries()){let [x,y]=anchors[i],q=null;
+   function valid(a){return a.x>=80&&a.x<=1360&&a.y>=80&&a.y<=840&&reg.obstacles.every(o=>d(o,a)>o.r+34)&&reserved.every(o=>d(o,a)>76)&&used.every(o=>d(o,a)>180)&&access(a);}
+   for(let k=0;k<72&&!q;k++){let a=k*2.399963+reg.index*.6,rad=k===0?0:22+Math.floor(k/6)*19,point={x:Math.round(x+Math.cos(a)*rad),y:Math.round(y+Math.sin(a)*rad)};if(valid(point))q=point;}
+   if(!q)for(let yy=90;yy<=830&&!q;yy+=35)for(let xx=90;xx<=1350&&!q;xx+=35)if(valid({x:xx,y:yy}))q={x:xx,y:yy};
+   if(!q)throw Error("No expedition landmark");used.push(Object.freeze({...q,id:reg.id+":"+kind,name,kind,description,radius:kind==="shelter"?70:65,hidden:kind==="cache"}));
+  }let result=Object.freeze(used);expeditionCache.set(reg,result);return result;
+ }
+ // An in-game day is 144 simulation seconds, starting at 08:00.
+ function climate(reg,clock=0){let total=Math.max(0,Number.isFinite(clock)?clock:0)+48,day=Math.floor(total/144)+1,hour=(total%144)/6,sun=Math.max(0,Math.sin((hour-6)/12*Math.PI)),night=hour<6||hour>=18,phase=hour<6?"Night":hour<8?"Dawn":hour<17?"Day":hour<19?"Dusk":"Night",block=Math.floor(hour/6),signal=hash((reg?.seed||0)^day,block)%100,weather=signal<32?(reg.id==="lumen"?"Spore mist":reg.id==="glasswater"?"Prism haze":"Dust drift"):"Clear",haze=weather==="Clear"?0:.15;
+  return {day,hour,phase,night,weather,haze,sun,light:[(.59+.41*sun)*(1-haze*.25),(.68+.32*sun)*(1-haze*.20),.86+.14*sun],nutrient:night?.82:weather==="Spore mist"?1.12:1,activity:night?.86:1};
+ }
  function next(id){let i=biomes.findIndex(b=>b.id===id);return biomes[i+1]?.id||null;}
  function canRestore(w){return !!(w.region&&w.relays.every(r=>!r.active)&&w.region.required.every(k=>w.matter.evidence[k]?.confirmed));}
  function solveMaterial(M,reg,genome={genes:[22,22,22,22,22,22,22]}){let w=M.newWorld(reg.seed,reg.sites),weapons=M.starter(reg.seed),confirmed=[];for(let rule of reg.required){let n=w.nodes.find(n=>n.material.family===familyForRule[rule]),signal=M.stimulus(genome,weapons[ruleAction[rule]]);for(let i=0;i<8&&!w.evidence[rule]?.confirmed;i++){M.react(w,n,signal);M.tick(w,Math.max(.5,n.cooldown+.08));}if(w.evidence[rule]?.confirmed)confirmed.push(rule);}return confirmed;}
- return {biomes,region,validate,reachable,next,canRestore,ruleAction,familyForRule,solveMaterial};
+ return {biomes,region,validate,reachable,landmarks,climate,next,canRestore,ruleAction,familyForRule,solveMaterial};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeWorldDNA;else globalThis.DNAWorld=makeWorldDNA();
