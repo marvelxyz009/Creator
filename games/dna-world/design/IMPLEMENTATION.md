@@ -43,3 +43,7 @@ DW-05/08/10/17: deterministic surface atlas and fitted micro-seams, specialized 
 
 ## v0.15 living anatomy
 GPU-only fitted ribs/jaw/joint details, highlight/bloom control, anatomical and weapon emitter sockets, pose-attached charge/beam/chain, visual projectile transition, buffered attacks and sequence review. Existing damage rules unchanged; full contact/IK and device QA open.
+
+
+## v0.16 biological combat
+Nine deterministic organ expressions (X), temporary environmental fields and three-phase Guardian after relay severance. Knowledge pacification retained; anatomy-specific evasion, hit and death posing, bounded corpse snapshots, synthesized organ/guardian audio, controlled Studio trials. Q/R and weapon formulas unchanged. Need real-device balance/audio/IK and campaign validation.
