@@ -34,7 +34,7 @@ function makeEcologyDNA(){
  }
  function planPacks(w,fa){let map=new Map(),hunters=fa.filter(e=>e.eco.role==="hunter"&&!juvenile(e)&&e.eco.reserve<64&&e.eco.reserve>20&&e.eco.hostile<=0&&e.eco.migrationTarget==null&&!careFor(w,e,fa)&&profile(e.genome,e.eco.role).social>=.38).sort((a,b)=>a.id-b.id),preyCount=fa.filter(e=>e.eco.role!=="hunter"&&!juvenile(e)).length;if(preyCount<4)return map;
   for(let leader of hunters){if(map.has(leader.id))continue;let mate=hunters.filter(a=>a!==leader&&!map.has(a.id)&&distance(a,leader)<220).sort((a,b)=>distance(a,leader)-distance(b,leader)||a.id-b.id)[0];if(!mate)continue;let target=choosePrey(w,leader,fa);if(!target||juvenile(target)||distance(target,leader)>320||distance(target,mate)>360)continue;
-   let dx=target.x-(leader.x+mate.x)*.5,dy=target.y-(leader.y+mate.y)*.5,d=Math.hypot(dx,dy)||1;let side={x:-dy/d,y:dx/d};
+   let dx=target.x-(leader.x+mate.x)*.5,dy=target.y-(leader.y+mate.y)*.5;if(Math.hypot(dx,dy)<.001){dx=mate.x-leader.x;dy=mate.y-leader.y;if(Math.hypot(dx,dy)<.001)dx=1;}let d=Math.hypot(dx,dy);let side={x:-dy/d,y:dx/d};
    for(let [i,a] of [leader,mate].entries()){let sign=i?1:-1;map.set(a.id,{kind:"packHunt",target:target.id,partner:i?leader.id:mate.id,leader:leader.id,x:clamp(target.x+side.x*sign*26,48,1392),y:clamp(target.y+side.y*sign*26,48,872)});}
   }return map;
  }

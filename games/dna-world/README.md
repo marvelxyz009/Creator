@@ -6,6 +6,7 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
 - [Living Society v0.22](design/LIVING-SOCIETY-v0.22.md): local territories, migration, family care, mate seeking and paired hunts.
+- [Creature Studio v0.22](prototypes/vfx-lab-v022.html): synchronized combat and anatomy review; society is in the main game.
 - [Living Evolution v0.21](design/LIVING-EVOLUTION-v0.21.md): functional anatomy, regional acclimation and repair.
 - [Creature Studio v0.21](prototypes/vfx-lab-v021.html): actual anatomy injury trial.
 - [Living Physics v0.20](design/LIVING-PHYSICS-v0.20.md): persistent destructible cover, directional occlusion, genome mass, collision and stagger.
