@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Living Evolution v0.21](design/LIVING-EVOLUTION-v0.21.md): functional anatomy, regional acclimation and repair.
+- [Creature Studio v0.21](prototypes/vfx-lab-v021.html): actual anatomy injury trial.
 - [Living Physics v0.20](design/LIVING-PHYSICS-v0.20.md): persistent destructible cover, directional occlusion, genome mass, collision and stagger.
 - [Creature Studio v0.20](prototypes/vfx-lab-v020.html): real cover trial.
 - [Environmental Combat v0.19](design/ENVIRONMENTAL-COMBAT-v0.19.md): three regional Guardian hazards, DNA resilience, material-signal counterplay and stereo positional audio.
