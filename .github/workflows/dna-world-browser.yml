@@ -3,8 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'games/dna-world/play.html'
-      - 'games/dna-world/scripts/browser-check.cjs'
+      - 'games/dna-world/**'
       - '.github/workflows/dna-world-browser.yml'
   workflow_dispatch:
 permissions:
@@ -44,6 +43,6 @@ jobs:
           path: |
             games/dna-world/qa-local/
             games/dna-world/play.html
-            games/dna-world/prototypes/vfx-lab-v016.html
+            games/dna-world/prototypes/vfx-lab-v019.html
           retention-days: 3
           if-no-files-found: ignore

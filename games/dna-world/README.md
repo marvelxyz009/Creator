@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Environmental Combat v0.19](design/ENVIRONMENTAL-COMBAT-v0.19.md): three regional Guardian hazards, DNA resilience, material-signal counterplay and stereo positional audio.
+- [Creature Studio v0.19](prototypes/vfx-lab-v019.html): inspect regional hazard trials.
 - [Tactical Evolution v0.18](design/TACTICAL-EVOLUTION-v0.18.md): genome-driven Warden tactics, fair telegraphs, evasion and inertial movement.
 - [Creature Studio v0.18](prototypes/vfx-lab-v018.html): inspect tactical Warden trials and existing visual modes.
 - [Biological Intelligence v0.17](design/BIOLOGICAL-INTELLIGENCE-v0.17.md): linked organs, inherited locomotion and regional guardian patterns.
