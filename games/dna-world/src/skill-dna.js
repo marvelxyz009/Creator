@@ -1,7 +1,31 @@
 /* Shared Skill DNA grammar. Deterministic, budgeted, no per-species ability recipes. */
+function makeOrganCompiler(coreNames){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),round=v=>Math.round(v*100)/100;
+ const organs=[
+ {id:"bite",name:"Predatory Bite",shape:"arc",organ:"head",base:68,width:30,angle:.62,cost:16,cd:4.0,wind:.21,channel:"impact",color:"#e5ae82",status:"wound",desc:"Close-range bite; wounds the target with two delayed ticks."},
+ {id:"claw",name:"Rending Limb",shape:"arc",organ:"claw",base:91,width:36,angle:.96,cost:18,cd:4.5,wind:.23,channel:"impact",color:"#e8cb8b",status:"push",desc:"Sweep an extended limb across several targets, pushing light bodies."},
+ {id:"tail",name:"Axial Surge",shape:"beam",organ:"tail",base:145,width:44,angle:.48,cost:20,cd:4.7,wind:.30,channel:"impact",color:"#79cfed",status:"push",field:"wake",desc:"A forward wave from the axial body; leaves a slowing wake."},
+ {id:"wing",name:"Wing Tempest",shape:"arc",organ:"wing",base:146,width:58,angle:1.04,cost:20,cd:5.2,wind:.34,channel:"impact",color:"#b4e5ee",status:"push",field:"wake",desc:"Wide wing gust that displaces light bodies and leaves a wind field."},
+ {id:"root",name:"Root Constriction",shape:"radial",organ:"root",base:103,width:50,angle:3.14,cost:22,cd:5.8,wind:.36,channel:"impact",color:"#a5df84",status:"slow",field:"entangle",desc:"Living roots slow nearby enemies and leave a temporary restraining field."},
+ {id:"tentacle",name:"Tendril Grasp",shape:"chain",organ:"tentacle",base:125,width:40,angle:1.15,cost:20,cd:5.4,wind:.30,channel:"impact",color:"#c2a0ec",status:"pull",desc:"Tendrils reach multiple nearby organisms and draw light bodies toward the caster."},
+ {id:"shell",name:"Carapace Resonance",shape:"radial",organ:"core",base:90,width:40,angle:3.14,cost:19,cd:5.8,wind:.30,channel:"impact",color:"#dfbe82",status:"ward",field:"debris",desc:"Release a crushing shell pulse, gain a short ward, and create a debris field."},
+ {id:"colony",name:"Collective Pulse",shape:"chain",organ:"core",base:139,width:42,angle:1.15,cost:21,cd:5.6,wind:.28,channel:"energy",color:"#e1a1d2",status:"echo",desc:"Linked organisms send a pulse that repeats a fraction of its damage."},
+ {id:"core",name:"Vital Flux",shape:"radial",organ:"core",base:83,width:36,angle:3.14,cost:18,cd:5.4,wind:.24,channel:"energy",color:"#9ae8b6",status:"heal",field:"bloom",desc:"Core pulse restores some vitality and leaves a small restorative field."}
+ ];
+ function compile(g,m={}){
+  let [e,f,t,s,u,r,me]=g.genes.map(v=>clamp(Number(v)||0,0,100)/100),trait=k=>clamp(Number(m[k])||0,0,1);
+  let score={bite:trait("jaw")>=.48?trait("jaw")*1.12+f*.08:0,claw:trait("claw")>=.45?trait("claw")*1.10+f*.08:0,tail:trait("tail")>=.55?trait("tail")*.57+trait("fin")*.42+trait("bend")*.18:0,wing:trait("wing")>=.45?trait("wing")*1.36:0,root:trait("branch")>=.45?trait("branch")*1.40:0,tentacle:trait("tentacle")>=.45?trait("tentacle")*1.28+trait("spread")*.07:0,shell:trait("shell")>=.55?trait("shell")*.83+trait("mineral")*.39+s*.05:0,colony:trait("cluster")>=.45?trait("cluster")*1.40:0,core:.40+e*.08+u*.08};
+  const id=Object.keys(score).sort((a,b)=>score[b]-score[a])[0],d=organs.find(a=>a.id===id);
+  let damage=round(17+e*11+f*6+(id==="bite"?5:id==="shell"?1:0)),range=round(d.base*(.90+.20*f)),cost=round(d.cost+e*3),cooldown=round(d.cd-t*.58),maxTargets=id==="bite"?1:d.shape==="chain"?3:d.shape==="beam"?3:4;
+  return {version:1,...d,damage,range,cost,cooldown,maxTargets,halfAngle:d.angle,width:d.width,jump:round(75+r*35),strength:round(.30+.35*u),provenance:coreNames.map((name,i)=>({name,weight:Math.round(g.genes[i])})).sort((a,b)=>b.weight-a.weight).slice(0,3)};
+ }
+ function validate(k){return !!(k&&organs.some(d=>d.id===k.id&&d.organ===k.organ&&d.shape===k.shape)&&Number.isFinite(k.damage)&&k.damage>=15&&k.damage<=42&&Number.isFinite(k.range)&&k.range>40&&k.range<=180&&k.cost>=16&&k.cost<=26&&k.cooldown>=3&&k.cooldown<=7&&k.wind>=.20&&k.wind<=.40&&Number.isInteger(k.maxTargets)&&k.maxTargets>0&&k.maxTargets<=4);}
+ return {compile,validate,organs};
+}
 function makeSkillDNA(){
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*100)/100;
  const coreNames=["Energy","Form","Time","Stability","Mutation","Relation","Memory"];
+ const organDNA=makeOrganCompiler(coreNames);
  const shapeNames={arc:"Crescent",beam:"Lance",radial:"Nova",chain:"Weave",self:"Aegis"};
  const names={damage:"Rend",shield:"Ward",slow:"Still",echo:"Echo",heal:"Bloom",push:"Surge"};
  const opBudget={damage:3,shield:2,slow:2,echo:2,heal:2,push:1};
@@ -60,6 +84,6 @@ function makeSkillDNA(){
  };
  function execute(skill,context){if(!validate(skill))throw Error("Invalid skill budget");for(let op of skill.ops)handlers[op.kind](op,{...context,skill});}
  function describe(k){return k.ops.map(o=>o.kind==="damage"?Math.round(o.value)+" damage"+(k.shape==="chain"?" (−22% each jump)":""):o.kind==="shield"?Math.round(o.value)+" shield / "+o.duration+"s":o.kind==="slow"?Math.round(o.value*100)+"% slow / "+o.duration+"s":o.kind==="echo"?Math.round(o.value*100)+"% delayed damage":o.kind==="heal"?Math.round(o.value)+" vitality restored":Math.round(o.value)+" knockback").join(" · ");}
- return {compile,validate,targets,execute,describe,visualSignature,coreVisual,coreNames,opBudget};
+ return {compile,validate,targets,execute,describe,visualSignature,coreVisual,coreNames,opBudget,organDNA};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeSkillDNA;else globalThis.DNASkills=makeSkillDNA();
