@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     defaults:
       run:
@@ -27,6 +27,7 @@ jobs:
           node-version: '22'
       - name: Deterministic tests
         run: |
+          set -e
           for f in tests/*.test.cjs; do node "$f"; done
       - name: Install isolated browser tooling
         run: |
