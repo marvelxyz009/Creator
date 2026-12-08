@@ -90,7 +90,7 @@ function hud(){if(!w)return;if(use3D&&!GPU?.available()){use3D=false;updateView(
  $("regionName").textContent=w.region.name;$("regionSubtitle").textContent=w.region.subtitle;$("regionFlavor").textContent=w.region.flavor;$("regionProgress").textContent=(w.region.index+1)+"/3";
  setHTML("localObjectives",w.region.required.map(id=>{let rule=M.rules.find(r=>r.id===id),ok=w.matter.evidence[id]?.confirmed;return '<div class="local-law '+(ok?'done':'')+'"><b>'+(ok?'✓':'○')+'</b><span>'+rule.title+'</span></div>';}).join(""));
  $("goalHint").textContent=w.status==="victory"?"Region complete.":E.knowledgeReady(w)?"Both laws verified. E at the sanctuary to restore it.":disabled<2?"Disable both relays. Experiment with materials for a second route.":"Fight the guardian, or verify both local laws to restore the sanctuary.";
- $("worldStatus").textContent="Active relays "+(2-disabled)+" · "+w.discoveries.length+" laws recorded";
+ let threat=w.enemies.filter(e=>!e.dead&&e.eco?.role==="warden"&&E.dist(p,e)<210).sort((a,b)=>E.dist(p,a)-E.dist(p,b)||a.id-b.id)[0];$("worldStatus").textContent=threat?E.tacticFor(threat.genome).role.toUpperCase()+" · "+(threat.intent||"Watch"):"Active relays "+(2-disabled)+" · "+w.discoveries.length+" laws recorded";
  let es=E.ecologySummary(w),near=E.nearbyEcology(w),envoy=E.nearbyNPC(w);
  if(es){$("ecoPopulation").textContent=es.population+"/"+EC.cap;$("ecoResources").textContent=es.resources+"%";$("ecoResourceBar").style.width=es.resources+"%";$("ecoStress").textContent=es.disturbance+"%";$("ecoStressBar").style.width=es.disturbance+"%";
  setHTML("ecoRoles",EC.roles.map(k=>'<span><i style="background:'+roleColor[k]+'"></i>'+EC.labels[k]+' <b>'+es.counts[k]+'</b></span>').join(""));
