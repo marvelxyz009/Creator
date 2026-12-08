@@ -1,0 +1,43 @@
+name: DNA World browser QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'games/dna-world/play.html'
+      - '.github/workflows/dna-world-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dna-world-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: games/dna-world
+    env:
+      DNA_SOFTWARE_GPU: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic tests
+        run: |
+          for f in tests/*.test.cjs; do node "$f"; done
+      - name: Install isolated browser tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Real Chromium / software WebGL smoke
+        run: node scripts/browser-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dna-world-browser-qa
+          path: games/dna-world/qa-local/
+          retention-days: 3
+          if-no-files-found: ignore
