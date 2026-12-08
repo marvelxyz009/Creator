@@ -6,6 +6,8 @@ on:
       - 'games/dna-world/play.html'
       - 'games/dna-world/prototypes/spatial-lab-v029.html'
       - 'games/dna-world/prototypes/mastery-lab-v030.html'
+      - 'games/dna-world/prototypes/adaptive-lab-v030.html'
+      - 'games/dna-world/scripts/browser-adaptive-check.cjs'
       - 'games/dna-world/scripts/browser-mastery-check.cjs'
       - 'games/dna-world/scripts/browser-spatial-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
@@ -18,7 +20,7 @@ concurrency:
 jobs:
   spatial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     defaults:
       run:
         working-directory: games/dna-world
@@ -41,6 +43,8 @@ jobs:
         run: node scripts/browser-spatial-check.cjs
       - name: Chromium creature mastery studio and controls
         run: node scripts/browser-mastery-check.cjs
+      - name: Chromium adaptive combat studio
+        run: node scripts/browser-adaptive-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,5 +52,6 @@ jobs:
           path: |
             games/dna-world/qa-spatial/
             games/dna-world/qa-mastery/
+            games/dna-world/qa-adaptive/
           retention-days: 3
           if-no-files-found: ignore
