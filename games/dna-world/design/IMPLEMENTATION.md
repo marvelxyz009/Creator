@@ -35,3 +35,7 @@ DW-05/08/10/17 further advanced at prototype scope: weighted two-bone limb defor
 
 ## v0.13 Core expression and performance
 DW-05/08/10/17: articulated quad/arthropod/hybrid legs, model bounds, smoother heading; distinct Core effect grammar, operator markers, local lighting; chunk/frustum culling, half-rate Balanced shadows and adaptive quality, real-browser CI and frame-time benchmark. Narrative/Infinity remain deferred.
+
+
+## v0.14 creature studio and lightweight rendering
+DW-05/08/10/17: deterministic surface atlas and fitted micro-seams, specialized vertex-lit Performance shader, static/rigged paths and reduced uniform payloads, anatomy-aware ten action curves and animated bow, isolated model/locomotion studio, real-browser fixed-resolution comparisons. Need device benchmark, deeper art pass and full IK/collision QA; story/Infinity unchanged.
