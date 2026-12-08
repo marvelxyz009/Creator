@@ -15,11 +15,15 @@ function makeOrganCompiler(coreNames){
  function compile(g,m={}){
   let [e,f,t,s,u,r,me]=g.genes.map(v=>clamp(Number(v)||0,0,100)/100),trait=k=>clamp(Number(m[k])||0,0,1);
   let score={bite:trait("jaw")>=.48?trait("jaw")*1.12+f*.08:0,claw:trait("claw")>=.45?trait("claw")*1.10+f*.08:0,tail:trait("tail")>=.55?trait("tail")*.57+trait("fin")*.42+trait("bend")*.18:0,wing:trait("wing")>=.45?trait("wing")*1.36:0,root:trait("branch")>=.45?trait("branch")*1.40:0,tentacle:trait("tentacle")>=.45?trait("tentacle")*1.28+trait("spread")*.07:0,shell:trait("shell")>=.55?trait("shell")*.83+trait("mineral")*.39+s*.05:0,colony:trait("cluster")>=.45?trait("cluster")*1.40:0,core:.40+e*.08+u*.08};
-  const id=Object.keys(score).sort((a,b)=>score[b]-score[a])[0],d=organs.find(a=>a.id===id);
+  const ranked=Object.keys(score).sort((a,b)=>score[b]-score[a]),primary=ranked[0];
+  function build(id){const d=organs.find(a=>a.id===id);
   let damage=round(17+e*11+f*6+(id==="bite"?5:id==="shell"?1:0)),range=round(d.base*(.90+.20*f)),cost=round(d.cost+e*3),cooldown=round(d.cd-t*.58),maxTargets=id==="bite"?1:d.shape==="chain"?3:d.shape==="beam"?3:4;
-  return {version:1,...d,damage,range,cost,cooldown,maxTargets,halfAngle:d.angle,width:d.width,jump:round(75+r*35),strength:round(.30+.35*u),provenance:coreNames.map((name,i)=>({name,weight:Math.round(g.genes[i])})).sort((a,b)=>b.weight-a.weight).slice(0,3)};
+  return {version:1,...d,damage,range,cost,cooldown,maxTargets,halfAngle:d.angle,width:d.width,jump:round(75+r*35),strength:round(.30+.35*u),provenance:coreNames.map((name,i)=>({name,weight:Math.round(g.genes[i])})).sort((a,b)=>b.weight-a.weight).slice(0,3)};}
+  const k=build(primary),secondary=ranked.find(id=>id!==primary&&id!=="core"&&score[id]>=.48&&score[id]>=score[primary]*.55);
+  if(g.lineage?.generation>0&&secondary){k.linked=build(secondary);k.cost=round(Math.min(26,k.cost+3));k.cooldown=round(Math.min(7,k.cooldown+.45));k.desc+=" Linked: "+k.linked.name+" (35% power; no additional field).";}
+  return k;
  }
- function validate(k){return !!(k&&organs.some(d=>d.id===k.id&&d.organ===k.organ&&d.shape===k.shape)&&Number.isFinite(k.damage)&&k.damage>=15&&k.damage<=42&&Number.isFinite(k.range)&&k.range>40&&k.range<=180&&k.cost>=16&&k.cost<=26&&k.cooldown>=3&&k.cooldown<=7&&k.wind>=.20&&k.wind<=.40&&Number.isInteger(k.maxTargets)&&k.maxTargets>0&&k.maxTargets<=4);}
+ function validate(k){return !!(k&&organs.some(d=>d.id===k.id&&d.organ===k.organ&&d.shape===k.shape)&&Number.isFinite(k.damage)&&k.damage>=15&&k.damage<=42&&Number.isFinite(k.range)&&k.range>40&&k.range<=180&&k.cost>=16&&k.cost<=26&&k.cooldown>=3&&k.cooldown<=7&&k.wind>=.20&&k.wind<=.40&&Number.isInteger(k.maxTargets)&&k.maxTargets>0&&k.maxTargets<=4&&(!k.linked||(k.linked!==k&&!k.linked.linked&&k.linked.id!==k.id&&validate(k.linked))));}
  return {compile,validate,organs};
 }
 function makeSkillDNA(){

@@ -6,7 +6,7 @@ async function run(){let baseline=null,baselineError=null;if(process.env.DNA_COM
 // Benchmark only: disable automatic resolution changes equally in both versions.
 const lock=s=>{let token='if(frameCount%60===0&&opts.adaptive!==false)';if(!s.includes(token))throw Error('benchmark lock missing');return s.replace(token,'if(false&&frameCount%60===0&&opts.adaptive!==false)');};
 const game=fs.readFileSync(path.join(root,'play.html'),'utf8'),fixedGame=lock(game),fixedBaseline=baseline?lock(baseline):null;
-const server=http.createServer((req,res)=>{let name=req.url==='/lab'?'prototypes/vfx-lab-v016.html':'play.html';res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.url==='/baseline'&&fixedBaseline?fixedBaseline:req.url==='/fixed'?fixedGame:fs.readFileSync(path.join(root,name)));});
+const server=http.createServer((req,res)=>{let name=req.url==='/lab'?'prototypes/vfx-lab-v017.html':'play.html';res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.url==='/baseline'&&fixedBaseline?fixedBaseline:req.url==='/fixed'?fixedGame:fs.readFileSync(path.join(root,name)));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const errors=[];
 try{const flags=['--enable-unsafe-swiftshader'];if(process.env.DNA_SOFTWARE_GPU==='1')flags.push('--use-gl=angle','--use-angle=swiftshader');browser=await chromium.launch({headless:process.env.DNA_HEADFUL!=='1',args:flags,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
 const url='http://127.0.0.1:'+server.address().port;
