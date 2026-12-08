@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Visual Overhaul v0.26](design/VISUAL-OVERHAUL-v0.26.md): cover-aware camera, directional daylight, surface relief, scenic silhouettes, gait transitions and movement audio.
+- [Creature Studio v0.26](prototypes/vfx-lab-v026.html): updated creature materials and animation rendering.
 - [World Expansion v0.25](design/WORLD-EXPANSION-v0.25.md): nine seeded landmarks, concealed caches, day/night climate and cross-region companions.
 - [Creature Studio v0.25](prototypes/vfx-lab-v025.html): synchronized combat rendering.
 - [The Unknown v0.24](design/THE-UNKNOWN-v0.24.md): research archive, real material confluences, rare regional mutations and sample fusion.
