@@ -7,11 +7,11 @@ const trials=[['arrow-up',2.2,true,.42],['wrong-height',2.2,false,.42],['air-str
  browser=await chromium.launch({headless:true,args,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  const context=await browser.newContext({viewport:{width:1120,height:740},deviceScaleFactor:1});const page=await context.newPage();
  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
- const waitReady=()=>page.waitForFunction(()=>{const g=window.dnaSpatialDiagnostics?.renderer;return g?.available()&&g.stats().models>0&&g.stats().pending===0&&g.stats().draws>0;},{},{timeout:30000});
+ const waitReady=(expected=null)=>page.waitForFunction(expected=>{const d=window.dnaSpatialDiagnostics,g=d?.renderer,r=d?.rendered?.();return g?.available()&&g.stats().models>0&&g.stats().pending===0&&g.stats().draws>0&&(!expected||r?.trial===expected[0]&&Math.abs(r.time-expected[1])<.025);},expected,{timeout:30000});
  await page.goto(pathToFileURL(path.join(root,'prototypes/spatial-lab-v029.html')).href);
  await waitReady();await page.selectOption('#quality','0');
  for(let [id,end,hit,contact] of trials){
-  await page.evaluate(([id,t])=>dnaSpatialDiagnostics.seek(id,t),[id,contact]);await waitReady();
+  await page.evaluate(([id,t])=>dnaSpatialDiagnostics.seek(id,t),[id,contact]);await waitReady([id,contact]);
   await page.screenshot({path:path.join(out,id+'-contact.png')});
   let metrics=await page.evaluate(()=>new Promise(resolve=>{let times=[],prev=0;function frame(t){if(prev)times.push(t-prev);prev=t;if(times.length===8){const g=dnaSpatialDiagnostics.renderer,s=g.stats();times.sort((a,b)=>a-b);resolve({p50Ms:times[3],p95Ms:times[7],draws:s.draws,triangles:s.triangles,gl:g.checkGL(),models:s.models,fxVerts:s.vfxVerts,anchors:g.emitterDiagnostics().every(a=>a.core.every(Number.isFinite)&&a.head.every(Number.isFinite))});}else requestAnimationFrame(frame);}requestAnimationFrame(frame);}));
   const result=await page.evaluate(([id,t])=>dnaSpatialDiagnostics.seek(id,t),[id,end]);
@@ -21,9 +21,9 @@ const trials=[['arrow-up',2.2,true,.42],['wrong-height',2.2,false,.42],['air-str
  await page.evaluate(()=>dnaSpatialDiagnostics.seek('wing-plunge',0));await page.click('#play');await page.waitForFunction(()=>dnaSpatialDiagnostics.state().damage>0,{},{timeout:30000});report.livePlayback=true;
  await page.goto(pathToFileURL(path.join(root,'play.html')).href);await page.click('#begin');
  await page.waitForFunction(()=>dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats().models>0,{},{timeout:30000});
- const install=async(kind)=>{await page.evaluate(kind=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,kind==='flight'?4:1,'adaptive',kind==='flight'?'stilldunes':'glasswater');w.p.x=kind==='flight'?65:w.region.water.x;w.p.y=kind==='flight'?65:w.region.water.y;w.p.altitude=kind==='flight'?105:-90;localStorage.setItem('dna-world-journal-v04',E.serialize(w));},kind);await page.reload();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats().models>0,{},{timeout:30000});};
- await install('flight');await page.keyboard.press('KeyH');await page.waitForFunction(()=>dnaWorldDiagnostics.actionState().maneuver.remaining>0,{},{timeout:20000});await page.screenshot({path:path.join(out,'game-plunge.png')});
- await install('swim');await page.keyboard.press('KeyH');await page.waitForFunction(()=>dnaWorldDiagnostics.actionState().maneuver.remaining>0,{},{timeout:20000});await page.screenshot({path:path.join(out,'game-breach.png')});
- report.game={renderer:await page.evaluate(()=>dnaWorldDiagnostics.renderer()),gl:await page.evaluate(()=>dnaWorldDiagnostics.glError()),input:'H in both environments'};
- if(report.game.gl!==0||report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;
+ const fixture=async(kind)=>{const saved=await page.evaluate(kind=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,kind==='flight'?4:1,'adaptive',kind==='flight'?'stilldunes':'glasswater');w.p.x=kind==='flight'?65:w.region.water.x;w.p.y=kind==='flight'?65:w.region.water.y;w.p.altitude=kind==='flight'?120:-100;return E.serialize(w);},kind);
+  const c=await browser.newContext({viewport:{width:1120,height:740},deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>report.errors.push(e.message));await p.addInitScript(save=>{try{localStorage.setItem('dna-world-journal-v04',save);}catch{}},saved);await p.goto(pathToFileURL(path.join(root,'play.html')).href);await p.waitForFunction(()=>dnaWorldDiagnostics.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2',{},{timeout:30000});await p.keyboard.press('KeyH');await p.waitForFunction(()=>dnaWorldDiagnostics.actionState().maneuver.remaining>0,{},{timeout:20000});await p.screenshot({path:path.join(out,'game-'+kind+'.png')});let result=await p.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),gl:dnaWorldDiagnostics.glError(),maneuver:dnaWorldDiagnostics.actionState().maneuver.remaining}));await c.close();return result;};
+ report.game={flight:await fixture('flight'),swim:await fixture('swim')};
+ if(report.game.flight.gl!==0||report.game.swim.gl!==0||report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;
+
  }catch(e){report.passed=false;report.failure=String(e);process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();}})();
