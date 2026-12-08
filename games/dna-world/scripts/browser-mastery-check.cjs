@@ -1,0 +1,19 @@
+// Chromium/SwiftShader mastery studio: live simulation, per-technique screenshot, real Y input.
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-mastery');fs.mkdirSync(out,{recursive:true});
+const trials=[['rend',.43,2.6],['coil',.82,2.6],['bastion',.62,2.6],['sever',.46,2.6],['gale',.53,2.6],['torpedo',.49,2.6],['grove',1.1,5.1],['fracture',.65,2.6],['veil',.48,2.6],['snare',.87,2.6],['recoil',1.82,3],['chorus',.49,2.6],['rend-control',.43,2.6],['coil-break',.82,2.6],['recoil-control',1.82,3]];
+(async()=>{let browser,report={backend:'Chromium WebGL2',trials:[],errors:[]};try{
+ let args=['--enable-unsafe-swiftshader'];if(process.env.DNA_SOFTWARE_GPU==='1')args.push('--use-gl=angle','--use-angle=swiftshader');
+ browser=await chromium.launch({headless:true,args,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ let ctx=await browser.newContext({viewport:{width:1120,height:740},deviceScaleFactor:1}),page=await ctx.newPage();page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+ await page.goto(pathToFileURL(path.join(root,'prototypes/mastery-lab-v030.html')).href);
+ const ready=(expect=null)=>page.waitForFunction(expect=>{let d=window.dnaMasteryDiagnostics,g=d?.renderer,r=d?.rendered?.();return g?.available()&&g.stats().models>0&&g.stats().pending===0&&g.stats().draws>0&&(!expect||r?.trial===expect[0]&&Math.abs(r.time-expect[1])<.025);},expect,{timeout:30000});
+ await ready();await page.selectOption('#quality','0');
+ for(let [id,t,end] of trials){await page.evaluate(([id,t])=>dnaMasteryDiagnostics.seek(id,t),[id,t]);await ready([id,t]);await page.screenshot({path:path.join(out,id+'.png')});let metrics=await page.evaluate(()=>{let g=dnaMasteryDiagnostics.renderer,s=g.stats();return {gl:g.checkGL(),draws:s.draws,triangles:s.triangles,fxVerts:s.vfxVerts,anchors:g.emitterDiagnostics().every(a=>a.core.every(Number.isFinite)&&a.head.every(Number.isFinite))}});let final=await page.evaluate(([id,end])=>dnaMasteryDiagnostics.seek(id,end),[id,end]);if(metrics.gl!==0||!metrics.anchors||!metrics.draws||!metrics.triangles||!Number.isFinite(final.damage))throw Error(id+" invalid render "+JSON.stringify(metrics));report.trials.push({id,metrics,final});console.log(id,JSON.stringify({metrics,final}));}
+ let rows=Object.fromEntries(report.trials.map(x=>[x.id,x.final]));if(!(rows.rend.healed>0&&rows['rend-control'].healed===0&&rows.coil.damage>rows['coil-break'].damage&&rows.recoil.damage>0&&rows['recoil-control'].damage===0&&rows.grove.healed>0&&rows.fracture.coverDamage>0))throw Error('mastery control outcomes');
+ await page.evaluate(()=>dnaMasteryDiagnostics.seek('rend',0));await page.click('#play');await page.waitForFunction(()=>dnaMasteryDiagnostics.state().damage>0,{},{timeout:30000});
+ await page.goto(pathToFileURL(path.join(root,'play.html')).href);await page.click('#begin');await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2',{},{timeout:30000});
+ await page.keyboard.press('KeyY');await page.waitForFunction(()=>dnaWorldDiagnostics.actionState().mastery.remaining>0,{},{timeout:20000});await page.screenshot({path:path.join(out,'game-mastery.png')});
+ report.game={gl:await page.evaluate(()=>dnaWorldDiagnostics.glError()),mastery:await page.evaluate(()=>dnaWorldDiagnostics.actionState().mastery.id)};
+ if(report.game.gl!==0||report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;
+ }catch(e){report.failure=String(e);report.passed=false;process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();}})();
