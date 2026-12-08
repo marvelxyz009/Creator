@@ -41,6 +41,9 @@ jobs:
         if: always()
         with:
           name: dna-world-browser-qa
-          path: games/dna-world/qa-local/
+          path: |
+            games/dna-world/qa-local/
+            games/dna-world/play.html
+            games/dna-world/prototypes/vfx-lab-v013.html
           retention-days: 3
           if-no-files-found: ignore
