@@ -92,6 +92,17 @@ function runUI(sources,standalone){
   let air=makeHarness(sources,a.E.serialize(w),useGPU);air.tick(3);air.key("KeyQ");air.tick(3);air.key("KeyQ",false);
   ok(air.diag().actionState().pulse>0&&air.diag().state().p.altitude>40,"Q available while airborne "+useGPU);
  }
+ for(let useGPU of [false,true]){
+  let m=a.E.create(73201,2,"adaptive","stilldunes");m.p.x=m.p.y=65;
+  let h=makeHarness(sources,a.E.serialize(m),useGPU);h.tick(12);
+  ok(h.diag().actionState().mastery.id==="bastion"&&h.el("masteryBook").innerHTML.includes("Carapace Retort"),"mastery HUD "+useGPU);
+  h.key("KeyY");h.tick(3);h.key("KeyY",false);
+  ok(h.diag().actionState().mastery.phase==="windup"&&h.diag().state().p.masteryCD>0,"Y commits mastery "+useGPU);
+  h.tick(34);ok(h.diag().actionState().mastery.phase==="guard"&&h.diag().renderer()===(useGPU?"webgl2":"2d")&&h.errors.length===0,"mastery guard renders "+useGPU);
+  let k=a.E.create(73201,6,"adaptive","lumen");k.p.x=k.p.y=65;k.p.hp=35;
+  let g=makeHarness(sources,a.E.serialize(k),useGPU);g.tick(5);g.key("KeyY");g.tick(45);g.key("KeyY",false);
+  ok(g.diag().actionState().mastery.phase==="field"&&g.diag().state().p.hp>35&&g.errors.length===0,"root mastery real healing "+useGPU);
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===11&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
