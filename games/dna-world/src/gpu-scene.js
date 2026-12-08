@@ -58,7 +58,7 @@ function resolveCameraArm(center,az,elevation,distance,obstacles,biome){
  // A nearly coincident target can occur in old or debug saves; lift vertically if it improves clearance.
  if(best.distance<Math.min(4.2,distance*.78)){for(let shift of [.38,-.38,.76,-.76,1.15,-1.15,1.57,-1.57]){for(let lift of [.22,.55]){let q=candidate(Math.min(1.30,elevation+lift),az+shift);if(q.distance>best.distance+.05)best=q;if(best.distance>=Math.min(4.2,distance*.78))return best;}}}if(best.distance<.65){let q=candidate(1.48);if(q.distance>best.distance)best=q;}return best;
 }
-function defensePose(actor){let d=actor.defense;if(!d||!(d.left>0))return {weight:0,kind:null};let elapsed=Math.max(0,d.total-d.left),weight=Math.max(0,Math.min(1,elapsed/.10,d.left/.10));return {weight,kind:d.id};}
+function defensePose(actor){let d=actor.defense;if(!d||!(d.left>0))return {weight:Math.max(0,Math.min(1,(actor.braceTime||0)/.24)),kind:actor.braceKind||null};let elapsed=Math.max(0,d.total-d.left),weight=Math.max(0,Math.min(1,elapsed/.10,d.left/.10));return {weight,kind:d.id};}
 function gaitTransition(previous,moving,dt){let target=moving?1:0,rate=moving?11:15;return Math.max(0,Math.min(1,previous+(target-previous)*(1-Math.exp(-Math.max(0,dt)*rate))));}
 function solarDirection(climate){if(!climate||!Number.isFinite(climate.hour))return [-.396,.774,.510];let a=(climate.hour-6)*Math.PI/12,v=[-.78*Math.cos(a),.32+.68*Math.max(0,climate.sun||0),.52+.14*Math.sin(a)],d=Math.hypot(...v)||1;return v.map(x=>x/d);}
 function createGPUScene(canvas,V,opts={}){
