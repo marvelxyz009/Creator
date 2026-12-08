@@ -94,7 +94,7 @@ function hud(){if(!w)return;if(use3D&&!GPU?.available()){use3D=false;updateView(
  let es=E.ecologySummary(w),near=E.nearbyEcology(w),envoy=E.nearbyNPC(w);
  if(es){$("ecoPopulation").textContent=es.population+"/"+EC.cap;$("ecoResources").textContent=es.resources+"%";$("ecoResourceBar").style.width=es.resources+"%";$("ecoStress").textContent=es.disturbance+"%";$("ecoStressBar").style.width=es.disturbance+"%";
  setHTML("ecoRoles",EC.roles.map(k=>'<span><i style="background:'+roleColor[k]+'"></i>'+EC.labels[k]+' <b>'+es.counts[k]+'</b></span>').join(""));
- setHTML("ecoCounts",[["Births",es.births],["Hunts",es.hunts],["Natural deaths",es.naturalDeaths],["Player losses",es.playerDeaths],["Adaptations",es.adaptations],["Energy gifts",es.symbioses]].map(([k,v])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join(""));
+ setHTML("ecoCounts",[["Births",es.births],["Hunts",es.hunts],["Natural deaths",es.naturalDeaths],["Player losses",es.playerDeaths],["Adaptations",es.adaptations],["Habitat",es.habitatAdaptations||0],["Energy gifts",es.symbioses]].map(([k,v])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join(""));
  setEntries("ecoEvents",w.ecology.events.slice(0,4),v=>{let d=document.createElement("div");d.textContent=v.message;return d;});
  if(near){let a=near.eco;$("ecoNearby").textContent=(names[near.genome.family]||"Wild organism")+" · "+EC.labels[a.role]+" · "+a.intent.kind+" · reserve "+Math.round(a.reserve)+"% · trust "+Math.round(a.trust*100)+"%"+(a.donated?" · imprint shared":"");}else $("ecoNearby").textContent="Approach a wild organism to observe its current needs.";
  $("ecoGiftBtn").disabled=mode!=="playing"||!near||((near.eco.trust<.76||near.eco.donated)&&((near.eco.giftCD||0)>0||p.energy<12));
