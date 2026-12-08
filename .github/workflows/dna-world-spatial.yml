@@ -5,6 +5,8 @@ on:
     paths:
       - 'games/dna-world/play.html'
       - 'games/dna-world/prototypes/spatial-lab-v029.html'
+      - 'games/dna-world/prototypes/mastery-lab-v030.html'
+      - 'games/dna-world/scripts/browser-mastery-check.cjs'
       - 'games/dna-world/scripts/browser-spatial-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   spatial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: games/dna-world
@@ -37,10 +39,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Chromium spatial combat studio and controls
         run: node scripts/browser-spatial-check.cjs
+      - name: Chromium creature mastery studio and controls
+        run: node scripts/browser-mastery-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dna-world-spatial-qa
-          path: games/dna-world/qa-spatial/
+          path: |
+            games/dna-world/qa-spatial/
+            games/dna-world/qa-mastery/
           retention-days: 3
           if-no-files-found: ignore
