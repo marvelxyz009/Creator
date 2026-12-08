@@ -1,4 +1,4 @@
-# Creature Mastery v0.30 — slice A: expressed anatomy
+# Creature Mastery v0.30 — slices A & B: expressed anatomy and adaptive AI
 
 ## Design rules
 
@@ -37,8 +37,43 @@ Each profile gets separate body/organ pose accents, windup, delivery motifs, gua
 - New offline Mastery Studio has twelve real simulation cases and three controls (healthy prey, escaped coil, no-contact compression).
 - Full branch Chromium workflow extended to run all repository Node tests, spatial QA, mastery QA and screenshot artifacts. Check the actual CI result; no production claims solely from mock renderer or deterministic test results.
 
-## v0.30B — next slice
+## v0.30B — Adaptive Combat AI
 
-1. Enemy mastery: AI chooses Y based on target distance, anatomy, terrain, energy and the player's windup. Add resource-aware aerial/aquatic/terrestrial coordination without increasing simultaneous attack spam.
-2. More biomechanical animation: contact-oriented head/limb trajectories, joint-specific injuries and stronger rig transitions; compare screenshots and motion in the studio. 
-3. Evaluate combat budgets and accessibility, visual clarity, actual hardware FPS. Merge release candidates only after browser and visual gates.
+### Scope and decisions
+
+Wardens, not neutral wildlife or region Guardians, can use all 12 inherited Y expressions. Existing wildlife hunger, ecology, bonding and the Guardian's regional mechanics remain separate. Enemy Mastery starts with a 3.8–5.05 s per-Warden readiness delay; a dedicated combat reserve starts at 82, regenerates 7.5/s nearby or 14/s when distant, and is distinct from ecological nutrition. Costs and morphology remain compiled by the same mastery grammar. Enemy cooldown adds 1.25 s, direct skill damage uses 48% of the compiled power before target armor; hostile secondary effects and guard/retort budgets are lower than player equivalents. These are provisional PvE balancing choices.
+
+| Expression | AI choice |
+|---|---|
+| Rend | Weak prey or a very close valid target. Healing requires actual damage to weakened prey. |
+| Coil | Isolate a reachable target; two timed constriction pulses. |
+| Bastion | Read a committed incoming strike if preparation fits, or anticipate follow-up after a real wound. |
+| Sever | Prefer functioning appendages and propulsion organs. |
+| Gale | Displace a close target; airborne impulse is stronger. |
+| Torpedo | Ranged opportunity; prioritize submerged pressure. |
+| Grove | Injured or low-vitality owner creates an anchored dry-ground recovery field that also assists nearby Wardens. |
+| Fracture | Ground shock or fracture cover blocking approach. Enemy fracture does not grant player research credit. |
+| Veil | Reactive membrane; recovers enemy combat reserve when struck. |
+| Snare | Isolate and pull a reachable target; bounded tether. |
+| Recoil | Prepare compression after a wound or readable attack; counterburst only from actual stored prevention. |
+| Chorus | Resonant strike; one ally within 105 units and line of sight enables echo against the player. This deliberately adapts the player's multi-target condition to the PvE one-player encounter. |
+
+Enemy readiness checks energy, cooldown, injury, habitat, dodge, guard, stagger, queued actions and emergency ascent. All directional mastery aims are locked at commitment. A hit may miss at release. Offensive windup is at least .62s; reactive stance can prepare faster only when a visible player windup has sufficient time left or a recent wound suggests a follow-up. Tethers stop on range, cover, severe organ injury, dodge or death. Dead Wardens clear queued attacks and transient mastery effects. Enemy save state retains bounded energy and cooldown, resets casts, guard, retort, tether, grove and squad timing.
+
+### Squad policy
+
+- Choose a nearby interceptor using morphology, distance, usable organs, fuel, health and commitments. Flankers maintain range or circle while waiting; grounded allies cover airspace; non-swimmers take shoreline positions rather than blindly following deep targets.
+- At most two offensive Warden windups, including at most one offensive Mastery windup; at least .30 s between new offensive commitments and 1.55 s between new offensive Mastery commitments. Active damaging tethers prevent a second hostile Mastery. Defensive/support stances do not consume these offensive slots. This is a windup budget, not a promise that all impacts/echoes occur separately.
+- Winged flankers may track a lower flight layer. Water-capable Wardens enter basins and track depth; insufficient oxygen cancels combat windup and forces surfacing. No general-purpose formation pathfinder or boss/wildlife Mastery in this slice.
+
+### Presentation and verified tests
+
+Hostile mastery warnings add an orange danger outline, with inherited organ animation and palette retained. Aim inspection reveals the Warden's skill, intent, role, reserve and cooldown. The offline Adaptive Combat Studio uses the actual engine: twelve enemy expressions, three environmental squads, and one coil-escape control. Timeline seeking and playback expose the real decisions.
+
+- 3,723 adaptive assertions passed in the isolated JS harness: 16 scenarios, four 15-second stress trials, 78 offensive starts, four participating attackers, observed maximum 2 offensive windups / 1 Mastery windup, minimum .30 s start spacing. Includes insufficient reserve, critical injury, cancellation, ally healing, counterplay, oxygen emergency, save and death cleanup.
+- 150 UI mock checks passed; older player Mastery, flight, aquatic, combat, society and refinement regression suites checked during development.
+- Four standalone studio bundles and play.html rebuilt. Browser workflow includes real Chromium adaptive trial screenshots and checks. The previous v0.30A run 48038942718 completed successfully; v0.30B has its own run and must not inherit that result.
+
+## v0.30C — next slice
+
+Deepen biomechanics and contact readability: independent organ/joint motion and injury, attack anticipation/impact/recovery transitions, movement-specific fin/wing/tentacle animations, pose-aware sockets, and performance comparisons. Extend AI later to wildlife/Guardian mechanics only if the existing ecological and progression contracts can remain intact. Review actual device performance, visual quality and combat difficulty before merge.
