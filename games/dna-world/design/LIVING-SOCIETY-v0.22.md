@@ -1,0 +1,13 @@
+# Living Society v0.22
+## Intent and constraints
+The existing local ecosystem stays bounded at 14 wild individuals and decisions at 2 Hz. No new runtime AI, backend, scripted population replacements or guaranteed immortal guild. Every individual keeps its genome, reserve, injury and relationships. Warden and Guardian combat are independent.
+## Territory and resource competition
+A home is a persistent nutrient-patch ID, not exclusive ownership. Foraging scores distance, remaining reserve, crowding and home preference. Crowding raises competition cost. A depleted or crowded home can trigger relocation to a richer patch; settlement is counted only after physically reaching it. Migration cooldown prevents churn. Harvesting by the player affects the same finite patches. No inter-region migration yet; no territory conquest or direct territorial fighting.
+## Pair hunting
+Two nearby adult hunters with sufficient Relation and moderate hunger can coordinate against one adult prey; each approaches a different flank, and damage is counted as coordinated only while its partner is nearby. Lower per-strike damage and longer feed cooldown keep pack hunting bounded. Scarce prey shifts hungry hunters toward existing nutrient patches; rare guilds are less attractive. Kin avoidance and juvenile protection affect prey selection, not invulnerability. Guarded young may still be threatened by starving predators.
+## Family
+Children remember both parent IDs; nearby parents can transfer their own reserve to hungry juveniles. A juvenile may follow a living parent, and proximity protection lowers predation pressure. Adults seek eligible non-kin mates within 260 units; birth remains limited by reserve, age, population and cooldown. Rendered young grow with age. These are simple relationships, not full herds, nests, multigenerational family trees or social diplomacy. Parent IDs remain meaningful after death and are validated against historical ID bounds.
+## Presentation
+HUD displays young, packs, home territories, coordinated strikes, care, migration and resource crowding. Nearby wildlife inspector and minimap show home or relocation destination. Care and coordinated attacks have bounded event feedback and audio. Combat Creature Studio remains v0.21; no fabricated society replay.
+## QA
+Validate persistent social fields and migration, kin, pack and care cases. Compare 12 accelerated 180s trials across all three biomes, plus previous 180s engine integration stress, existing 36 accelerated ecology cases and browser UI smoke. Final survival/role balance depends on seed and player intervention. Physical device performance and long-session ecology remain open.
