@@ -782,8 +782,8 @@ function createGPUScene(canvas,V,opts={}){
  function prism(parts,outline,thick,material){let pts=[...outline.map(q=>[q[0],-thick,q[1]]),...outline.map(q=>[q[0],thick,q[1]])],n=outline.length,faces=[Array.from({length:n},(_,i)=>i),Array.from({length:n},(_,i)=>2*n-1-i)];for(let i=0;i<n;i++)faces.push([i,(i+1)%n,(i+1)%n+n,i+n]);mesh(parts,pts,faces,material);}
  let regionKey=null,land=null,weaponKey=null,weaponMesh=null,draws=0,tris=0,builds=0,buildMs=0,quality=1.0,frameCount=0,avgMs=16.7,lastTime=0,lastResize=0,viewport={w:1,h:1};
  const models=new Map(),weak=new WeakMap(),pending=new Map(),visibleKeys=new Set(),weaponTrail=[];let meshWorker=null,workerBusy=null,readyMesh=null,workerURL=null;
- try{if(opts.workerFactory)meshWorker=opts.workerFactory();}catch(e){meshWorker=null;}let focus=null,az=.86,el=.64,dist=15,mode=1,eye=[0,8,10],center=[0,1,0],vp=I(),right=[1,0,0],forward=[0,0,-1],up=[0,1,0],fov=46*PI/180,aspect=1,stopped=false,lost=false;
- const presets=[{name:"Close",distance:9,elevation:.38},{name:"Action",distance:15,elevation:.64},{name:"Tactical",distance:23,elevation:1.05}];
+ try{if(opts.workerFactory)meshWorker=opts.workerFactory();}catch(e){meshWorker=null;}let focus=null,az=.86,el=.57,dist=11,mode=1,eye=[0,8,10],center=[0,1,0],vp=I(),right=[1,0,0],forward=[0,0,-1],up=[0,1,0],fov=46*PI/180,aspect=1,stopped=false,lost=false;
+ const presets=[{name:"Close",distance:7.8,elevation:.36},{name:"Action",distance:11,elevation:.57},{name:"Tactical",distance:20.5,elevation:1.05}];
  function changeCamera(){mode=(mode+1)%3;dist=presets[mode].distance;el=presets[mode].elevation;return presets[mode].name;}
  function orbit(dx,dy){az-=dx*.006;el=cl(el+dy*.005,.22,1.30);}
  function zoom(delta){dist=cl(dist*Math.exp(delta*.001),6.8,30);}
