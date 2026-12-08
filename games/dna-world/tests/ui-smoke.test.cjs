@@ -103,6 +103,13 @@ function runUI(sources,standalone){
   let g=makeHarness(sources,a.E.serialize(k),useGPU);g.tick(5);g.key("KeyY");g.tick(45);g.key("KeyY",false);
   ok(g.diag().actionState().mastery.phase==="field"&&g.diag().state().p.hp>35&&g.errors.length===0,"root mastery real healing "+useGPU);
  }
+ for(let useGPU of [false,true]){
+  let w=a.E.create(73201,0,"adaptive","stilldunes");w.p.x=w.p.y=65;w.p.hp=45;
+  for(let e of w.enemies)e.dead=true;let enemy=w.enemies[0];Object.assign(enemy,{dead:false,x:115,y:65,hp:85,maxHp:100,genome:w.p.genome,masteryCD:0,masteryEnergy:82,cd:0,organCD:100,skillCD:100,wind:0});for(let r of w.relays)r.active=false;
+  let lab=makeHarness(sources,a.E.serialize(w),useGPU);lab.tick(5);let plan=lab.diag().actionState().wardens.find(e=>e.actorId===0);
+  ok(plan?.phase==="windup"&&plan.id==="rend"&&plan.name==="Ravenous Rend","hostile mastery readout "+useGPU+" "+JSON.stringify(plan));
+  lab.tick(47);let end=lab.diag().actionState().wardens.find(e=>e.actorId===0);ok(end.releases>0&&lab.diag().state().p.hp<45&&lab.errors.length===0,"hostile mastery release "+useGPU);
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===11&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
