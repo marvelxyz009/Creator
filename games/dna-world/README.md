@@ -5,6 +5,8 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
+- [Living Civilization v0.23](design/LIVING-CIVILIZATION-v0.23.md): context-sensitive faction field requests, permanent proficiency and bonded wildlife companions.
+- [Creature Studio v0.23](prototypes/vfx-lab-v023.html): synchronized combat review.
 - [Living Society v0.22](design/LIVING-SOCIETY-v0.22.md): local territories, migration, family care, mate seeking and paired hunts.
 - [Creature Studio v0.22](prototypes/vfx-lab-v022.html): synchronized combat and anatomy review; society is in the main game.
 - [Living Evolution v0.21](design/LIVING-EVOLUTION-v0.21.md): functional anatomy, regional acclimation and repair.

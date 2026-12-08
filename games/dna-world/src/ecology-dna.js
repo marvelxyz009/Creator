@@ -77,7 +77,7 @@ function makeEcologyDNA(){
   let care=careFor(w,e,fauna);if(care)return care;
   if(a.migrationTarget!=null&&a.reserve>16){let n=patchNode(w,a.migrationTarget);if(n)return {kind:"migrate",target:n.id,x:n.x,y:n.y};}
   if(pack&&!juvenile(e))return pack;
-  if(a.age>=18&&a.reserve>=75&&a.birthCD<=0&&fauna.length<cap){let mate=others.filter(t=>t.eco.role===a.role&&!kin(e,t)&&t.eco.age>=18&&t.eco.reserve>=75&&t.eco.birthCD<=0&&!t.eco.migrationTarget&&distance(e,t)<260).sort((x,y)=>distance(e,x)-distance(e,y)||x.id-y.id)[0];if(mate)return {kind:"mate",target:mate.id,x:mate.x,y:mate.y};}
+  if(a.age>=18&&a.reserve>=75&&a.birthCD<=0&&fauna.length<cap){let mate=others.filter(t=>t.eco.role===a.role&&companion(w)!==t&&!kin(e,t)&&t.eco.age>=18&&t.eco.reserve>=75&&t.eco.birthCD<=0&&!t.eco.migrationTarget&&distance(e,t)<260).sort((x,y)=>distance(e,x)-distance(e,y)||x.id-y.id)[0];if(mate)return {kind:"mate",target:mate.id,x:mate.x,y:mate.y};}
   let scarcity=fauna.filter(t=>t.eco.role!=="hunter").length<=3;if(a.role==="hunter"&&!juvenile(e)&&a.reserve<(scarcity?30:64)){let prey=choosePrey(w,e,fauna);if(prey)return {kind:"hunt",x:prey.x,y:prey.y,target:prey.id};}
   if(a.role==="symbiont"&&a.reserve>47){let partner=others.filter(t=>t.eco.role!=="hunter"&&t.eco.reserve<55&&distance(t,e)<175).sort((a,b)=>a.eco.reserve-b.eco.reserve||a.id-b.id)[0];if(partner)return {kind:"share",x:partner.x,y:partner.y,target:partner.id};}
   if(a.role!=="hunter"&&a.reserve<88||a.role==="hunter"&&(a.reserve<(scarcity?80:58)||juvenile(e)&&a.reserve<70)){let patch=bestPatch(w,e);if(patch)return {kind:"forage",x:patch.node.x,y:patch.node.y,target:patch.p.id};}
