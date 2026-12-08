@@ -43,6 +43,6 @@ jobs:
           path: |
             games/dna-world/qa-local/
             games/dna-world/play.html
-            games/dna-world/prototypes/vfx-lab-v022.html
+            games/dna-world/prototypes/vfx-lab-v023.html
           retention-days: 3
           if-no-files-found: ignore
