@@ -3,7 +3,7 @@ new Function('document','performance','globalThis',fs.readFileSync(path.join(__d
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')());
 function checkTraversal(V,E){
  let n=0,types=new Set(),hybridModes=new Set(),samples=[],ok=(x,m)=>{if(!x)throw Error(m);n++};
- const world=(frame=0,region="lumen")=>{let w=E.create(73201,frame,"adaptive",region);w.p.x=60;w.p.y=60;return w;};
+ const world=(frame=0,region="lumen")=>{let w=E.create(73201,frame,"adaptive",region);w.p.x=60;w.p.y=460;return w;};
  const run=(w,input,ticks=48)=>{for(let i=0;i<ticks;i++)E.step(w,input,1/60);return w;};
  for(let f=0;f<12;f++){
   const w=world(f),k=E.traversalFor(w.p.genome),s=E.traversalState(w);types.add(k.mode);
