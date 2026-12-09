@@ -10,6 +10,7 @@ on:
       - 'games/dna-world/scripts/browser-adaptive-check.cjs'
       - 'games/dna-world/scripts/browser-mastery-check.cjs'
       - 'games/dna-world/scripts/browser-spatial-check.cjs'
+      - 'games/dna-world/scripts/browser-biomechanics-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
 permissions:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   spatial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     defaults:
       run:
         working-directory: games/dna-world
@@ -45,6 +46,8 @@ jobs:
         run: node scripts/browser-mastery-check.cjs
       - name: Chromium adaptive combat studio
         run: node scripts/browser-adaptive-check.cjs
+      - name: Chromium planted gait, anatomical contact and pose budget
+        run: node scripts/browser-biomechanics-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,5 +56,6 @@ jobs:
             games/dna-world/qa-spatial/
             games/dna-world/qa-mastery/
             games/dna-world/qa-adaptive/
+            games/dna-world/qa-biomechanics/
           retention-days: 3
           if-no-files-found: ignore
