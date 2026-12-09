@@ -184,4 +184,35 @@ let restoredActors=multi.actors.map(e=>savedMulti.enemies.find(x=>x.id===e.id));
 ok(JSON.stringify(restoredActors.map(e=>e.eco.intent))===JSON.stringify(multi.first),'rest reservations survive roundtrip');
 multi.actors[0].eco.reserve=35;multi.step();ok(!multi.actors[0].eco.intent.socialRest&&multi.actors.every(e=>e.eco.intent.partner!==multi.actors[0].id),'hunger releases pair and reservation');
 console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
+
+ // C1: locally observed learned communities exert soft pressure on scarce patches.
+ function territoryFixture({reverse=false,visible=true,learned=true,scarce=true,hungry=false,alternative=true,member=false,remote=false}={}){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b,v]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),[p,q,z]=w.ecology.patches;
+  let node=w.matter.nodes.find(n=>n.id===p.id),alt=w.matter.nodes.find(n=>n.id===q.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=z.id;delete e.eco.waterHome;}
+  for(let r of w.ecology.patches){r.amount=0;r.regen=0;}
+  p.amount=p.capacity*(scarce?.35:.75);q.amount=alternative?Math.min(q.capacity,p.amount):0;
+  for(let [i,e] of [a,b].entries()){e.x=node.x+10+i*22;e.y=node.y-35;e.eco.homePatch=p.id;if(learned)e.eco.routine={version:1,patch:p.id,source:C.individualKey(w,e===a?b:a),count:3,tick:0};}
+  if(remote)b.x+=150;
+  v.x=node.x-12;v.y=node.y;v.eco.homePatch=p.id;v.eco.reserve=hungry?25:65;
+  if(member)v.eco.routine={version:1,patch:p.id,source:C.individualKey(w,a),count:3,tick:0};
+  w.p.x=w.p.y=55;if(reverse)w.enemies.reverse();
+  let before=p.amount;
+  w.clock+=.5;C.tick(w,.5,V,{climate:()=>({night:false}),observeThreat:()=>visible,effect(){},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});
+  let intent={...v.eco.intent},d0=Math.hypot(v.x-alt.x,v.y-alt.y);
+  C.moveActor(w,v,.1,(w,e,x,y)=>{e.x=x;e.y=y;});
+  return {w,v,p,q,intent,before,d0,d1:Math.hypot(v.x-alt.x,v.y-alt.y)};
+ }
+ let contest=territoryFixture();
+ ok(contest.intent.kind==='forage'&&contest.intent.target===contest.q.id&&contest.intent.territoryYield===contest.p.id,'visitor yields scarce community patch to viable alternative');
+ ok(contest.d1<contest.d0,'territorial choice moves visitor toward alternative');
+ ok(contest.p.amount===contest.before,'yield does not consume contested resource');
+ ok(C.summary(contest.w).territoryYielders===1,'summary exposes current yielding visitor');
+ ok(JSON.stringify(contest.intent)===JSON.stringify(territoryFixture({reverse:true}).intent),'territorial choice stable across actor permutation');
+ for(let opts of [{visible:false},{learned:false},{scarce:false},{hungry:true},{alternative:false},{member:true},{remote:true}]){
+  let c=territoryFixture(opts);ok(c.intent.kind==='forage'&&c.intent.target===c.p.id&&c.intent.territoryYield===undefined,'no artificial exclusion '+JSON.stringify(opts));
+ }
+ let savedContest=E.restore(E.serialize(contest.w));ok(!!savedContest,'territorial intent save valid');ok(savedContest.enemies.find(e=>e.id===contest.v.id).eco.intent.territoryYield===contest.p.id,'yield observation survives roundtrip');
+ console.log('Territory pressure: '+JSON.stringify({intent:contest.intent,before:contest.before,after:contest.p.amount,d0:contest.d0,d1:contest.d1}));
+
 console.log('Living routines: '+n+'/'+n+' passed');
