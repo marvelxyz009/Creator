@@ -11,4 +11,5 @@ for(const kind of ['wing1','fin0_1','tail','tentacle2']){const wing=kind.startsW
 for(let i=0;i<120;i++){let t=i/60,p=G.softJointAngles(kind,a,t,1,2,null,1),q=G.softJointAngles(kind,inj,t,1,2,null,1);assert.ok(p.every(Number.isFinite)&&q.every(Number.isFinite));healthy.push(p);hurt.push(q);angles+=2;}
 const range=arr=>arr[0].map((_,k)=>Math.max(...arr.map(v=>v[k]))-Math.min(...arr.map(v=>v[k]))).reduce((s,v)=>s+v,0);assert.ok(range(healthy)>.1);assert.ok(range(hurt)<range(healthy)*.30);
 const dead={...a,dead:true,deathAge:1},d=G.softJointAngles(kind,dead,3);assert.deepEqual(d,G.softJointAngles(kind,dead,4));}
-console.log({meshes,joints,weights,maxBones,angles});
+for(const [kind,action] of [['wing1','wing'],['tail','tail'],['tentacle2','grasp']]){const actor={moving:true},p=G.softJointAngles(kind,actor,1,1,0,{kind:action,phase:'windup',t:.36},1),q=G.softJointAngles(kind,actor,1,1,0,{kind:action,phase:'release',t:.36},1);assert.deepEqual(p,q);}
+console.log({meshes,joints,weights,maxBones,angles,releaseContinuity:3});
