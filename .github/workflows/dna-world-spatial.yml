@@ -15,6 +15,7 @@ on:
       - 'games/dna-world/scripts/browser-living-check.cjs'
       - 'games/dna-world/scripts/browser-survey-check.cjs'
       - 'games/dna-world/scripts/browser-communication-check.cjs'
+      - 'games/dna-world/scripts/browser-routines-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
 permissions:
@@ -58,6 +59,8 @@ jobs:
         run: node scripts/browser-survey-check.cjs
       - name: Chromium alarm movement and 2D/3D cue rendering
         run: node scripts/browser-communication-check.cjs
+      - name: Chromium learned routines and provenance HUD
+        run: node scripts/browser-routines-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,5 +73,6 @@ jobs:
             games/dna-world/qa-living/
             games/dna-world/qa-survey/
             games/dna-world/qa-communication/
+            games/dna-world/qa-routines/
           retention-days: 3
           if-no-files-found: ignore

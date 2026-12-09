@@ -708,18 +708,18 @@ function makeEcologyDNA(){
  // Repeated independent local food reports establish a learned feeding routine.
  // One bounded regional record per actor; no genetic inheritance or rebroadcast.
  function routineStatus(w,e){let r=e.eco?.routine;return r&&w.ecology.ticks-r.tick<=(r.count>=3?360:120)?{...r,established:r.count>=3}:null;}
- function learnRoutine(w,e,source,patch){let a=e.eco,prior=routineStatus(w,e),tick=w.ecology.ticks;
+ function learnRoutine(w,e,source,patch,method=null){let a=e.eco,prior=routineStatus(w,e),tick=w.ecology.ticks;
   if(prior&&tick-prior.tick<8)return;
   if(prior&&prior.patch!==patch.id&&prior.established)return;
-  a.routine={version:1,patch:patch.id,source:individualKey(w,source),count:prior?.patch===patch.id?Math.min(6,prior.count+1):1,tick};
+  a.routine={version:1,patch:patch.id,source:individualKey(w,source),count:prior?.patch===patch.id?Math.min(6,prior.count+1):1,tick,...(method?{method}:{})};
  }
  function routineFoodScore(w,e,q){let r=routineStatus(w,e);return r?.established&&r.patch===q.p.id&&q.p.amount>=Math.max(12,q.p.capacity*.18)?-18:0;}
- function validRoutines(w){let ids=new Set(w.ecology.patches.map(p=>p.id));return w.enemies.every(e=>{let r=e.eco?.routine;return r===undefined||!!(recordable(e)&&r&&r.version===1&&ids.has(r.patch)&&typeof r.source==="string"&&individualPattern.test(r.source)&&r.source!==individualKey(w,e)&&Number.isInteger(r.count)&&r.count>=1&&r.count<=6&&Number.isInteger(r.tick)&&r.tick>=0&&r.tick<=w.ecology.ticks);});}
+ function validRoutines(w){let ids=new Set(w.ecology.patches.map(p=>p.id));return w.enemies.every(e=>{let r=e.eco?.routine;return r===undefined||!!(recordable(e)&&r&&r.version===1&&(r.method===undefined||["parent","peer"].includes(r.method))&&ids.has(r.patch)&&typeof r.source==="string"&&individualPattern.test(r.source)&&r.source!==individualKey(w,e)&&Number.isInteger(r.count)&&r.count>=1&&r.count<=6&&Number.isInteger(r.tick)&&r.tick>=0&&r.tick<=w.ecology.ticks);});}
  function canReceiveSignal(w,receiver,source){return receiver!==source&&receiver.eco.role===source.eco.role&&waterResident(w,receiver)===waterResident(w,source)&&distance(receiver,source)<=signalRange&&Math.abs((receiver.altitude||0)-(source.altitude||0))<=24;}
- function receiveSignal(w,receiver,source,kind,point){
+ function receiveSignal(w,receiver,source,kind,point,method=null){
   let s=receiver.eco.signals||(receiver.eco.signals={version:1,alarm:null,food:null}),prior=s[kind],key=individualKey(w,source);
   if(prior&&prior.source===key&&w.ecology.ticks-prior.tick<8)return;
-  if(kind==="food")learnRoutine(w,receiver,source,point);
+  if(kind==="food")learnRoutine(w,receiver,source,point,method);
   s[kind]=kind==="alarm"?{source:key,tick:w.ecology.ticks,x:Math.round(clamp(point.x,0,1440)),y:Math.round(clamp(point.y,0,920))}:{source:key,tick:w.ecology.ticks,patch:point.id};
  }
  function emitSignal(w,source,kind,point){
@@ -729,12 +729,23 @@ function makeEcologyDNA(){
  // Food observations are collected over one ecology tick. Publish at most one
  // per receiver, from real intake; strongest evidence, nearest source, stable ID.
  // No mid-tick information advantage or last-writer-wins routine/cue mismatch.
- function deliverFoodReports(w,reports){
+ // B2: an observed demonstration is still one actual intake report, never a relay.
+ // A non-hunter juvenile can learn from its adult parent across role differences,
+ // only at close range, in the same medium and with an unobstructed observation.
+ // A peer demonstrating an already established routine is recorded as such.
+ function demonstration(w,receiver,r,canSee){
+  let source=r.source;
+  if(receiver===source||!canSee||distance(receiver,source)>60||Math.abs((receiver.altitude||0)-(source.altitude||0))>24||waterResident(w,receiver)!==waterResident(w,source)||!canSee(receiver,source))return null;
+  if(juvenile(receiver)&&receiver.eco.parents.includes(source.id)&&source.eco.age>=18&&receiver.eco.role!=="hunter"&&source.eco.role!=="hunter")return "parent";
+  if(receiver.eco.role===source.eco.role&&r.demonstrated)return "peer";
+  return null;
+ }
+ function deliverFoodReports(w,reports,canSee){
   if(!reports.length)return;
   let valid=reports.filter(r=>!r.source.dead&&recordable(r.source)&&r.patch.amount>=Math.max(12,r.patch.capacity*.18));
   for(let receiver of living(w)){
-   let best=valid.filter(r=>canReceiveSignal(w,receiver,r.source)).sort((a,b)=>b.amount-a.amount||distance(receiver,a.source)-distance(receiver,b.source)||a.source.id-b.source.id)[0];
-   if(best)receiveSignal(w,receiver,best.source,"food",best.patch);
+   let best=valid.map(r=>({...r,method:demonstration(w,receiver,r,canSee)})).filter(r=>canReceiveSignal(w,receiver,r.source)||r.method==="parent").sort((a,b)=>b.amount-a.amount||Number(b.method==="parent")-Number(a.method==="parent")||distance(receiver,a.source)-distance(receiver,b.source)||a.source.id-b.source.id)[0];
+   if(best)receiveSignal(w,receiver,best.source,"food",best.patch,best.method);
   }
  }
  function decaySignals(w,e){let s=e.eco.signals;if(!s)return;for(let k of ["alarm","food"])if(!activeCue(w,e,k))s[k]=null;if(!s.alarm&&!s.food)delete e.eco.signals;}
@@ -828,13 +839,13 @@ function makeEcologyDNA(){
    decayLearning(w,e);decaySignals(w,e);if(a.routine&&!routineStatus(w,e))delete a.routine;habitatAdapt(w,e,genetics);let p=profile(e.genome,a.role),niche=nicheProfile(w,e,genetics);a.reserve=Math.max(0,a.reserve-p.metabolism*habitatProfile(e.genome,w.region.id).metabolism*niche.metabolism*interval*(["hunt","packHunt"].includes(a.intent.kind)?1.45:a.intent.kind==="nightRest"?.76:1));if(a.reserve>=78&&a.hostile<=0&&w.clock-(e.lastWoundAt||0)>4&&hooks.repair?.(e,1.2*interval)>0)a.reserve=Math.max(0,a.reserve-.4*interval);if(a.reserve<=0){e.hp=Math.max(0,e.hp-2*interval);if(e.hp<=0){hooks.naturalDeath(e,"scarcity");continue;}}
    a.intent=choose(w,e,packs.get(e.id),climate,hooks.observeThreat);let target=w.enemies.find(t=>t.id===a.intent.target&&!t.dead);
    if(a.intent.kind==="waterForage"){let b=w.region.water;if(b&&distance(e,a.intent)<38&&distance(e,b)<b.radius*.84){let amount=Math.min(s.waterNutrients,p.feeding*niche.feeding*interval*.55,(100-a.reserve)/2);s.waterNutrients-=amount;a.reserve=Math.min(100,a.reserve+amount*2);}}
-   else if(a.intent.kind==="forage"){let patch=s.patches.find(p=>p.id===a.intent.target),node=w.matter.nodes.find(n=>n.id===patch?.id);if(patch&&node&&distance(e,node)<42){let amount=Math.min(p.feeding*niche.feeding*interval,patch.amount,(100-a.reserve)/2);patch.amount-=amount;a.reserve=Math.min(100,a.reserve+amount*2);learnFood(w,e,patch,amount);if(amount>=.5)foodReports.push({source:e,patch,amount});}}
+   else if(a.intent.kind==="forage"){let patch=s.patches.find(p=>p.id===a.intent.target),node=w.matter.nodes.find(n=>n.id===patch?.id);if(patch&&node&&distance(e,node)<42){let amount=Math.min(p.feeding*niche.feeding*interval,patch.amount,(100-a.reserve)/2);patch.amount-=amount;a.reserve=Math.min(100,a.reserve+amount*2);learnFood(w,e,patch,amount);if(amount>=.5)foodReports.push({source:e,patch,amount,demonstrated:!!(routineStatus(w,e)?.established&&a.routine.patch===patch.id)});}}
    else if(a.intent.kind==="share"&&target&&distance(e,target)<44){let amount=Math.min(3*interval,Math.max(0,a.reserve-45),100-target.eco.reserve);a.reserve-=amount;target.eco.reserve+=amount;if(amount>.1&&s.ticks%8===0)event(s,"A symbiont shared nutrients with a nearby organism.");}
    else if(a.intent.kind==="care"&&target&&juvenile(target)&&distance(e,target)<48&&a.feedCD<=0){let amount=Math.min(5,Math.max(0,a.reserve-48),Math.max(0,65-target.eco.reserve));if(amount>.1){a.reserve-=amount;target.eco.reserve=Math.min(100,target.eco.reserve+amount);metric(s,"careTransfers");a.feedCD=1.5;hooks.effect(e.x,e.y,"ecoCare",.55,{tx:target.x,ty:target.y,color:"#a8d8a6"});if(s.careTransfers%4===1)event(s,"A parent shared its reserves with a juvenile.");}}
    else if(["hunt","packHunt"].includes(a.intent.kind)&&target&&distance(e,target)<35&&a.feedCD<=0&&(!hooks.depthContact||hooks.depthContact(e,target))){let partner=a.intent.kind==="packHunt"?w.enemies.find(t=>t.id===a.intent.partner&&!t.dead&&packs.get(t.id)?.target===target.id&&distance(t,target)<62):null,coordinated=!!partner,protectedYoung=guarded(w,target),damage=p.attack*(1-resistance(target,"impact"))*(coordinated?.76:1)*(protectedYoung?.55:1);target.hp=Math.max(0,target.hp-damage);if(target.hp>0)hooks.wound?.(target,damage,{x:e.x,y:e.y,altitude:e.altitude||0,shape:"arc"});target.hit=.22;target.eco.hostile=Math.max(target.eco.hostile,2);a.reserve=Math.min(100,a.reserve+damage*.9);a.feedCD=coordinated?2.2:1.8;e.castAnim=.28;hooks.effect(e.x,e.y,coordinated?"ecoPack":"ecoHunt",.4,{tx:target.x,ty:target.y,color:coordinated?"#efc38d":"#e9a879"});if(coordinated){metric(s,"packAssists");if(s.packAssists%6===1)event(s,"Two hunters coordinated an attack.");}if(protectedYoung)metric(s,"defenses");if(target.hp<=0){s.hunts++;a.reserve=Math.min(100,a.reserve+18);hooks.naturalDeath(target,"hunt");}}
    else if(a.intent.kind==="challenge"&&distance(e,w.p)<40&&a.feedCD<=0&&(!hooks.depthContact||hooks.depthContact(e,w.p))){hooks.hurtPlayer(p.attack*.55,{x:e.x,y:e.y,altitude:e.altitude||0,shape:"arc"});a.feedCD=2.2;e.castAnim=.28;hooks.effect(e.x,e.y,"enemyhit",.35,{r:36});}
   }
-  deliverFoodReports(w,foodReports);
+  deliverFoodReports(w,foodReports,hooks.observeThreat);
   if(s.ticks%4===0&&living(w).length<cap){for(let a of fa){if(a.dead)continue;let b=fa.find(b=>b.id>a.id&&!b.dead&&b.eco.role===a.eco.role&&waterResident(w,b)===waterResident(w,a)&&!kin(a,b)&&b.eco.birthCD<=0&&b.eco.reserve>=75&&b.eco.age>=18&&distance(a,b)<105);if(b&&birth(w,a,b,genetics))break;}}
   tickDynamics(w,genetics);
  }

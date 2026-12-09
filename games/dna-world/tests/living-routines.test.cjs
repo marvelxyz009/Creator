@@ -62,4 +62,44 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
  ok(exact.final.patch===101&&exact.final.count===3&&exact.trace.every(x=>x.cue.patch===x.routine.patch),'exact QA fixture chooses consistent evidence');
  console.log('Competing reports: '+JSON.stringify({exact:exact.final,resources:exact.resources,reverse:exactReverse.final,cooldown:forward.trace[1],single:single.final}));
 
+
+ // B2: learn only from actual demonstrations; parent, peer and ordinary cue share one arbitration.
+ function observationFixture({visible=true,parent=false,peer=false,dry=true,far=false,feed=true,reverse=false}={}){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w);
+  let a=fa.find(e=>e.eco.role==='grazer'),b=parent?fa.find(e=>e.eco.role==='symbiont'):fa.filter(e=>e.eco.role==='grazer')[1];
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;delete e.eco.waterHome;}
+  let p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);
+  for(let q of w.ecology.patches){q.amount=0;q.regen=0;}p.amount=p.capacity;
+  a.x=node.x;a.y=node.y;a.eco.homePatch=p.id;a.eco.age=30;
+  b.x=node.x+(far?70:50);b.y=node.y;b.eco.reserve=95;
+  if(parent){b.eco.age=2;b.eco.parents=[a.id];}if(!dry)b.altitude=40;
+  if(peer)a.eco.routine={version:1,patch:p.id,source:C.individualKey(w,b),count:3,tick:0};
+  w.p.x=w.p.y=55;
+  if(reverse)w.enemies.reverse();
+  let genes=JSON.stringify(b.genome);
+  for(let i=1;i<=17;i++){a.eco.reserve=feed&&[1,9,17].includes(i)?30:95;b.eco.reserve=95;w.clock+=.5;C.tick(w,.5,V,{effect(){},hurtPlayer(){},observeThreat:()=>visible,naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});}
+  ok(!C.learningStatus(w,b).food,'observation never creates personal food memory');ok(JSON.stringify(b.genome)===genes,'observation never changes DNA');
+  return {w,a,b,p,routine:C.routineStatus(w,b),cue:C.signalStatus(w,b).food};
+ }
+ let parentObs=observationFixture({parent:true});
+ ok(parentObs.routine?.established&&parentObs.routine.method==='parent','local adult parent can demonstrate real food across non-hunter roles');
+ ok(parentObs.cue?.source===C.individualKey(parentObs.w,parentObs.a),'parent source is actual eater');
+ ok(!observationFixture({parent:true,visible:false}).routine,'occluded cross-role parent cannot teach');
+ ok(!observationFixture({parent:true,far:true}).routine,'remote cross-role parent cannot teach');
+ ok(!observationFixture({parent:true,dry:false}).routine,'vertical separation blocks parent observation');
+ ok(!observationFixture({parent:true,feed:false}).routine,'parent presence alone cannot teach');
+ let parentReversed=observationFixture({parent:true,reverse:true});
+ ok(JSON.stringify(parentObs.routine)===JSON.stringify(parentReversed.routine),'parent observation stable under actor permutation');
+ let peerObs=observationFixture({peer:true});
+ ok(peerObs.routine?.established&&peerObs.routine.method==='peer','established peer demonstrates routine by actual eating');
+ ok(!observationFixture({peer:true,feed:false}).routine,'routine is not a remote broadcast without intake');
+ let hiddenPeer=observationFixture({peer:true,visible:false});
+ ok(hiddenPeer.routine?.established&&!hiddenPeer.routine.method,'ordinary same-role cue still works without claimed visual observation');
+ let plain=observationFixture();
+ ok(plain.routine?.established&&!plain.routine.method,'ordinary report remains backward compatible');
+ let pr=E.restore(E.serialize(peerObs.w));
+ ok(pr&&C.routineStatus(pr,pr.enemies.find(e=>e.id===peerObs.b.id))?.method==='peer','peer observation provenance survives save');
+ let invalid=JSON.parse(E.serialize(peerObs.w));invalid.enemies.find(e=>e.id===peerObs.b.id).eco.routine.method='telepathy';
+ ok(!E.restore(JSON.stringify(invalid)),'invalid observation provenance rejected');
+
 console.log('Living routines: '+n+'/'+n+' passed');
