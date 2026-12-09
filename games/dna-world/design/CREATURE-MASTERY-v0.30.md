@@ -96,3 +96,30 @@ Deepen biomechanics and contact readability: independent organ/joint motion and 
 - Isolated JS verification: 156 mesh cases (117 with axial skeletons, 45 with jaw, 26 with rear/tail joints; cases include LOD variants), 162,103 blended vertices, 600 pose samples, five windup/release continuity checks, peak 30/48 bones. Existing advanced biomechanics suite: 156 cases, 570 soft appendage joints, 960 angle samples. GPU mock: 92 assertions, including actual engine bite windup and release socket checks. Presentation: 656 assertions; rig packing: 300 IK solves, 48 mesh cases. Source suites executed in isolated JS with Node API shims; full native Node and Chromium verification belongs to CI.
 - All five offline bundles synchronized. v0.30C1 Chromium workflow 48210088460 completed successfully (all deterministic and browser stages). v0.30C2 has a separate workflow and must not inherit the earlier result.
 - Remaining: visual screenshot review, device profiling, contact-aligned gameplay hit volumes, stable foot plants and turn inertia, independent left/right anatomy injuries (requires compatible simulation changes). The 2D fallback and historical Genesis Lab retain their previous presentation.
+
+
+### v0.30C3 — weight, stance and movement
+
+- Actual collision-resolved distance is tracked in ephemeral WeakMap telemetry; no save-schema migration. Gait phase follows travel rather than only animation time. Stance occupies 58% of a cycle, followed by a smooth swing/clearance curve.
+- Nearby walking creatures use world-space foot planting and inverse affine conversion into the existing leg IK chain. Plants release during swings, aerial/water movement, attacks, dodge, local flinch, excessive reach or discontinuous position/time. This is bounded procedural planting, not rigid-body inverse dynamics or terrain-height foot IK.
+- Morphology-derived mass and balance affect acceleration, braking and turning inertia, with established top speed retained. Attack follow-through also reflects body mass without changing committed windup or recovery times.
+
+### v0.30C4 — anatomical contact
+
+- Weapon contacts use signed-elevation ray/surface intersections, with core, head, axial and bilateral appendage volumes derived from expressed anatomy. The broad logical hit sphere remains a compatibility envelope for grazes. Beam/projectile contact uses committed aim or flight direction; arc attacks use radial contact toward the source.
+- Contact snapshots carry position, surface normal, part and side. Committed weapon damage uses the resolved anatomical pool; defense direction remains source-relative. Existing cover, relay, mastery, elemental and projectile rules remain in place.
+- Hit zones are compact simulation volumes, not mesh triangles or per-bone physical colliders. The aggregate appendage integrity pool remains shared; side-specific response is visual rather than a separate persistent limb-health system.
+
+### v0.30C5 — combat presentation
+
+- Actual damage records ephemeral hit-part telemetry. Head/neck, axial and side-matched appendages now flinch independently; no injury reaction for fully absorbed damage.
+- Weapon follow-through is mass-dependent. Impact visuals use authoritative contact position and normal, and injury sparks use the matching anatomical socket when available. Critical warnings and contact effects receive priority within the capped particle budget.
+- Existing skill/weapon timing, audio, camera feedback, weapon combos, mastery and spatial attack systems are retained. This improves the current procedural renderer rather than replacing every skill with a bespoke cinematic.
+
+### v0.30C6 — performance and QA
+
+- Cache rig ordering/index lookup and prepared bone matrices; only distant, inactive creatures reuse pose samples at 15/20/30 Hz depending on quality and distance. Player, bosses, moving/casting/defending/hit actors and relevant active flight/swimming poses remain full-rate. Cache invalidates on model/world/position/heading changes; the pose budget can be toggled for QA.
+- The fixed 48-bone shader palette and existing LOD, mesh worker, culling and adaptive graphics remain. Both FX buffers retain a 24,000-vertex cap with explicit drop counters. Diagnostics expose pose builds/reuses, CPU pose time, foot plants and FX drops.
+- New deterministic integration suite: 2,368 assertions, 864 contact samples, 300 gait samples, measured resolved path 391 logical units, actual committed attack damages the head rather than axial pool. Existing GPU mock 92 assertions, presentation 656, combat refinement 124, 300 IK solves, 48 rig packing cases, both earlier 156-case biomechanics suites pass in isolated JS with Node API shims.
+- Rebuilt all five offline HTML bundles. Added `scripts/browser-biomechanics-check.cjs` to the existing Chromium workflow, including foot-plant, real contact, pose-budget A/B reports and screenshots. Actual workflow conclusion and benchmark output must be checked before claiming browser verification or device frame-rate gains.
+- Scope complete for the first implementation of C3-C6 on the development branch. Remaining release gates: full native CI result, screenshot/visual review, real target-device profiling, balancing and merge decision. 2D fallback remains as before. No claim of 100x FPS, fully physical skeletal collision, terrain-adaptive IK, or production readiness.
