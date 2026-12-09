@@ -59,7 +59,7 @@ function makeMemoryDNA(){
   if(Object.keys(m.credited).length>=256&&!isPublic&&type!=="contract")return null;m.credited[key]=true;
   let witnesses=isPublic?[]:m.npcs.filter(n=>point&&dist(n,point)<=235&&!blocked(n,point,activeCover(w)));
   let deltas={};if(type==="contract"){let id=options.faction;deltas[id]=changeRep(m,id,options.field?6:12);}else{for(let f of factions){if(!isPublic&&!witnesses.some(n=>n.faction===f.id))continue;let value=weights[type][f.id]||0;if(value)deltas[f.id]=changeRep(m,f.id,value);}}
-  let event={id:m.nextEvent++,region:m.region,time:Math.round(w.clock*10)/10,type,subject,label:options.expedition?"Expedition report verified":options.field?"Field request fulfilled":labels[type],witnesses:witnesses.map(n=>n.id),deltas,source:isPublic?"public":type==="contract"?"reported":witnesses.length?"witnessed":"private"};
+  let event={id:m.nextEvent++,region:m.region,time:Math.round(w.clock*10)/10,type,subject,label:options.evolution?"Evolution study verified":options.expedition?"Expedition report verified":options.field?"Field request fulfilled":labels[type],witnesses:witnesses.map(n=>n.id),deltas,source:isPublic?"public":type==="contract"?"reported":witnesses.length?"witnessed":"private"};
   m.counts[event.source]++;m.ledger.unshift(event);if(m.ledger.length>64)m.ledger.length=64;
   for(let n of witnesses){n.personal=clamp(n.personal+(weights[type]?.[n.faction]||0)*2,-30,30);n.memories.unshift({id:event.id,label:event.label,subject:event.subject});if(n.memories.length>6)n.memories.length=6;}
   return event;

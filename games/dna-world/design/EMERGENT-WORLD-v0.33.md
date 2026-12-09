@@ -1,4 +1,4 @@
-# Living Evolution & Emergent World v0.33A–B
+# Living Evolution & Emergent World v0.33A–D
 Development slice. Existing geography, mandatory progression, combat formulas, faction contracts and genome model remain unchanged.
 
 ## A — Population observatory
@@ -13,3 +13,10 @@ If decline is active but habitat is rich (dry nutrients >=55%, disturbance <=25%
 Versioned ecology subledger with strict bounds, valid guilds, ordering, counters and episode thresholds; old saves initialize from current real population. Existing regional ecology summary carries crisis and immigration counts into the chronicle. Actual device performance and continuous journey playtest remain open. Next: population pressure feedback refinements, optional verified research reports and deeper long-run balance.
 
 QA follow-up: native Chromium script checks an actual simulated crisis, guild HUD, screenshot and persistence. UI mock covers crisis labels, guilds and reload. Deterministic tests also verify actual reproduction suppression and inherited resistance in a new population reading.
+
+## C — Longitudinal research
+One optional study per region. Begin at an observed land survey, 6 energy. Comparative study pins a real local specimen and records a population snapshot; after >=30 simulated seconds and a distinct later specimen of the same guild, return to the station for a 6-energy follow-up. Differences in gene values between organisms are observations, not proof of inherited causal change. Crisis study instead requires an actual active crisis and its matching closed episode, not a randomly generated task; the same time and station rules apply. Record actual birth/death/adaptation counters and ecological conditions. Abandon an unfinished study without reward; completed work is immutable. Report once to the nearby Archive envoy through existing memory (+6 standing). Previous region work persists in the chronicle. No new material reward or campaign gate.
+## D — Food-web pressure and resource accounting
+New observations distinguish dry and water habitats. Two consecutive samples plus current population must show at least two hunters and hunters >= non-hunters before sustained local pressure changes behavior: no dry pack hunts; hunters use lower pursuit threshold, forage more, and cannot reproduce while their local food web remains stressed. No forced kills, no invulnerability and no genetic role override. Births spend 20 reserves per parent and provision 36 to the child (4 lost to reproduction); reject self/dead parents. Birth location must match habitat, and aquatic newborn inherits basin residency. Refresh a new region's baseline after actual carry/travel so the first reading is not stale. Old history without habitat counts remains valid; stress needs two new readings. Population simulation remains local and bounded to 14 animals.
+## QA
+Longitudinal study evidence, cross-region migration, archival reports, food-web thresholds, resource conservation and long-run seeded ecology regression tests. Native Chromium and real-device testing remain separate; this does not prove every seed avoids extinction.
