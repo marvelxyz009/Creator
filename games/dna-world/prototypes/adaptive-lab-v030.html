@@ -716,8 +716,14 @@ function makeEcologyDNA(){
  }
  function decaySignals(w,e){let s=e.eco.signals;if(!s)return;for(let k of ["alarm","food"])if(!activeCue(w,e,k))s[k]=null;if(!s.alarm&&!s.food)delete e.eco.signals;}
  function signalFoodScore(w,e,q){let alarm=activeCue(w,e,"alarm"),food=activeCue(w,e,"food");return (alarm&&distance(alarm,q.node)<105?24:0)-(food?.patch===q.p.id&&q.p.amount>=Math.max(12,q.p.capacity*.18)?16:0);}
- function signalAvoid(w,e){let q=activeCue(w,e,"alarm");if(!q||e.eco.role==="hunter"||e.eco.reserve<25||waterResident(w,e)||distance(q,e)>=90||distance(w.p,q)>=110||Math.abs((e.altitude||0)-(w.p.altitude||0))>24)return null;
-  let dx=e.x-q.x,dy=e.y-q.y,n=Math.hypot(dx,dy);if(n<1){dx=Math.cos(e.id);dy=Math.sin(e.id);n=1;}return {kind:"flee",x:clamp(e.x+dx/n*105,48,1392),y:clamp(e.y+dy/n*105,48,872)};
+ function signalAvoid(w,e){let q=activeCue(w,e,"alarm");if(!q||e.eco.role==="hunter"||e.eco.reserve<25||distance(q,e)>=90||distance(w.p,q)>=110||Math.abs((e.altitude||0)-(w.p.altitude||0))>24)return null;
+  let dx=e.x-q.x,dy=e.y-q.y,n=Math.hypot(dx,dy);if(n<1){dx=Math.cos(e.id);dy=Math.sin(e.id);n=1;}
+  if(waterResident(w,e)){let b=w.region.water;if(distance(w.p,b)>=b.radius*.84||w.p.altitude>0||distance(q,b)>=b.radius+32)return null;
+   // Choose the safest reachable point in the basin, including tangential escape near shore.
+   let angle=Math.atan2(dy,dx),max=b.radius*.75,candidates=[0,Math.PI/3,-Math.PI/3,Math.PI/2,-Math.PI/2].map(turn=>{let p={x:e.x+Math.cos(angle+turn)*105,y:e.y+Math.sin(angle+turn)*105},r=distance(p,b);if(r>max){p.x=b.x+(p.x-b.x)*max/r;p.y=b.y+(p.y-b.y)*max/r;}return p;}).sort((a,b)=>distance(b,q)-distance(a,q));
+   let p=candidates[0];return distance(p,q)>distance(e,q)+4?{kind:"flee",...p}:null;
+  }
+  return {kind:"flee",x:clamp(e.x+dx/n*105,48,1392),y:clamp(e.y+dy/n*105,48,872)};
  }
  function validSignals(w){let ticks=w.ecology.ticks,patches=new Set(w.ecology.patches.map(p=>p.id)),num=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;return w.enemies.every(e=>{let s=e.eco?.signals;if(s===undefined)return true;if(!recordable(e)||!s||s.version!==1)return false;return ["alarm","food"].every(k=>{let q=s[k];return q===null||!!(q&&typeof q.source==="string"&&/^(lumen|glasswater|stilldunes):[0-9]+$/.test(q.source)&&q.source!==individualKey(w,e)&&Number.isInteger(q.tick)&&num(q.tick,ticks)&&(k==="alarm"?num(q.x,1440)&&num(q.y,920):patches.has(q.patch)));});});}
  function learningOf(w,e){let a=e.eco;if(!a.learning)a.learning={version:1,fear:0,danger:null,food:null,gifts:0,hits:0};return a.learning;}

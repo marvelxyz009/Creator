@@ -5,7 +5,7 @@ Single-player systemic Action RPG: discover laws, adapt, and leave a mark on a l
 - [Biodiversity Lab v0.5.1](prototypes/biodiversity-v051.html): 12 body plans, keyed ancestry, 15 morphology traits, four camera directions and multi-generation experiments.
 - [Motion Lab v0.6](prototypes/motion-v06.html): six procedural locomotion phases and three strike phases for 12 body plans. Download and open locally.
 - [Game design](design/WEB-GDD.md)
-- [Living Civilization v0.35A (initial communication slice)](design/LIVING-CIVILIZATION-v0.35.md): direct alarm and food cues, bounded local reception, provenance and save validation.
+- [Living Civilization v0.35A2 (communication refinement)](design/LIVING-CIVILIZATION-v0.35.md): direct alarm and food cues, bounded local reception, aquatic escape, receiver markers, provenance and save validation.
 - [Living Species v0.34D (development)](design/LIVING-SPECIES-v0.34.md): stable individual identity, observed pedigree, retained family records, experience-driven behavior, heritable habitat morphology and documented emergent morph lineages.
 - [Living Evolution & Emergent World v0.33D (CI verified)](design/EMERGENT-WORLD-v0.33.md): live guild/genome history, sustained crises, behavior responses, finite nutrient-funded immigration, longitudinal DNA/crisis studies and habitat-specific food-web balance.
 - [Living World Expansion v0.32D (development)](design/LIVING-WORLD-v0.32.md): nine persistent habitat surveys, three field circuits, earned ecological specializations, verified envoy reports and evidence-based campaign chronicle.
