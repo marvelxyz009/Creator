@@ -232,20 +232,56 @@ function emissionSockets(groups,mode){
  for(let [key,r] of Object.entries(rig)){let group=groups.indexOf(key),p=null;if(r.softJoints&&r.joints&&!key.startsWith('fin')){group=groups.indexOf(key+'$lower');p=r.joints[2];}else if((key.startsWith('arm')||mode==='rooted'&&/leg/i.test(key))&&r.joints){group=groups.indexOf(key+'$lower');p=r.joints[2];}else if(key.startsWith('tentacle')||r.claw||key.startsWith('wing')||key==='tail'||(mode==='rooted'&&/leg/i.test(key))){let o=scene.filter(o=>o.group===key).sort((a,b)=>b.vertices.length-a.vertices.length)[0];if(o){let best=-1;for(let i=0;i<o.vertices.length;i+=6){let q=[o.vertices[i],o.vertices[i+1],o.vertices[i+2]],d=len(q);if(d>best){best=d;p=q;}}}}if(p&&group>=0)limbs.push({group,point:p,kind:key.startsWith('arm')?'palm':key.startsWith('wing')?'wing':key==='tail'?'tail':mode==='rooted'&&/leg/i.test(key)?'root':r.claw?'claw':'tentacle'});}
  if(!limbs.some(x=>x.kind==='tail')&&expression().tail>.50){limbs.unshift({group:0,point:sample(bodyPath,.045).slice(0,3),kind:'tail'});}if(!limbs.some(x=>x.kind==='root')&&expression().branch>.32){let q=sample(bodyPath,.48),b=expression().branch;limbs.push({group:0,point:[q[0]-.28,q[1]+q[4]*.42+.71+b*.32,q[2]-q[3]*.60-.45],kind:'root'});}return {core,head,limbs:limbs.slice(0,12)};
 }
+// GPU-only living skeleton: shared coordinates in the rest body, two weights per vertex.
+// Transitions follow the longitudinal body axis. The frame's existing geometry is not cut.
+function spineWeights(spine,p){
+ if(!spine)return [0,0,0];
+ let x=p[spine.axis],group=spine.start;
+ for(let t of spine.transitions){if(x<t.at-t.width)return [group,group,0];if(x<=t.at+t.width){let w=clamp((x-t.at+t.width)/(2*t.width),0,1);return [group,t.to,w*w*(3-2*w)];}group=t.to;}
+ return [group,group,0];
+}
+function compileSpine(groups,mode,m){
+ if(!['ground','winged','swimmer','upright','rooted','hover'].includes(mode))return null;
+ const upright=['upright','rooted','hover'].includes(mode),axis=upright?1:0,spine={axis,start:0,transitions:[],bones:[],jaw:null};
+ const addBone=(kind,t,parent)=>{if(groups.length>=48)return 0;let pivot=sample(bodyPath,t).slice(0,3),group=groups.length;groups.push('spine'+kind);spine.bones.push({kind,group,parent,pivot});return group;};
+ const boundary=(t,to,width)=>{if(to)spine.transitions.push({at:sample(bodyPath,t)[axis],to,width});};
+ // Only the continuous swimmer bodies need rear joints. A separate tail already has its own rig.
+ if(mode==='swimmer'&&groups.length<=44){let rear=addBone('Rear',.46,0),tail=addBone('Tail',.25,rear);spine.start=tail;boundary(.25,rear,.14);spine.transitions.push({at:sample(bodyPath,.46)[axis],to:0,width:.16});}
+ let neck=0,head=0;
+ if(!upright&&mode!=='ground'||!upright&&m.jaw>=.38){neck=addBone('Neck',.62,0);boundary(.62,neck,.13);}
+ if(groups.length<48){let at=upright?.74:.78;head=addBone('Head',at,neck||0);boundary(at,head,upright?.10:.12);}
+ if(!head&&!neck&&!spine.bones.length)return null;
+ // A jaw is an actual lower hinged organ, not a facial expression texture. Avoid assigning mouths to plant, radial or armored low-jaw forms.
+ if(!upright&&m.jaw>=.38&&head&&groups.length<48){
+  let a=sample(bodyPath,.79),b=sample(bodyPath,.85),c=sample(bodyPath,.92),d=sample(bodyPath,.985),at=q=>[q[0],q[1]-q[4]*.76-.025,q[2]],A=at(a),B=at(b),C=at(c),D=at(d),group=groups.length,key='spineJaw';
+  groups.push(key);spine.jaw={group,parent:head,pivot:A};
+  tube([P(...A,.035,.028),P(...B,Math.max(.035,b[3]*.65),.057),P(...C,Math.max(.027,c[3]*.60),.047),P(...D,.005,.005)],'skin',key,{sides:18,seg:22});
+  plate(A,add(B,[0,-.028,0]),add(C,[0,-.021,0]),D,Math.max(.045,b[3]*.50),.032,'shell',key,[0,1,0]);
+  for(let side of [-1,1])for(let t of [.855,.90,.94]){let p=sample(bodyPath,t),q=at(p);q[2]+=side*p[3]*.49;horn([q,add(q,[.025,.05,0]),add(q,[.04,.085+.035*m.jaw,0])],.023,key);}
+ }
+ spine.transitions.sort((a,b)=>a.at-b.at);
+ for(let i=0;i<spine.transitions.length;i++){let t=spine.transitions[i],prev=spine.transitions[i-1],next=spine.transitions[i+1];if(prev)t.width=Math.min(t.width,(t.at-prev.at)*.44);if(next)t.width=Math.min(t.width,(next.at-t.at)*.44);t.width=Math.max(.001,t.width);}
+ return spine;
+}
+function bindSpine(spine,s){if(!spine||s.group!==0)return s;let [group,group2,weight]=spineWeights(spine,s.point);return {...s,group,group2,weight};}
 function meshData(g,detail=1){
  assign(g);previewing=true;motion='idle';root=I();meshLOD=detail;try{build();if(detail>=.72){surfaceDetail();fittedDetail();}}finally{meshLOD=1;}last=null;
- const groups=['body',...Object.keys(rig).filter(k=>k!=='body')];for(let g of Object.keys(rig))if(rig[g].joints)groups.push(g+'$lower');for(let key of Object.keys(rig)){let r=rig[key];if(r.softJoints&&!r.joints&&groups.length<48){r.joints=r.softJoints;groups.push(key+'$lower');}}const parts=scene.map(o=>({vertices:o.vertices,indices:o.indices,group:Math.max(0,groups.indexOf(o.group)),mat:gpuMaterial(o.mat),...(rig[o.group]?.joints?{group2:groups.indexOf(o.group+'$lower'),joints:rig[o.group].joints}:{})}));
- const mode=frameInfo[family].locomotion,bodyScale=family===1?[1.10+(genes[1]-50)*.0015,.94,1]:[1,1,1],shape=shapeTransform(),factors=bodyScale.map((x,i)=>x*shape[i]);
- let socket;const m=expression();if(rig.arm1){socket={group:groups.indexOf('arm1$lower'),point:[...rig.arm1.joints[2]],kind:'grip'};}else{let q=sample(bodyPath,.43);socket={group:0,point:[q[0],q[1]+q[4]*.46,q[2]+q[3]*.98],kind:'harness'};}
+ const groups=['body',...Object.keys(rig).filter(k=>k!=='body')];for(let g of Object.keys(rig))if(rig[g].joints)groups.push(g+'$lower');
+ const mode=frameInfo[family].locomotion,m=expression();let spine;meshLOD=detail;try{spine=compileSpine(groups,mode,m);}finally{meshLOD=1;}
+ for(let key of Object.keys(rig)){let r=rig[key];if(r.softJoints&&!r.joints&&groups.length<48){r.joints=r.softJoints;groups.push(key+'$lower');}if(spine)r.spineBind=spineWeights(spine,r.pivot);}
+ const parts=scene.map(o=>({vertices:o.vertices,indices:o.indices,group:Math.max(0,groups.indexOf(o.group)),mat:gpuMaterial(o.mat),...(o.group==='body'&&spine?{spine}:{}),...(rig[o.group]?.joints?{group2:groups.indexOf(o.group+'$lower'),joints:rig[o.group].joints}:{})}));
+ const bodyScale=family===1?[1.10+(genes[1]-50)*.0015,.94,1]:[1,1,1],shape=shapeTransform(),factors=bodyScale.map((x,i)=>x*shape[i]);
+ let socket;if(rig.arm1){socket={group:groups.indexOf('arm1$lower'),point:[...rig.arm1.joints[2]],kind:'grip'};}else{let q=sample(bodyPath,.43);socket={group:0,point:[q[0],q[1]+q[4]*.46,q[2]+q[3]*.98],kind:'harness'};}
  const bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};for(let o of scene){let p=rig[o.group]?.pivot||[0,0,0];for(let i=0;i<o.vertices.length;i+=6)for(let j=0;j<3;j++){let v=(o.vertices[i+j]+p[j])*factors[j];bounds.min[j]=Math.min(bounds.min[j],v);bounds.max[j]=Math.max(bounds.max[j],v);}}
- return {parts,groups,rig:clone(rig),factors,mode,hover:hovering(),socket,emitters:emissionSockets(groups,mode),bounds,triangles,genes:[...genes],frameId:frameIds[family]};
+ let emitters=emissionSockets(groups,mode);emitters={head:bindSpine(spine,emitters.head),core:bindSpine(spine,emitters.core),limbs:emitters.limbs.map(s=>bindSpine(spine,s)),...(spine?.jaw?{jaw:{group:spine.jaw.group,point:sample(bodyPath,.94).slice(0,3).map((x,i)=>i===1?x-.12:x),kind:'jaw'}}:{})};
+ return {parts,groups,rig:clone(rig),spine,factors,mode,hover:hovering(),socket:bindSpine(spine,socket),emitters,bounds,triangles,genes:[...genes],frameId:frameIds[family]};
 }
 
 function packGPU(parts){
  const nv=parts.reduce((s,p)=>s+p.vertices.length/6,0),ni=parts.reduce((s,p)=>s+p.indices.length,0),v=new Float32Array(nv*17),idx=new Uint32Array(ni);let offset=0,j=0;
  for(let p of parts){const m=p.mat,c=m.c,em=m.emit||[0,0,0],glow=m.glow||0,joint=p.joints,raw=p.vertices,g1=p.group||0,g2=p.group2??g1;let ax=0,ay=0,az=0,bx=0,by=0,bz=0;if(joint){ax=joint[2][0]-joint[0][0];ay=joint[2][1]-joint[0][1];az=joint[2][2]-joint[0][2];let d=Math.hypot(ax,ay,az)||1;ax/=d;ay/=d;az/=d;[bx,by,bz]=joint[1];}
- for(let k=0;k<raw.length;k+=6){let z=(offset+k/6)*17;v[z]=raw[k];v[z+1]=raw[k+1];v[z+2]=raw[k+2];v[z+3]=raw[k+3];v[z+4]=raw[k+4];v[z+5]=raw[k+5];v[z+6]=c[0];v[z+7]=c[1];v[z+8]=c[2];v[z+9]=em[0]*glow;v[z+10]=em[1]*glow;v[z+11]=em[2]*glow;v[z+12]=m.rough??.5;v[z+13]=m.metal||0;v[z+14]=g1;v[z+15]=g2;let weight=joint?Math.max(0,Math.min(1,.5+((raw[k]-bx)*ax+(raw[k+1]-by)*ay+(raw[k+2]-bz)*az)/.18)):0;v[z+16]=weight*weight*(3-2*weight);}
+ for(let k=0;k<raw.length;k+=6){let z=(offset+k/6)*17;v[z]=raw[k];v[z+1]=raw[k+1];v[z+2]=raw[k+2];v[z+3]=raw[k+3];v[z+4]=raw[k+4];v[z+5]=raw[k+5];v[z+6]=c[0];v[z+7]=c[1];v[z+8]=c[2];v[z+9]=em[0]*glow;v[z+10]=em[1]*glow;v[z+11]=em[2]*glow;v[z+12]=m.rough??.5;v[z+13]=m.metal||0;if(p.spine){let [a,b,w]=spineWeights(p.spine,[raw[k],raw[k+1],raw[k+2]]);v[z+14]=a;v[z+15]=b;v[z+16]=w;}else{v[z+14]=g1;v[z+15]=g2;let weight=joint?Math.max(0,Math.min(1,.5+((raw[k]-bx)*ax+(raw[k+1]-by)*ay+(raw[k+2]-bz)*az)/.18)):0;v[z+16]=weight*weight*(3-2*weight);}}
  for(let n of p.indices)idx[j++]=offset+n;offset+=raw.length/6;
  }return {v,idx};
 }
-global.DNAVisual={meshData,packGPU,pure:genomeFor,combine:(a,b,w=.35)=>compact(compose(a,b,'auto',w,'blend')),compact,request,bake,pump,morph:genomeMorph,colors:genomeColors,frames:frameInfo,migrate:migrated,motionPose,diagnose(g){assign(g);previewing=true;motion='idle';root=I();build();last=null;return {triangles,meshes:scene.length,finite:scene.every(o=>o.vertices.every(Number.isFinite)),bounds:scene.reduce((b,o)=>{for(let i=0;i<o.vertices.length;i+=6){let v=transform(modelFor(o.group,0),o.vertices[i],o.vertices[i+1],o.vertices[i+2]);for(let k=0;k<3;k++){b.min[k]=Math.min(b.min[k],v[k]);b.max[k]=Math.max(b.max[k],v[k]);}}return b},{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]})};}};})(globalThis);
+global.DNAVisual={meshData,packGPU,spineWeights,pure:genomeFor,combine:(a,b,w=.35)=>compact(compose(a,b,'auto',w,'blend')),compact,request,bake,pump,morph:genomeMorph,colors:genomeColors,frames:frameInfo,migrate:migrated,motionPose,diagnose(g){assign(g);previewing=true;motion='idle';root=I();build();last=null;return {triangles,meshes:scene.length,finite:scene.every(o=>o.vertices.every(Number.isFinite)),bounds:scene.reduce((b,o)=>{for(let i=0;i<o.vertices.length;i+=6){let v=transform(modelFor(o.group,0),o.vertices[i],o.vertices[i+1],o.vertices[i+2]);for(let k=0;k<3;k++){b.min[k]=Math.min(b.min[k],v[k]);b.max[k]=Math.max(b.max[k],v[k]);}}return b},{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]})};}};})(globalThis);
