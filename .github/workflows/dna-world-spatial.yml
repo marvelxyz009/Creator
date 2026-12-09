@@ -13,6 +13,7 @@ on:
       - 'games/dna-world/scripts/browser-spatial-check.cjs'
       - 'games/dna-world/scripts/browser-biomechanics-check.cjs'
       - 'games/dna-world/scripts/browser-living-check.cjs'
+      - 'games/dna-world/scripts/browser-survey-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
 permissions:
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   spatial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 22
     defaults:
       run:
         working-directory: games/dna-world
@@ -52,6 +53,8 @@ jobs:
         run: node scripts/browser-biomechanics-check.cjs
       - name: Chromium Living Combat encounter matrix and replay controls
         run: node scripts/browser-living-check.cjs
+      - name: Chromium living habitat survey and save controls
+        run: node scripts/browser-survey-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,5 +65,6 @@ jobs:
             games/dna-world/qa-adaptive/
             games/dna-world/qa-biomechanics/
             games/dna-world/qa-living/
+            games/dna-world/qa-survey/
           retention-days: 3
           if-no-files-found: ignore
