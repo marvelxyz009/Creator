@@ -186,7 +186,7 @@ multi.actors[0].eco.reserve=35;multi.step();ok(!multi.actors[0].eco.intent.socia
 console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
 
  // C1: locally observed learned communities exert soft pressure on scarce patches.
- function territoryFixture({reverse=false,visible=true,learned=true,scarce=true,hungry=false,alternative=true,member=false,remote=false}={}){
+ function territoryFixture({reverse=false,visible=true,learned=true,scarce=true,hungry=false,alternative=true,member=false,remote=false,rival=false,displayCooldown=false}={}){
   let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b,v]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),[p,q,z]=w.ecology.patches;
   let node=w.matter.nodes.find(n=>n.id===p.id),alt=w.matter.nodes.find(n=>n.id===q.id);
   for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=z.id;delete e.eco.waterHome;}
@@ -196,12 +196,14 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
   if(remote)b.x+=150;
   v.x=node.x-12;v.y=node.y;v.eco.homePatch=p.id;v.eco.reserve=hungry?25:65;
   if(member)v.eco.routine={version:1,patch:p.id,source:C.individualKey(w,a),count:3,tick:0};
+  if(rival){v.eco.homePatch=z.id;v.eco.routine={version:1,patch:z.id,source:C.individualKey(w,a),count:3,tick:0};let zn=w.matter.nodes.find(n=>n.id===z.id);zn.x=v.x-60;zn.y=v.y;}
+  if(displayCooldown)a.eco.feedCD=b.eco.feedCD=2;
   w.p.x=w.p.y=55;if(reverse)w.enemies.reverse();
   let before=p.amount;
   w.clock+=.5;C.tick(w,.5,V,{climate:()=>({night:false}),observeThreat:()=>visible,effect(){},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});
   let intent={...v.eco.intent},d0=Math.hypot(v.x-alt.x,v.y-alt.y);
   C.moveActor(w,v,.1,(w,e,x,y)=>{e.x=x;e.y=y;});
-  return {w,v,p,q,intent,before,d0,d1:Math.hypot(v.x-alt.x,v.y-alt.y)};
+  return {w,a,b,v,p,q,intent,before,d0,d1:Math.hypot(v.x-alt.x,v.y-alt.y)};
  }
  let contest=territoryFixture();
  ok(contest.intent.kind==='forage'&&contest.intent.target===contest.q.id&&contest.intent.territoryYield===contest.p.id,'visitor yields scarce community patch to viable alternative');
@@ -281,4 +283,16 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
  ok(fedAid.b.eco.reserve>=42&&C.summary(fedAid.w).communityTransfers===0,'actual feeding satisfies receiver before transfer');
  ok(escapedAid.b.eco.intent.kind==='flee'&&C.summary(escapedAid.w).communityTransfers===0,'actual escape cancels transfer');
 
+ // C3: a local rival yields while an eligible resident performs a bounded display.
+ let display=territoryFixture({rival:true}),displayRev=territoryFixture({rival:true,reverse:true}),displayControl=territoryFixture({rival:true,displayCooldown:true});
+ ok(C.summary(display.w).territorialDisplays===1&&C.summary(display.w).territoryDisplayers===1,'one local boundary display');
+ ok(display.intent.territoryYield===display.p.id&&display.d1<display.d0,'rival still voluntarily moves to viable alternative');
+ let actor=[display.a,display.b].find(e=>e.eco.intent.territoryDisplay===display.v.id),actorRev=[displayRev.a,displayRev.b].find(e=>e.eco.intent.territoryDisplay===displayRev.v.id);
+ ok(actor&&actorRev&&actor.id===actorRev.id,'stable display actor under permutation');
+ ok(actor.eco.intent.x===actor.x&&actor.eco.intent.y===actor.y,'display holds position rather than chasing');
+ ok(Math.abs(displayControl.w.enemies.find(e=>e.id===actor.id).eco.reserve-actor.eco.reserve-1)<1e-6,'display costs exactly one reserve unit');
+ ok(display.v.hp===displayControl.v.hp&&display.v.eco.hostile===displayControl.v.eco.hostile&&display.p.amount===displayControl.p.amount,'no damage hostility or resource lock');
+ for(let opts of [{rival:false},{rival:true,visible:false},{rival:true,hungry:true},{rival:true,alternative:false},{rival:true,displayCooldown:true}])ok(C.summary(territoryFixture(opts).w).territorialDisplays===0,'no display '+JSON.stringify(opts));
+ ok(!!E.restore(E.serialize(display.w)),'display saves and restores');
+ let malformed=JSON.parse(E.serialize(display.w));malformed.ecology.territorialDisplays=-1;ok(!E.restore(JSON.stringify(malformed)),'reject negative display count');
  console.log('Living routines: '+n+'/'+n+' passed');
