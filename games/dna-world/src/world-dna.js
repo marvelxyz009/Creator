@@ -62,12 +62,26 @@ function makeWorldDNA(){
   }let result=Object.freeze(used);expeditionCache.set(reg,result);return result;
  }
  // An in-game day is 144 simulation seconds, starting at 08:00.
+ // Optional field stations use actual nutrient sources; no new collision geometry.
+ const surveyCache=new WeakMap(),surveyNames={
+ lumen:["Root nursery","Canopy pollen current","Living tidal trace"],
+ glasswater:["Crystal microhabitat","Refractive spore current","Mnemonic deep trace"],
+ stilldunes:["Mineral microhabitat","High dust current","Buried mineral trace"]};
+ function surveySites(reg){if(!reg||!surveyNames[reg.id])return [];let saved=surveyCache.get(reg);if(saved)return saved;
+ let names=surveyNames[reg.id],nodes=reg.sites.map(([x,y,f],i)=>({x,y,f,id:100+i})).sort((a,b)=>a.x-b.x||a.id-b.id);
+ let first=nodes.find(n=>n.f===familyForRule[reg.required[0]])||nodes[0],far=nodes.slice().sort((a,b)=>d(b,first)-d(a,first)||a.id-b.id)[0],mid=nodes.filter(n=>n!==first&&n!==far).sort((a,b)=>Math.abs(a.x-850)-Math.abs(b.x-850)||a.id-b.id)[0]||far;
+ const site=(slot,name,medium,p,z,family,patchId)=>Object.freeze({id:reg.id+":survey:"+slot,name,medium,x:p.x,y:p.y,altitude:z,radius:48,family,patchId});
+ let rows=[site("land",names[0],"land",first,0,first.f,first.id),site("sky",names[1],"air",far,80,far.f,far.id)];
+ if(reg.water)rows.push(site("frontier",names[2],"water",reg.water,-Math.min(72,reg.water.maxDepth-24),reg.id==="lumen"?"root":"imprint",null));
+ else rows.push(site("frontier",reg.id==="stilldunes"?names[2]:"Sheltered field trace","land",mid,0,mid.f,mid.id));
+ let out=Object.freeze(rows);surveyCache.set(reg,out);return out;
+ }
  function climate(reg,clock=0){let total=Math.max(0,Number.isFinite(clock)?clock:0)+48,day=Math.floor(total/144)+1,hour=(total%144)/6,sun=Math.max(0,Math.sin((hour-6)/12*Math.PI)),night=hour<6||hour>=18,phase=hour<6?"Night":hour<8?"Dawn":hour<17?"Day":hour<19?"Dusk":"Night",block=Math.floor(hour/6),signal=hash((reg?.seed||0)^day,block)%100,weather=signal<32?(reg.id==="lumen"?"Spore mist":reg.id==="glasswater"?"Prism haze":"Dust drift"):"Clear",haze=weather==="Clear"?0:.15;
   return {day,hour,phase,night,weather,haze,sun,light:[(.59+.41*sun)*(1-haze*.25),(.68+.32*sun)*(1-haze*.20),.86+.14*sun],nutrient:night?.82:weather==="Spore mist"?1.12:1,activity:night?.86:1};
  }
  function next(id){let i=biomes.findIndex(b=>b.id===id);return biomes[i+1]?.id||null;}
  function canRestore(w){return !!(w.region&&w.relays.every(r=>!r.active)&&w.region.required.every(k=>w.matter.evidence[k]?.confirmed));}
  function solveMaterial(M,reg,genome={genes:[22,22,22,22,22,22,22]}){let w=M.newWorld(reg.seed,reg.sites),weapons=M.starter(reg.seed),confirmed=[];for(let rule of reg.required){let n=w.nodes.find(n=>n.material.family===familyForRule[rule]),signal=M.stimulus(genome,weapons[ruleAction[rule]]);for(let i=0;i<8&&!w.evidence[rule]?.confirmed;i++){M.react(w,n,signal);M.tick(w,Math.max(.5,n.cooldown+.08));}if(w.evidence[rule]?.confirmed)confirmed.push(rule);}return confirmed;}
- return {biomes,region,validate,reachable,landmarks,waterDepth,waterBasin,climate,next,canRestore,ruleAction,familyForRule,solveMaterial};
+ return {biomes,region,validate,reachable,landmarks,surveySites,waterDepth,waterBasin,climate,next,canRestore,ruleAction,familyForRule,solveMaterial};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeWorldDNA;else globalThis.DNAWorld=makeWorldDNA();
