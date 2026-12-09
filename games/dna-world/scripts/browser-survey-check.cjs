@@ -21,5 +21,17 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   let persisted=await page.evaluate(id=>dnaWorldDiagnostics.state().survey.records[id],fixture.id);if(persisted?.choice!==trial.choice)throw Error('choice not persistent '+trial.id);
   report.trials.push({id:trial.id,...result,persisted:true});await ctx.close();
  }
+
+ // Real browser buttons; stage travel positions are fixtures, not a continuous traversal test.
+ const cx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),cp=await cx.newPage();cp.on('pageerror',e=>report.errors.push(e.message));cp.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+ let startSave=await init.evaluate(()=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,0,'adaptive','lumen'),q=E.expeditionPoints(w).find(q=>q.kind==='shelter');w.enemies.forEach((a,i)=>{a.x=1350;a.y=70+i*35;a.cd=a.skillCD=a.organCD=a.masteryCD=99;});w.p.x=q.x;w.p.y=q.y;w.p.energy=100;return E.serialize(w);});
+ await cp.addInitScript(save=>{try{if(!localStorage.getItem('dna-world-journal-v04'))localStorage.setItem('dna-world-journal-v04',save);}catch{}},startSave);
+ async function readyCircuit(){await cp.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats()?.models>0,{}, {timeout:45000});}
+ async function goStage(stage){await cp.evaluate(stage=>{let D=dnaWorldDiagnostics,E=D.engine,w=E.restore(JSON.stringify(D.state())),q=stage==='land'?E.surveyPoints(w).find(q=>q.medium==='land'):stage==='vista'?E.expeditionPoints(w).find(q=>q.kind==='vista'):w.memory.npcs.find(n=>n.faction==='archive');w.p.x=q.x;w.p.y=q.y;w.p.altitude=0;w.p.energy=100;localStorage.setItem('dna-world-journal-v04',E.serialize(w));},stage);await cp.reload();await readyCircuit();}
+ async function clickReady(id){await cp.waitForFunction(id=>{let el=document.getElementById(id);return !!el&&!el.disabled;},id,{timeout:25000});await cp.evaluate(id=>document.getElementById(id).click(),id);}
+ await cp.goto(url);await readyCircuit();await clickReady('worldRouteAction');await goStage('land');await clickReady('surveyObserve');await clickReady('worldRouteAction');await goStage('vista');await clickReady('worldSpec-naturalist');let c=await cp.evaluate(()=>dnaWorldDiagnostics.worldRoute());if(c.stage!=='complete'||c.record.finish.specialty!=='naturalist')throw Error('circuit specialty not committed');
+ await goStage('envoy');await clickReady('worldRouteReport');await cp.screenshot({path:path.join(out,'world-circuit-verified.png')});await cp.reload();await readyCircuit();let cr=await cp.evaluate(()=>({route:dnaWorldDiagnostics.worldRoute(),chronicle:dnaWorldDiagnostics.chronicle(),gl:dnaWorldDiagnostics.glError()}));
+ if(!cr.route.record.report||cr.route.canReport||cr.chronicle.specialties.find(s=>s.id==='naturalist').rank!==1||cr.gl!==0)throw Error('circuit persistence failure '+JSON.stringify(cr));report.circuit={stage:cr.route.stage,specialty:'naturalist',verified:true,chronicle:true,gl:cr.gl,travel:'seeded stage positions'};await cx.close();
+
  await init.close();if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;console.log(JSON.stringify(report));
  }catch(e){report.passed=false;report.failure=String(e);process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();}})();

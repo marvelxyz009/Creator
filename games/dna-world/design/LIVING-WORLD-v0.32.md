@@ -36,3 +36,6 @@ One choice per circuit, up to three ranks. Habitat steward requires a restored s
 Original three-region geography and restoration/conquest endings unchanged. Journal and ending show actual region outcomes, habitat decisions, circuit snapshots, ecological population and disturbance, energy exchanges, companion role, specialization and verification. Final campaign closure classifies three actual victories as all restored, all conquered or mixed. Existing saves migrate to an empty circuit ledger; validate IDs, chronology, evidence and verified report credits (current region) or historical event records. No mandatory grind or map expansion pending playtest.
 ## QA
 Deterministic tests cover routes, specialization, reports, carry, invalid evidence, old saves and closure. Offline game and five existing studios synchronized. Real Chromium and hardware review are separate.
+
+Additional QA: actual nutrient-tick, scan energy and companion reserve effects; mixed and conquest endings using the real victory path.
+Circuit UI callback and persistence coverage. Browser survey QA includes a circuit with seeded travel positions and actual controls; this is not a continuous walking playtest.
