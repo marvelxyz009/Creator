@@ -102,4 +102,64 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
  let invalid=JSON.parse(E.serialize(peerObs.w));invalid.enemies.find(e=>e.id===peerObs.b.id).eco.routine.method='telepathy';
  ok(!E.restore(JSON.stringify(invalid)),'invalid observation provenance rejected');
 
+
+ // B3: actual births through ecology ticks, not fabricated pedigree IDs.
+ function familyFixture(){
+  let w=E.create(73201,0,'adaptive','stilldunes');
+  for(let e of C.living(w)){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;delete e.eco.waterHome;}
+  w.p.x=w.p.y=55;
+  let [a,b,c]=[1000,1001,1004].map(id=>w.enemies.find(e=>e.id===id));
+  for(let [i,e] of [a,b].entries()){e.x=300+i*65;e.y=750;e.eco.age=30;e.eco.reserve=95;e.eco.birthCD=0;}
+  const step=()=>{w.clock+=.5;C.tick(w,.5,V,{effect(){},hurtPlayer(){},observeThreat:()=>true,naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});};
+  for(let i=0;i<4;i++)step();
+  let young=C.living(w).find(e=>e.eco.parents.includes(a.id));
+  ok(young&&young.eco.parents.includes(b.id)&&young.eco.age===0,'first generation born via tick');
+  ok(!C.routineStatus(w,young),'birth does not inherit routine');
+  let patch=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===patch.id);
+  const teach=(teacher,learner)=>{
+   for(let e of C.living(w)){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.moveCD=18;e.eco.migrationTarget=null;}
+   for(let p of w.ecology.patches){p.amount=0;p.regen=0;}patch.amount=patch.capacity;
+   teacher.x=node.x;teacher.y=node.y;teacher.eco.homePatch=patch.id;learner.x=node.x+50;learner.y=node.y;learner.eco.homePatch=patch.id;
+   const genome=JSON.stringify(learner.genome);
+   for(let i=1;i<=17;i++){teacher.eco.reserve=[1,9,17].includes(i)?30:95;learner.eco.reserve=95;step();}
+   ok(C.routineStatus(w,learner)?.method==='parent'&&C.routineStatus(w,learner)?.established,'actual child learns from actual parent intake');
+   ok(!C.learningStatus(w,learner).food&&JSON.stringify(learner.genome)===genome,'learning is not personal intake or inherited DNA');
+  };
+  teach(a,young);
+  let saved=E.restore(E.serialize(w));ok(saved&&C.routineStatus(saved,saved.enemies.find(e=>e.id===young.id))?.method==='parent','natural pedigree and routine roundtrip');
+  for(let e of C.living(w)){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;}
+  while(young.eco.age<18)step();
+  ok(!C.juvenile(young)&&C.routineStatus(w,young)?.established,'routine persists through natural maturation');
+  for(let [i,e] of [young,c].entries()){e.x=300+i*65;e.y=750;e.eco.age=Math.max(18,e.eco.age);e.eco.reserve=95;e.eco.birthCD=0;e.eco.migrationTarget=null;}
+  for(let i=0;i<4;i++)step();
+  let grand=C.living(w).find(e=>e.eco.parents.includes(young.id));
+  ok(grand&&grand.genome.lineage.generation===2&&grand.eco.parents.includes(c.id),'second generation born via tick');
+  ok(!C.routineStatus(w,grand),'second generation starts without learned routine even with established parent');
+  teach(young,grand);
+  ok(!!E.restore(E.serialize(w)),'two-generation save valid');
+ }
+ familyFixture();
+ // Shared routine changes movement using existing night rest; no global gathering.
+ function restFixture({night=true,visible=true,shared=true,hungry=false,scarce=false,threat=false,reverse=false}={}){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b]=[1000,1001].map(id=>fa.find(e=>e.id===id));
+  for(let e of fa){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.altitude=0;delete e.eco.waterHome;}
+  w.p.x=w.p.y=55;let patch=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===patch.id);
+  a.x=node.x;a.y=node.y-50;b.x=node.x+45;b.y=node.y-50;a.eco.homePatch=b.eco.homePatch=101;
+  for(let e of [a,b])e.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,e===a?b:a),count:3,tick:0};
+  if(!shared)b.eco.routine.patch=101;if(hungry)b.eco.reserve=40;if(scarce){patch.amount=0;patch.regen=0;}if(threat){let h=fa.find(e=>e.eco.role==='hunter');h.x=a.x+15;h.y=a.y;h.eco.reserve=40;}
+  if(reverse)w.enemies.reverse();
+  w.clock+=.5;C.tick(w,.5,V,{climate:()=>({night}),observeThreat:()=>visible,effect(){},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});
+  let before=Math.hypot(a.x-a.eco.intent.x,a.y-a.eco.intent.y);
+  C.moveActor(w,a,.1,(w,e,x,y)=>{e.x=x;e.y=y;});
+  let after=Math.hypot(a.x-a.eco.intent.x,a.y-a.eco.intent.y);
+  return {w,a,b,before,after,intents:[a.eco.intent,b.eco.intent]};
+ }
+ let gathered=restFixture();
+ ok(gathered.intents.every(i=>i.kind==='nightRest'&&i.socialRest)&&C.summary(gathered.w).routineResters===2,'shared routine produces mutually planned rest');
+ ok(gathered.after<gathered.before,'social rest changes actual motion');
+ ok(Math.abs(Math.hypot(gathered.intents[0].x-gathered.intents[1].x,gathered.intents[0].y-gathered.intents[1].y)-72)<1e-6,'separate rest slots');
+ ok(JSON.stringify(gathered.intents)===JSON.stringify(restFixture({reverse:true}).intents),'rest plan stable across array permutation');
+ for(let opts of [{night:false},{visible:false},{shared:false},{hungry:true},{scarce:true},{threat:true}])ok(C.summary(restFixture(opts).w).routineResters===0,'rest gathering suppressed '+JSON.stringify(opts));
+ ok(!!E.restore(E.serialize(gathered.w)),'social rest save valid');
+
 console.log('Living routines: '+n+'/'+n+' passed');
