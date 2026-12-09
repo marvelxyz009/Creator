@@ -74,6 +74,15 @@ Hostile mastery warnings add an orange danger outline, with inherited organ anim
 - 150 UI mock checks passed; older player Mastery, flight, aquatic, combat, society and refinement regression suites checked during development.
 - Four standalone studio bundles and play.html rebuilt. Browser workflow includes real Chromium adaptive trial screenshots and checks. The previous v0.30A run 48038942718 completed successfully; v0.30B has its own run and must not inherit that result.
 
-## v0.30C — next slice
+## v0.30C — Advanced Biomechanics (in development)
 
 Deepen biomechanics and contact readability: independent organ/joint motion and injury, attack anticipation/impact/recovery transitions, movement-specific fin/wing/tentacle animations, pose-aware sockets, and performance comparisons. Extend AI later to wildlife/Guardian mechanics only if the existing ecological and progression contracts can remain intact. Review actual device performance, visual quality and combat difficulty before merge.
+
+
+### v0.30C1 — articulated soft appendages
+
+- Added explicit local hinge coordinates for existing generated wings, separate tails, tentacles, Nacre flank fins and hybrid fins. Base geometry is preserved at rest; rigid and weighted GPU groups use the existing two-bone shader. Existing limb IK takes priority over optional distal joints; the 48-bone limit remains unchanged.
+- Added time-based distal flex, delayed phase, flight/swim/idle-specific amplitude, injury-dependent axial/appendage range and a resting death fold. The windup-to-release joint transition is continuous. No changes to HP, hit volumes, input, damage, AI or save format.
+- Wing/tail/tentacle emitter sockets follow the distal bone when present. Integrated in the actual WebGL renderer and all five offline bundles; not a separate animation mockup.
+- Executed source tests in an isolated JavaScript harness: 156 mesh/LOD cases (12 pure lineages in two LODs and 132 directed hybrids), 570 distal joints, 41,849 blended vertices, 960 sampled angle results, 3 release-continuity checks, max 23/48 bones in that sample. Existing rig-packing: 300 IK solves and 48 meshes. GPU mock: 87 assertions. Presentation: 656 assertions. These results do not establish real browser or device frame rates.
+- Remaining: separate articulated head/jaw, segmented axial body for tail-included forms, per-side injury only after compatible engine changes, pose-aware 3D contact volumes, motion/foot-lock smoothing, real Chromium screenshot review, device profiling, and regression checks across the full suite. No claim of visually verified final animation or production merge.
