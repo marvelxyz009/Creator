@@ -22,3 +22,5 @@ New observations distinguish dry and water habitats. Two consecutive samples plu
 Longitudinal study evidence, cross-region migration, archival reports, food-web thresholds, resource conservation and long-run seeded ecology regression tests. Native Chromium and real-device testing remain separate; this does not prove every seed avoids extinction.
 
 C–D follow-up: elapsed simulation time and tick count both required, including fractional start boundaries. Added UI callback coverage and native Chromium recovery-study fixture. The 12 deterministic 600-second ecology simulations across three regions produced observed populations 6–14, 71 births and 47 natural deaths, including mid-run save/restore. These are bounded isolated ecology simulations, not a device benchmark or full journey playtest.
+
+CI 48243511631 completed successfully: deterministic suite and all six Chromium groups, including survey reload, staged circuit and recovery study. Real-device FPS and full journey remain open.
