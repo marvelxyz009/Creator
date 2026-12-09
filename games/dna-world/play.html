@@ -1483,7 +1483,8 @@ function softJointAngles(kind,actor,time,side=1,index=0,action=null,gait=0){
  let envelope=dead?0:wind?cl(t/.36,0,1):release?Math.pow(1-cl((t-.36)/.64,0,1),2):0;
  let attack=action?.kind,mastery=actor.castQueue?.k?.id||actor.queued?.k?.id||actor.masteryMotion;
  let matched=wing?(attack==="wing"||mastery==="gale"):tail?(attack==="tail"||mastery==="coil"||mastery==="torpedo"):tentacle?(attack==="grasp"||attack==="chain"||mastery==="snare"):false;
- let accent=matched?envelope*(wind?-.45:.60):0,weak=1-h,health=.18+.82*h;
+ let r=cl((t-.36)/.64,0,1),ease=x=>{x=cl(x,0,1);return x*x*(3-2*x);},snap=r<.22?-.45+1.05*ease(r/.22):.60*(1-ease((r-.22)/.78));
+ let accent=matched&&!dead?(wind?-.45*envelope:release?snap:0):0,weak=1-h,health=.18+.82*h;
  let fall=dead?cl(finite(actor.deathAge)/.72,0,1):0,lag=Math.sin(cycle),lag2=Math.cos(cycle-.62);
  if(wing)return [side*((flap?.46:flight?.10:.17)*lag*drive*health+accent*health-.38*weak-.50*fall),side*.11*lag2*drive*health,.08*lag*health*drive-.12*weak];
  if(fin)return [side*(.23*lag*drive*health-.20*weak-.26*fall),side*.10*lag2*drive*health,.07*lag*drive*health];
