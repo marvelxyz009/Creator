@@ -83,7 +83,8 @@ function buildExtended(){const mode=profiles[family-3][0],m=expression(),data=pr
  extraOrgans(m,mode);
 }
 
-const isHybrid=()=>!!lineage&&lineage.generation>0;
+// Explicit inherited or acclimated morph data must drive geometry even at generation zero.
+const isHybrid=()=>!!lineage&&!!lineage.morph;
 function genomeMorph(v){if(v.lineage)return {...archetypes[frameOf(v)],...v.lineage.morph};let r=prng((v.seed^0x4d4f5250)>>>0),m={...archetypes[frameOf(v)]};for(let k of traitKeys)if(k!=='legs'&&(frameOf(v)>=3||!extraKeys.includes(k)))m[k]=clamp(m[k]+(r()-.5)*.13,0,1);return m}
 function genomeColors(v){return v.lineage?.colors||palettes[v.palette]}
 function activePalette(){return lineage?.colors||palettes[palette]}
