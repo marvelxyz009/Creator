@@ -14,6 +14,7 @@ on:
       - 'games/dna-world/scripts/browser-biomechanics-check.cjs'
       - 'games/dna-world/scripts/browser-living-check.cjs'
       - 'games/dna-world/scripts/browser-survey-check.cjs'
+      - 'games/dna-world/scripts/browser-communication-check.cjs'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
 permissions:
@@ -55,6 +56,8 @@ jobs:
         run: node scripts/browser-living-check.cjs
       - name: Chromium living habitat survey and save controls
         run: node scripts/browser-survey-check.cjs
+      - name: Chromium alarm movement and 2D/3D cue rendering
+        run: node scripts/browser-communication-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -66,5 +69,6 @@ jobs:
             games/dna-world/qa-biomechanics/
             games/dna-world/qa-living/
             games/dna-world/qa-survey/
+            games/dna-world/qa-communication/
           retention-days: 3
           if-no-files-found: ignore

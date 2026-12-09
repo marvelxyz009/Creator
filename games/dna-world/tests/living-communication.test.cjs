@@ -32,4 +32,31 @@ for(let [i,e] of [a,b].entries()){e.x=basin.x+i*32;e.y=basin.y;e.altitude=-12;e.
 w.p.x=basin.x-12;w.p.y=basin.y;w.p.altitude=-12;C.onHit(w,a,20,'impact');ok(C.signalStatus(w,b).alarm?.source===C.individualKey(w,a),'underwater alarm received');
 let dryControl=JSON.parse(JSON.stringify(w)),db=dryControl.enemies.find(e=>e.id===b.id);delete db.eco.signals;tick(w);tick(dryControl);
 ok(b.eco.intent.kind==='flee'&&db.eco.intent.kind!=='flee','aquatic cue changes intent');ok(Math.hypot(b.eco.intent.x-basin.x,b.eco.intent.y-basin.y)<=basin.radius*.75+.001,'aquatic escape stays inside basin');ok(Math.hypot(b.eco.intent.x-a.x,b.eco.intent.y-a.y)>Math.hypot(b.x-a.x,b.y-a.y),'aquatic escape increases separation');ok(!C.learningStatus(w,b).danger,'aquatic cue remains social, not firsthand');
+// Actual engine movement, not only intent endpoint: attacker on either side of the recipient.
+function alarmMotionFixture(px,removeCue=false){let w=E.create(73201,0,'adaptive','glasswater'),fa=C.living(w),[a,b]=fa.filter(e=>e.eco.role==='grazer'),basin=w.region.water;
+ for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;delete e.eco.waterHome;}
+ for(let [i,e] of [a,b].entries()){e.x=177+i*32;e.y=177;e.altitude=-12;e.eco.waterHome=basin.id;e.eco.reserve=65;}
+ w.p.x=px;w.p.y=177;w.p.altitude=-12;w.ecology.accumulator=.49;E.hit(w,a,20,false,'impact');if(removeCue)delete b.eco.signals;return {w,a,b,basin};}
+function traceAlarm(px,removeCue=false){let {w,a,b,basin}=alarmMotionFixture(px,removeCue),dist=()=>Math.hypot(b.x-w.p.x,b.y-w.p.y),start=dist(),trace=[],positions=[];
+ for(let i=0;i<13;i++){E.step(w,{dive:true},1/60);trace.push(dist());positions.push(Math.hypot(b.x-basin.x,b.y-basin.y));}
+ return {w,a,b,basin,start,trace,positions};}
+
+let toward=traceAlarm(257),without=traceAlarm(257,true),opposite=traceAlarm(165);
+for(let t of [toward,opposite]){
+ ok(t.trace[0]>t.start,'alarm moves away on the FIRST engine step');
+ ok(t.trace.every((v,i)=>i===0||v>=t.trace[i-1]-1e-6)&&t.trace.at(-1)>t.start+10,'no approach over thirteen actual steps');
+ ok(t.positions.every(r=>r<=t.basin.radius*.75+.001),'actual aquatic path remains inside basin');
+ ok(!C.learningStatus(t.w,t.b).danger&&!C.learningStatus(t.w,t.b).fear,'no fabricated personal danger from warning');
+ ok(C.signalStatus(t.w,t.b).alarm?.source===C.individualKey(t.w,t.a),'social provenance unchanged');
+}
+ok(toward.trace.at(-1)>without.trace.at(-1)+5,'warning improves escape relative to cue-deleted control');
+ok(without.b.eco.intent.kind==='waterForage','control retains normal foraging');
+ok(Math.hypot(opposite.b.eco.intent.x-opposite.basin.x,opposite.b.eco.intent.y-opposite.basin.y)<=opposite.basin.radius*.75+.001,'opposite-side destination bounded');
+let hidden1=traceAlarm(95),hidden2=traceAlarm(650);
+ok(JSON.stringify(hidden1.b.eco.intent)===JSON.stringify(hidden2.b.eco.intent),'out-of-range attacker positions do not affect social intent');
+ok(Math.hypot(hidden1.b.x-hidden2.b.x,hidden1.b.y-hidden2.b.y)<1e-6,'no hidden-player position steering');
+let blocked=alarmMotionFixture(257),visible=alarmMotionFixture(257);
+for(let [f,see] of [[blocked,false],[visible,true]]){C.tick(f.w,.5,V,{observeThreat:()=>see,effect(){},hurtPlayer(){},naturalDeath(e){e.dead=true;e.hp=0;}});}
+ok(blocked.b.eco.intent.x>blocked.b.x&&visible.b.eco.intent.x<visible.b.x,'line-of-sight gate uses reported location when occluded');
+console.log('Alarm motion distances: '+JSON.stringify({before:toward.start,first:toward.trace[0],after:toward.trace.at(-1),control:without.trace.at(-1),opposite:opposite.trace.at(-1)}));
 console.log('Living communication: '+n+'/'+n+' passed');
