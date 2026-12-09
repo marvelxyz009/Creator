@@ -43,5 +43,54 @@ w.p.x=a[0].x+20;w.p.y=a[0].y;w.p.altitude=0;let raw=E.serialize(w);if(!E.restore
  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
  await page.waitForFunction(()=>dnaWorldDiagnostics.society().routineResters>=2&&document.getElementById('ecoCounts').textContent.includes('Resting together')&&document.getElementById('ecoNearby').textContent.includes('shared night rest'),{}, {timeout:20000});
  let result=await page.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),resters:dnaWorldDiagnostics.society().routineResters,nearby:document.getElementById('ecoNearby').textContent,gl:dnaWorldDiagnostics.glError()}));if(renderer==='webgl2'&&result.gl!==0)throw Error('night rest GL error');await page.screenshot({path:path.join(out,'rest-'+renderer+'.png')});report.rest.trials.push(result);await ctx.close();}
+
+ // C1/C2 QA: exercise actual bundled engine with controlled geometry, then load saves into both renderers.
+ let communityInit=await browser.newPage();await communityInit.goto(url);await communityInit.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+ let community=await communityInit.evaluate(()=>{
+ let E=dnaWorldDiagnostics.engine;
+ 
+ function actualCommunityAid(control=false,mode='normal'){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b]=[1000,1001].map(id=>fa.find(e=>e.id===id)),p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=102;delete e.eco.waterHome;}
+  for(let q of w.ecology.patches){q.amount=0;q.regen=0;}
+  for(let [i,e] of [a,b].entries()){e.x=node.x+10+i*12;e.y=node.y-20;e.eco.homePatch=p.id;e.eco.reserve=e===b?25:85;e.eco.routine={version:1,patch:p.id,source:w.region.id+':'+(e===a?b:a).id,count:3,tick:0};}
+  if(control)delete a.eco.routine;
+  if(mode==='fed'){p.amount=p.capacity;b.eco.reserve=41;}
+  if(mode==='escape'){let h=fa.find(e=>e.eco.role==='hunter');h.x=b.x+120;h.y=b.y;h.eco.reserve=40;}
+  w.p.x=w.p.y=55;w.ecology.accumulator=.49;E.step(w,{},1/60);
+  return {w,a,b};
+ }
+
+ let aid=actualCommunityAid(),control=actualCommunityAid(true),fed=actualCommunityAid(false,'fed'),escape=actualCommunityAid(false,'escape');
+ let delta=control.a.eco.reserve-aid.a.eco.reserve,received=aid.b.eco.reserve-control.b.eco.reserve;
+ if(Math.abs(delta-3)>1e-6||Math.abs(received-3)>1e-6||aid.w.ecology.communityTransfers!==1||(control.w.ecology.communityTransfers||0)!==0||!aid.w.effects.some(f=>f.kind==='ecoCare')||fed.b.eco.reserve<42||(fed.w.ecology.communityTransfers||0)!==0||escape.b.eco.intent.kind!=='flee'||(escape.w.ecology.communityTransfers||0)!==0)throw Error('community aid fixture '+JSON.stringify({delta,received,fed:fed.b.eco.reserve,escape:escape.b.eco.intent}));
+ let w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b,v]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),[p,q,z]=w.ecology.patches,nd=w.matter.nodes.find(n=>n.id===p.id),alt=w.matter.nodes.find(n=>n.id===q.id);
+ for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=z.id;delete e.eco.waterHome;}
+ for(let r of w.ecology.patches){r.amount=0;r.regen=0;}p.amount=p.capacity*.35;q.amount=Math.min(q.capacity,p.amount);
+ for(let [i,e] of [a,b].entries()){e.x=nd.x+10+i*22;e.y=nd.y-35;e.eco.homePatch=p.id;e.eco.routine={version:1,patch:p.id,source:w.region.id+':'+(e===a?b:a).id,count:3,tick:0};}
+ v.x=nd.x-12;v.y=nd.y;v.eco.homePatch=p.id;v.eco.reserve=65;w.p.x=w.p.y=55;
+ let before=Math.hypot(v.x-alt.x,v.y-alt.y),amount=p.amount;w.ecology.accumulator=.49;E.step(w,{},1/60);
+ if(v.eco.intent.territoryYield!==p.id||v.eco.intent.target!==q.id)throw Error('territory intent '+JSON.stringify(v.eco.intent));
+ for(let i=0;i<12;i++)E.step(w,{},1/60);
+ let after=Math.hypot(v.x-alt.x,v.y-alt.y);
+ if(!(after<before)||p.amount!==amount)throw Error('territory motion '+JSON.stringify({before,after,amount,remaining:p.amount}));
+ w.p.x=v.x-20;w.p.y=v.y;aid.w.p.x=aid.a.x-20;aid.w.p.y=aid.a.y;
+ let territoryRaw=E.serialize(w),aidRaw=E.serialize(aid.w);
+ if(!E.restore(territoryRaw)||!E.restore(aidRaw))throw Error('community save invalid');
+ return {territoryRaw,aidRaw,before,after,delta,received};});
+ await communityInit.close();report.community={before:community.before,after:community.after,delta:community.delta,received:community.received,trials:[]};
+ for(let renderer of ['2d','webgl2'])for(let kind of ['territory','aid']){
+  let ctx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),page=await ctx.newPage();
+  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+  await page.addInitScript(save=>{localStorage.setItem('dna-world-journal-v04',save);const raf=window.requestAnimationFrame.bind(window);let t;window.requestAnimationFrame=cb=>raf(ts=>{if(t===undefined)t=ts+250;cb(t);});},kind==='territory'?community.territoryRaw:community.aidRaw);
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing',{}, {timeout:45000});
+  await page.waitForFunction(k=>{let s=dnaWorldDiagnostics.society(),hud=document.getElementById('ecoCounts').textContent;return k==='territory'?s.territoryYielders>0&&hud.includes('Yielding territory')&&document.getElementById('ecoNearby').textContent.includes('yielding feeding territory'):s.communityTransfers===1&&hud.includes('Community aid');},kind,{timeout:20000});
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById('viewBtn').click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  let result=await page.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),society:dnaWorldDiagnostics.society(),nearby:document.getElementById('ecoNearby').textContent,gl:dnaWorldDiagnostics.glError()}));
+  if(renderer==='webgl2'&&result.gl!==0)throw Error('community GL error');
+  await page.screenshot({path:path.join(out,kind+'-'+renderer+'.png')});report.community.trials.push({kind,...result});await ctx.close();
+ }
+
  if(report.errors.length)throw Error(report.errors.join('; '));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

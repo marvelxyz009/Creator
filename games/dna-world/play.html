@@ -858,7 +858,15 @@ function makeEcologyDNA(){
   return groups.some(g=>g.members.filter(b=>!b.dead&&distance(e,b)<=105&&Math.abs((e.altitude||0)-(b.altitude||0))<=24&&canSee(e,b)).length>=2);
  }
  function territorialForage(w,e,q,claims,canSee){
-  if(e.eco.role==="hunter"||juvenile(e)||waterResident(w,e)||e.eco.reserve<40||!observedTerritory(w,e,q,claims,canSee))return q;
+  if(e.eco.role==="hunter"||juvenile(e)||waterResident(w,e)||e.eco.reserve<40||!q)return q;
+  // As the visitor approaches its alternative, that patch can become the natural best.
+  // Keep the observed yield provenance while the original claim and alternative are still valid.
+  let previous=e.eco.intent;
+  if(previous?.kind==="forage"&&previous.target===q.p.id&&Number.isInteger(previous.territoryYield)&&previous.territoryYield!==q.p.id){
+   let p=w.ecology.patches.find(p=>p.id===previous.territoryYield),node=p&&patchNode(w,p.id);
+   if(node&&observedTerritory(w,e,{p,node},claims,canSee)&&q.p.amount>=Math.max(12,q.p.capacity*.18,p.amount*.65)&&distance(e,q.node)<=distance(e,node)+110&&!observedTerritory(w,e,q,claims,canSee))return {...q,yielded:p.id};
+  }
+  if(!observedTerritory(w,e,q,claims,canSee))return q;
   // Filter alternatives before ranking; retain a viable earlier destination while pressure persists.
   let viable=alt=>alt.p.amount>=Math.max(12,alt.p.capacity*.18,q.p.amount*.65)&&distance(e,alt.node)<=distance(e,q.node)+110&&!observedTerritory(w,e,alt,claims,canSee);
   let prior=e.eco.intent,patch=prior?.kind==="forage"&&prior.territoryYield===q.p.id&&w.ecology.patches.find(p=>p.id===prior.target&&p.id!==q.p.id),node=patch&&patchNode(w,patch.id);

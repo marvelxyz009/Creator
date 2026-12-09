@@ -241,4 +241,44 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
  let saveAid=E.restore(E.serialize(two.w));ok(saveAid&&C.summary(saveAid).communityTransfers===1,'community transfer save roundtrip');
  let badAid=JSON.parse(E.serialize(two.w));badAid.ecology.communityTransfers=-1;ok(!E.restore(JSON.stringify(badAid)),'reject invalid transfer counter');
  console.log('Community reserve transfer: '+JSON.stringify({donor:aid.a.id,recipient:aid.b.id,amount:delta,transfers:C.summary(aid.w).communityTransfers}));
+
+ // C2 QA: approach over repeated ticks; retain provenance while the claim remains observed.
+ function advanceTerritory(m,visible=true){
+  m.w.clock+=.5;C.tick(m.w,.5,V,{climate:()=>({night:false}),observeThreat:()=>visible,effect(){},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(m.w,e,cause);}});
+  for(let j=0;j<5;j++)C.moveActor(m.w,m.v,.1,(w,e,x,y)=>{e.x=x;e.y=y;});
+ }
+ let repeat=territoryFixture(),repeatReverse=territoryFixture({reverse:true}),history=[];
+ for(let i=0;i<3;i++){
+  advanceTerritory(repeat);advanceTerritory(repeatReverse);
+  history.push({...repeat.v.eco.intent});
+  ok(repeat.v.eco.intent.target===repeat.q.id&&repeat.v.eco.intent.territoryYield===repeat.p.id,'approaching alternative retains observed yield tick '+i);
+  ok(JSON.stringify(repeat.v.eco.intent)===JSON.stringify(repeatReverse.v.eco.intent),'repeated yield stable under permutation '+i);
+ }
+ let resumedYield=E.restore(E.serialize(repeat.w));ok(!!resumedYield,'repeated yield roundtrip');
+ let resumedVisitor=resumedYield.enemies.find(e=>e.id===repeat.v.id);
+ advanceTerritory({w:resumedYield,v:resumedVisitor},false);
+ ok(resumedVisitor.eco.intent.territoryYield===undefined,'yield provenance clears when no claim is visible');
+ repeat.v.eco.reserve=25;advanceTerritory(repeat);ok(repeat.v.eco.intent.territoryYield===undefined,'hunger overrides prior yield');
+ console.log('Repeated observed yield: '+JSON.stringify(history));
+
+ function actualCommunityAid(control=false,mode='normal'){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b]=[1000,1001].map(id=>fa.find(e=>e.id===id)),p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=102;delete e.eco.waterHome;}
+  for(let q of w.ecology.patches){q.amount=0;q.regen=0;}
+  for(let [i,e] of [a,b].entries()){e.x=node.x+10+i*12;e.y=node.y-20;e.eco.homePatch=p.id;e.eco.reserve=e===b?25:85;e.eco.routine={version:1,patch:p.id,source:w.region.id+':'+(e===a?b:a).id,count:3,tick:0};}
+  if(control)delete a.eco.routine;
+  if(mode==='fed'){p.amount=p.capacity;b.eco.reserve=41;}
+  if(mode==='escape'){let h=fa.find(e=>e.eco.role==='hunter');h.x=b.x+120;h.y=b.y;h.eco.reserve=40;}
+  w.p.x=w.p.y=55;w.ecology.accumulator=.49;E.step(w,{},1/60);
+  return {w,a,b};
+ }
+
+ let liveAid=actualCommunityAid(),liveControl=actualCommunityAid(true);
+ ok(C.summary(liveAid.w).communityTransfers===1&&C.summary(liveControl.w).communityTransfers===0,'actual engine aid and no-routine control');
+ ok(Math.abs(liveControl.a.eco.reserve-liveAid.a.eco.reserve-3)<1e-6&&Math.abs(liveAid.b.eco.reserve-liveControl.b.eco.reserve-3)<1e-6,'actual engine conserves reserve');
+ ok(liveAid.w.effects.some(f=>f.kind==='ecoCare')&&!!E.restore(E.serialize(liveAid.w)),'actual engine aid effect and save');
+ let fedAid=actualCommunityAid(false,'fed'),escapedAid=actualCommunityAid(false,'escape');
+ ok(fedAid.b.eco.reserve>=42&&C.summary(fedAid.w).communityTransfers===0,'actual feeding satisfies receiver before transfer');
+ ok(escapedAid.b.eco.intent.kind==='flee'&&C.summary(escapedAid.w).communityTransfers===0,'actual escape cancels transfer');
+
  console.log('Living routines: '+n+'/'+n+' passed');
