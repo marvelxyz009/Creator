@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-living');fs.mkdir
  const cases=await page.evaluate(()=>dnaLivingDiagnostics.cases);
  const ready=async(id,t)=>page.waitForFunction(({id,t})=>{let d=window.dnaLivingDiagnostics,s=d?.rendered(),g=d?.renderer?.stats();return s?.trial===id&&Math.abs(s.time-t)<.018&&g?.models>0&&g.pending===0&&g.draws>0;},{id,t});
  for(let q of cases){
-  const d=await page.evaluate(q=>dnaLivingDiagnostics.seek(q.id,q.duration),q);const t=d.exploitFrame??d.disruptFrame??d.contactFrame??q.duration;
+  const d=await page.evaluate(q=>dnaLivingDiagnostics.seek(q.id,q.duration),q);const control=['shield','expired','wrong-part'].includes(q.id),last=d.journal.at(-1),t=control&&last?Math.min(q.duration,last.time+1/60):d.exploitFrame??d.disruptFrame??d.contactFrame??q.duration;
   await page.evaluate(({id,t})=>dnaLivingDiagnostics.seek(id,t),{id:q.id,t});await ready(q.id,t);
   const metrics=await page.evaluate(()=>{let G=dnaLivingDiagnostics.renderer,s=G.stats();return {gl:G.checkGL(),draws:s.draws,triangles:s.triangles,fxDrops:s.fxDropped,poseMs:s.poseMs,anchors:G.emitterDiagnostics().every(a=>a.head.every(Number.isFinite)&&a.core.every(Number.isFinite))};});
   if(metrics.gl!==0||!metrics.anchors||!metrics.draws||!metrics.triangles||metrics.fxDrops!==0)throw Error(q.id+' render '+JSON.stringify(metrics));
