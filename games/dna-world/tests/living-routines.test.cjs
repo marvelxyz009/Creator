@@ -215,4 +215,30 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
  let savedContest=E.restore(E.serialize(contest.w));ok(!!savedContest,'territorial intent save valid');ok(savedContest.enemies.find(e=>e.id===contest.v.id).eco.intent.territoryYield===contest.p.id,'yield observation survives roundtrip');
  console.log('Territory pressure: '+JSON.stringify({intent:contest.intent,before:contest.before,after:contest.p.amount,d0:contest.d0,d1:contest.d1}));
 
-console.log('Living routines: '+n+'/'+n+' passed');
+
+ // C2: compare actual reserves with a no-observation control, not just intent.
+ function aidFixture({reverse=false,visible=true,learned=true,hungryDonor=false,alarm=false,remote=false,cooldown=false,two=false}={}){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b,c]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=102;delete e.eco.waterHome;}
+  for(let q of w.ecology.patches){q.amount=0;q.regen=0;}
+  for(let [i,e] of [a,b,...(two?[c]:[])].entries()){e.x=node.x+10+i*12;e.y=node.y-20;e.eco.homePatch=p.id;e.eco.reserve=e===b?25:e===a&&hungryDonor?65:85;if(learned)e.eco.routine={version:1,patch:p.id,source:C.individualKey(w,e===a?b:a),count:3,tick:0};}
+  if(remote)b.x+=80;if(cooldown)a.eco.feedCD=2;if(alarm)a.eco.hostile=4;
+  w.p.x=w.p.y=55;if(reverse)w.enemies.reverse();
+  let effects=[];let step=()=>{w.clock+=.5;C.tick(w,.5,V,{climate:()=>({night:false}),observeThreat:()=>visible,effect(...args){effects.push(args);},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});};
+  step();return {w,a,b,c,step,effects};
+ }
+ let aid=aidFixture(),noAid=aidFixture({visible:false});
+ ok(aid.a.eco.intent.communityAid&&aid.a.eco.intent.target===aid.b.id,'observed established community donor chooses aid');
+ let delta=noAid.a.eco.reserve-aid.a.eco.reserve;
+ ok(Math.abs(delta-3)<1e-6&&Math.abs(aid.b.eco.reserve-noAid.b.eco.reserve-3)<1e-6,'finite exactly conserved three reserve units');
+ ok(aid.w.ecology.patches.every(p=>p.amount===0),'aid does not create patch nutrients');
+ ok(C.summary(aid.w).communityTransfers===1&&aid.effects.some(e=>e[2]==='ecoCare'),'transfer counted and existing visible effect emitted');
+ aid.step();ok(C.summary(aid.w).communityTransfers===1,'cooldown prevents immediate repeated aid');
+ for(let opts of [{visible:false},{learned:false},{hungryDonor:true},{remote:true},{cooldown:true},{alarm:true}])ok(C.summary(aidFixture(opts).w).communityTransfers===0,'no aid '+JSON.stringify(opts));
+ let two=aidFixture({two:true}),rev=aidFixture({two:true,reverse:true});
+ ok(C.summary(two.w).communityTransfers===1&&C.summary(rev.w).communityTransfers===1,'one donor per recipient in simultaneous tick');
+ ok(two.a.eco.intent.communityAid&&rev.a.eco.intent.communityAid,'stable donor under actor permutation');
+ let saveAid=E.restore(E.serialize(two.w));ok(saveAid&&C.summary(saveAid).communityTransfers===1,'community transfer save roundtrip');
+ let badAid=JSON.parse(E.serialize(two.w));badAid.ecology.communityTransfers=-1;ok(!E.restore(JSON.stringify(badAid)),'reject invalid transfer counter');
+ console.log('Community reserve transfer: '+JSON.stringify({donor:aid.a.id,recipient:aid.b.id,amount:delta,transfers:C.summary(aid.w).communityTransfers}));
+ console.log('Living routines: '+n+'/'+n+' passed');
