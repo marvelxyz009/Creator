@@ -7,9 +7,24 @@
 ## Verification
 - C6 native GitHub CI run 48218594442 passed all deterministic and four Chromium stages. A/B scene: pose builds 336 -> 108 (67.86% fewer), CPU pose time 25 -> 6.6 ms across the measured batch (3.79x, software GPU environment), 1,296 draws in both modes. Gait: 90 frames, 166 consecutive stable foot pairs, max four plants, GL errors zero. Not whole-game FPS or target-device performance.
 - v0.31A isolated JS checks: 44 new combat-journal/telegraph assertions; adaptive combat 3,723; mastery 3,562; anatomy/biomechanics 2,368; combat refinement 124; presentation 656. Bow fixture respects existing 0.18s equip recovery. Five offline bundles synchronized.
-- Extended browser-biomechanics QA with a real organ hit vs fully shielded control, explicit cue progress, contact filtering and screenshots. Native CI for this version must be checked separately.
-## Next implementation slices (proposed, not completed)
-B: move-specific commitment / active / recovery timing and weapon-to-contact alignment, readable short hitstop and audio response; preserve deterministic combat and do not add damage during visual-only frames.
-C: anatomy-based action opportunities, break states and AI counterplay, with validation against unguarded/guarded and airborne/aquatic control trials.
-D: compact live encounter review, scenario-specific visual comparisons, performance budget regression and target-device QA.
-Remaining release gates: full native CI, visual inspection on real hardware, combat tuning, merge review. Compact logical contact zones remain approximations, not per-triangle physics.
+- Extended browser-biomechanics QA with a real organ hit vs fully shielded control, explicit cue progress, contact filtering and screenshots. Native CI run 48219641367 subsequently passed all deterministic and four Chromium stages.
+
+## v0.31B — Combat Choreography (implemented)
+- A move-specific presentation clock maps the existing committed windup/release to a strike-contact pose, with 14 pose styles and continuous transitions. No additional damage frames are introduced.
+- Single-blade alignment toward an actual resolved contact is bounded to 0.20 rad (~11.5 degrees), decays within 0.16s and preserves the grip pivot. The two-handed pike mount and bow projectile timing remain authoritative; no weapon stretching or guaranteed exact mesh contact.
+- Hitstop reacts after the fixed simulation step that produces a confirmed local impact, rather than after a catch-up batch. Normal player attacks use 16–42ms, incoming damage 25–50ms, shield block 12ms, anatomy breaks/exploits 48ms, with a 160ms gate and reduced-motion opt-out. Unrelated hostile impacts do not pause the player.
+- Actual hit strength and part drive synthesized impact audio, and break/exploit effects are part-specific. Existing effect budgets and audio rate limits remain.
+
+## v0.31C — Anatomical Counterplay (implemented)
+- A direct eligible wound crossing from at least 35 to below 35 part integrity opens a 1.65s single-use opportunity on that target, owned by the attacker. The opening expires or closes on recovery to 35+, mutation, death or save/reload. It cannot stack; the opening hit cannot exploit itself.
+- A later eligible attack from the owner must actually damage the same part. Bonus is 15% of post-defense HP damage, capped at 6 HP against enemies or 3 HP against the player, and remaining HP. Fully absorbed, wrong-part and expired contacts do not receive the bonus.
+- Crossing below 15 integrity interrupts an ongoing organ/mastery cast only when the required part matches. Cost/cooldown remain paid, brief stagger follows, and only that actor's windup effects are removed. Guardian relay protection and boss immunity to this interrupt remain.
+- Warden AI protects a threatened opening with its existing directional guard when possible. An owned opening in a reachable player part can trigger a committed exploit attack under the same attack budget and cooldown, with no omniscient auto-hit. The HUD exposes break state and bonus damage.
+- Scope is aggregate anatomical pools and approximate hit zones, not independent persistent left/right limbs or physical mesh collisions.
+
+## v0.31D — Living Combat Studio (implemented)
+- Standalone `prototypes/living-lab-v031.html`: twelve deterministic real-engine encounters; four weapon chains, opening exploitation, shield/expiry/wrong-part controls, critical cast interruption, natural Warden exploitation, air and underwater contact.
+- Replay, timeline seek, single-frame step, jump to first contact/exploit, camera, graphics, audio and pose-budget controls. The journal displays actual attack result, part, damage, absorption/prevention and bonus. No save writes.
+- Isolated JS verification: 3,639 new assertions covering 12 scenarios, 12 weapon stages, 14 choreography styles, bounded blade correction, source-owned single-use opening, shield/wrong-part/expiry, interruption and AI. Example opening bonus 4.405104 HP; Warden bonus 1.9566888 HP. Earlier 3,723 adaptive combat, 3,562 mastery, 2,368 biomechanics, 656 presentation, 124 combat refinement, 44 living combat and 92 GPU mock assertions passed in the same development cycle; both earlier mesh suites also passed.
+- Updated the game and four previous standalone review bundles, added the sixth bundle (Living Combat Studio) and extended the standalone build script. CI now captures encounter screenshots, checks replay controls and includes prior biomechanics A/B checks.
+- Release gates: the new native CI run must pass separately, actual screenshot quality requires visual review, and target-device FPS/balance/feel must still be measured. The branch is not merged into main. No claim of production-ready animation or physical per-triangle collision.
