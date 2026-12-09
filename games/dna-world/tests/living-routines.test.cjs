@@ -295,4 +295,42 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
  for(let opts of [{rival:false},{rival:true,visible:false},{rival:true,hungry:true},{rival:true,alternative:false},{rival:true,displayCooldown:true}])ok(C.summary(territoryFixture(opts).w).territorialDisplays===0,'no display '+JSON.stringify(opts));
  ok(!!E.restore(E.serialize(display.w)),'display saves and restores');
  let malformed=JSON.parse(E.serialize(display.w));malformed.ecology.territorialDisplays=-1;ok(!E.restore(JSON.stringify(malformed)),'reject negative display count');
+
+ // C3 QA: actual engine, cooldown, loss of observation and persisted intent.
+
+ function actualBoundary(E,blocked=false){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b,v]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),[p,q,z]=w.ecology.patches,nd=w.matter.nodes.find(n=>n.id===p.id),alt=w.matter.nodes.find(n=>n.id===q.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=z.id;delete e.eco.waterHome;}
+  for(let r of w.ecology.patches){r.amount=0;r.regen=0;}p.amount=p.capacity*.35;q.amount=Math.min(q.capacity,p.amount);
+  for(let [i,e] of [a,b].entries()){e.x=nd.x+10+i*22;e.y=nd.y-35;e.eco.homePatch=p.id;e.eco.routine={version:1,patch:p.id,source:w.region.id+':'+(e===a?b:a).id,count:3,tick:0};}
+  v.x=nd.x-12;v.y=nd.y;v.eco.homePatch=z.id;v.eco.reserve=65;v.eco.routine={version:1,patch:z.id,source:w.region.id+':'+a.id,count:3,tick:0};
+  let zn=w.matter.nodes.find(n=>n.id===z.id);zn.x=v.x-60;zn.y=v.y;
+  if(blocked)a.eco.feedCD=b.eco.feedCD=2;
+  w.p.x=w.p.y=55;w.ecology.accumulator=.49;let before=Math.hypot(v.x-alt.x,v.y-alt.y);
+  E.step(w,{},1/60);
+  let actor=[a,b].find(e=>e.eco.intent.territoryDisplay===v.id);
+  return {w,a,b,v,p,q,alt,actor,before};
+ }
+
+ let actualDisplay=actualBoundary(E),actualBlocked=actualBoundary(E,true);
+ ok(actualDisplay.actor&&C.summary(actualDisplay.w).territorialDisplays===1,'actual engine emits exactly one boundary display');
+ ok(actualDisplay.w.effects.some(f=>f.kind==='factionSupport'&&f.color==='#e9b878'&&f.r===32),'actual engine emits amber boundary ring');
+ ok(C.summary(actualBlocked.w).territorialDisplays===0,'actual engine cooldown suppresses display');
+ let resident=actualDisplay.actor,blockedResident=actualBlocked.w.enemies.find(e=>e.id===resident.id);
+ ok(Math.abs(blockedResident.eco.reserve-resident.eco.reserve-1)<1e-6,'actual engine display costs one reserve unit');
+ ok(actualDisplay.v.hp===actualBlocked.v.hp&&actualDisplay.v.eco.hostile===actualBlocked.v.eco.hostile,'actual engine rival health and hostility unchanged');
+ ok(Math.hypot(actualDisplay.v.x-actualDisplay.alt.x,actualDisplay.v.y-actualDisplay.alt.y)<actualDisplay.before,'actual engine rival moves away voluntarily');
+ ok(resident.eco.intent.x===resident.x&&resident.eco.intent.y===resident.y,'actual engine resident stationary');
+ let savedBoundary=E.restore(E.serialize(actualDisplay.w));
+ ok(savedBoundary&&C.summary(savedBoundary).territorialDisplays===1&&savedBoundary.enemies.find(e=>e.id===resident.id).eco.intent.territoryDisplay===actualDisplay.v.id,'boundary count and intent persist');
+ ok(!savedBoundary.effects.some(f=>f.kind==='factionSupport'),'transient ring not persisted in save');
+ let count=C.summary(actualDisplay.w).territorialDisplays;
+ for(let e of [actualDisplay.a,actualDisplay.b])e.eco.feedCD=2;
+ advanceTerritory(actualDisplay);
+ ok(C.summary(actualDisplay.w).territorialDisplays===count,'cooldown across ecology tick suppresses repeated display');
+ for(let e of [actualDisplay.a,actualDisplay.b])e.eco.feedCD=0;
+ advanceTerritory(actualDisplay,false);
+ ok(C.summary(actualDisplay.w).territorialDisplays===count,'lost observation suppresses repeated display');
+ ok(actualDisplay.v.eco.intent.territoryYield===undefined,'lost observation clears yield provenance');
+
  console.log('Living routines: '+n+'/'+n+' passed');

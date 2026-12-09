@@ -92,5 +92,47 @@ w.p.x=a[0].x+20;w.p.y=a[0].y;w.p.altitude=0;let raw=E.serialize(w);if(!E.restore
   await page.screenshot({path:path.join(out,kind+'-'+renderer+'.png')});report.community.trials.push({kind,...result});await ctx.close();
  }
 
+
+ // C3: actual bundled-engine display, finite cost and the saved HUD in each renderer.
+ let boundaryInit=await browser.newPage();await boundaryInit.goto(url);await boundaryInit.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+ let boundary=await boundaryInit.evaluate(()=>{
+
+ function actualBoundary(E,blocked=false){
+  let w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b,v]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),[p,q,z]=w.ecology.patches,nd=w.matter.nodes.find(n=>n.id===p.id),alt=w.matter.nodes.find(n=>n.id===q.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.eco.homePatch=z.id;delete e.eco.waterHome;}
+  for(let r of w.ecology.patches){r.amount=0;r.regen=0;}p.amount=p.capacity*.35;q.amount=Math.min(q.capacity,p.amount);
+  for(let [i,e] of [a,b].entries()){e.x=nd.x+10+i*22;e.y=nd.y-35;e.eco.homePatch=p.id;e.eco.routine={version:1,patch:p.id,source:w.region.id+':'+(e===a?b:a).id,count:3,tick:0};}
+  v.x=nd.x-12;v.y=nd.y;v.eco.homePatch=z.id;v.eco.reserve=65;v.eco.routine={version:1,patch:z.id,source:w.region.id+':'+a.id,count:3,tick:0};
+  let zn=w.matter.nodes.find(n=>n.id===z.id);zn.x=v.x-60;zn.y=v.y;
+  if(blocked)a.eco.feedCD=b.eco.feedCD=2;
+  w.p.x=w.p.y=55;w.ecology.accumulator=.49;let before=Math.hypot(v.x-alt.x,v.y-alt.y);
+  E.step(w,{},1/60);
+  let actor=[a,b].find(e=>e.eco.intent.territoryDisplay===v.id);
+  return {w,a,b,v,p,q,alt,actor,before};
+ }
+
+  let E=dnaWorldDiagnostics.engine,d=actualBoundary(E),c=actualBoundary(E,true);
+  if(!d.actor||d.w.ecology.territorialDisplays!==1||(c.w.ecology.territorialDisplays||0)!==0)throw Error('boundary arbitration '+JSON.stringify(d.v.eco.intent));
+  let ring=d.w.effects.find(f=>f.kind==='factionSupport'&&f.color==='#e9b878'&&f.r===32);
+  let cost=c.w.enemies.find(e=>e.id===d.actor.id).eco.reserve-d.actor.eco.reserve,after=Math.hypot(d.v.x-d.alt.x,d.v.y-d.alt.y);
+  if(!ring||Math.abs(cost-1)>1e-6||!(after<d.before)||d.v.hp!==c.v.hp||d.v.eco.hostile!==c.v.eco.hostile)throw Error('boundary motion/cost/effect '+JSON.stringify({cost,after,before:d.before,ring}));
+  d.w.p.x=d.actor.x-12;d.w.p.y=d.actor.y;d.w.p.altitude=0;
+  let raw=E.serialize(d.w),restored=E.restore(raw);
+  if(!restored||restored.ecology.territorialDisplays!==1||restored.enemies.find(e=>e.id===d.actor.id).eco.intent.territoryDisplay!==d.v.id)throw Error('boundary save invalid');
+  return {raw,cost,before:d.before,after,ring: ring.kind};});
+ await boundaryInit.close();report.boundary={cost:boundary.cost,before:boundary.before,after:boundary.after,ring:boundary.ring,trials:[]};
+ for(let renderer of ['2d','webgl2']){
+  let ctx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),page=await ctx.newPage();
+  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+  await page.addInitScript(save=>{localStorage.setItem('dna-world-journal-v04',save);const raf=window.requestAnimationFrame.bind(window);let t;window.requestAnimationFrame=cb=>raf(ts=>{if(t===undefined)t=ts+250;cb(t);});},boundary.raw);
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing',{}, {timeout:45000});
+  await page.waitForFunction(()=>dnaWorldDiagnostics.society().territoryDisplayers===1&&document.getElementById('ecoCounts').textContent.includes('Boundary displays')&&document.getElementById('ecoNearby').textContent.includes('nonlethal boundary display'),{}, {timeout:20000});
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById('viewBtn').click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  let result=await page.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),society:dnaWorldDiagnostics.society(),nearby:document.getElementById('ecoNearby').textContent,gl:dnaWorldDiagnostics.glError()}));
+  if(renderer==='webgl2'&&result.gl!==0)throw Error('boundary GL error');
+  await page.screenshot({path:path.join(out,'boundary-'+renderer+'.png')});report.boundary.trials.push(result);await ctx.close();
+ }
+
  if(report.errors.length)throw Error(report.errors.join('; '));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();
