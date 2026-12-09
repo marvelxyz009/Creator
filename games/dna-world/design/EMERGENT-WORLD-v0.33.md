@@ -11,3 +11,5 @@ If decline is active but habitat is rich (dry nutrients >=55%, disturbance <=25%
 
 ## Persistence and QA
 Versioned ecology subledger with strict bounds, valid guilds, ordering, counters and episode thresholds; old saves initialize from current real population. Existing regional ecology summary carries crisis and immigration counts into the chronicle. Actual device performance and continuous journey playtest remain open. Next: population pressure feedback refinements, optional verified research reports and deeper long-run balance.
+
+QA follow-up: native Chromium script checks an actual simulated crisis, guild HUD, screenshot and persistence. UI mock covers crisis labels, guilds and reload. Deterministic tests also verify actual reproduction suppression and inherited resistance in a new population reading.
