@@ -1,5 +1,5 @@
 # Living World Expansion v0.32
-Status: v0.32A implemented on development branch. Existing canonical geography, region IDs, Guardian, local laws and completion routes are unchanged. No external backend or runtime AI.
+Status: v0.32A–D implementation on development branch; browser and hardware verification tracked separately. Existing canonical geography, region IDs, Guardian, local laws and completion routes are unchanged. No external backend or runtime AI.
 
 ## A — Living Habitat Surveys (implemented)
 Each region has three deterministic optional field stations derived from real seeded material/nutrient sources:
@@ -28,7 +28,11 @@ Field Survey panel in actual game, distance and medium/elevation, current reserv
 - Six standalone HTML bundles synchronized. Added `scripts/browser-survey-check.cjs` to native Chromium CI (land restore/sample, actual wing lift and dive, reload persistence and screenshots).
 - Real-device profiling and visual review remain open; do not equate isolated JS or SwiftShader with target FPS. CI for A must finish separately. Existing maps are still three 1440 x 920 regions.
 
-## Proposed next slices (not implemented)
-B — expedition routes and environmental events: travel-linked objectives, changing local ecological conditions, bounded rewards and discovery guidance. Build on the survey ledger and real ecology rather than randomly spawning quest enemies.
-C — regional consequences and specialization: sustained ecology response, meaningful optional progression, faction and companion reactions, no mandatory grind.
-D — campaign closure and chronicle: restoration/conquest and optional symbiosis choices tied to actual evidence; evaluate whether the current three regions need expansion. Preserve existing saves and player-selected route.
+## B — Field circuits & environmental changes
+One finite optional circuit per region: begin at the shelter, observe/revisit the dry land survey, finish at the vista. Requires actual proximity, clear sight, correct medium, idle control and at least one simulated second between stages. Actual climate, regional nutrient fraction, population and disturbance snapshots; middle also measures local nutrients. One-time reward up to 15 energy. No random enemies or material farming.
+## C — Specialization
+One choice per circuit, up to three ranks. Habitat steward requires a restored survey and raises actual dry nutrient regeneration 6% per rank; field naturalist lowers real wildlife scan cost by one energy per rank; symbiotic guide requires energy exchange and a trusted nearby companion and lowers actual support cost by two reserves per rank (floor 10). One verified report to the relevant nearby Verdant/Archive envoy through existing faction memory (+6 reputation). No private reputation or additional material rewards. All specializations optional.
+## D — Chronicle
+Original three-region geography and restoration/conquest endings unchanged. Journal and ending show actual region outcomes, habitat decisions, circuit snapshots, ecological population and disturbance, energy exchanges, companion role, specialization and verification. Final campaign closure classifies three actual victories as all restored, all conquered or mixed. Existing saves migrate to an empty circuit ledger; validate IDs, chronology, evidence and verified report credits (current region) or historical event records. No mandatory grind or map expansion pending playtest.
+## QA
+Deterministic tests cover routes, specialization, reports, carry, invalid evidence, old saves and closure. Offline game and five existing studios synchronized. Real Chromium and hardware review are separate.
