@@ -162,4 +162,26 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
  for(let opts of [{night:false},{visible:false},{shared:false},{hungry:true},{scarce:true},{threat:true}])ok(C.summary(restFixture(opts).w).routineResters===0,'rest gathering suppressed '+JSON.stringify(opts));
  ok(!!E.restore(E.serialize(gathered.w)),'social rest save valid');
 
+function multiRest(reverse=false){
+ let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),actors=[1000,1001,1004,1007].map(id=>fa.find(e=>e.id===id));
+ for(let e of fa){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.age=30;e.eco.moveCD=18;e.altitude=0;delete e.eco.waterHome;}
+ let p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);p.amount=p.capacity;w.p.x=w.p.y=55;
+ for(let [i,e] of actors.entries()){e.x=node.x+[-25,25,-23,23][i];e.y=node.y+[-40,-40,-38,-38][i];e.eco.homePatch=101;e.eco.routine={version:1,patch:p.id,source:C.individualKey(w,actors[(i+1)%4]),count:3,tick:0};}
+ if(reverse)w.enemies.reverse();
+ const step=()=>{w.clock+=.5;C.tick(w,.5,V,{climate:()=>({night:true}),observeThreat:()=>true,effect(){},hurtPlayer(){},naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});};
+ step();let first=actors.map(e=>({...e.eco.intent}));
+ let min=Infinity;for(let i=0;i<first.length;i++)for(let j=i+1;j<first.length;j++)min=Math.min(min,Math.hypot(first[i].x-first[j].x,first[i].y-first[j].y));
+ return {w,actors,step,first,min,node};
+}
+let multi=multiRest(),multiRev=multiRest(true);
+ok(multi.first.every(i=>i.socialRest)&&C.summary(multi.w).routineResters===4,'two pairs gather at one patch');
+ok(multi.min>=48-1e-6,'multiple pairs reserve nonoverlapping rest slots');
+ok(JSON.stringify(multi.first)===JSON.stringify(multiRev.first),'multi-pair allocation deterministic');
+for(let [i,e] of multi.actors.entries()){e.x=multi.node.x+[-10,-8,10,12][i];e.y=multi.node.y-40;}
+multi.step();ok(JSON.stringify(multi.actors.map(e=>e.eco.intent))===JSON.stringify(multi.first),'mutual pairs and safe slots persist when nearest neighbour changes');
+let savedMulti=E.restore(E.serialize(multi.w));ok(!!savedMulti,'multi-pair save roundtrip');
+let restoredActors=multi.actors.map(e=>savedMulti.enemies.find(x=>x.id===e.id));
+ok(JSON.stringify(restoredActors.map(e=>e.eco.intent))===JSON.stringify(multi.first),'rest reservations survive roundtrip');
+multi.actors[0].eco.reserve=35;multi.step();ok(!multi.actors[0].eco.intent.socialRest&&multi.actors.every(e=>e.eco.intent.partner!==multi.actors[0].id),'hunger releases pair and reservation');
+console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
 console.log('Living routines: '+n+'/'+n+' passed');

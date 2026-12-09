@@ -824,14 +824,19 @@ function makeEcologyDNA(){
   let plan=new Map();if(!climate?.night||!canSee)return plan;
   const eligible=e=>{let a=e.eco,r=routineStatus(w,e);return a.role!=="hunter"&&!juvenile(e)&&!waterResident(w,e)&&companion(w)!==e&&a.reserve>=74&&a.hostile<=0&&a.migrationTarget==null&&r?.established&&!activeCue(w,e,"alarm")&&!learnedFlee(w,e)&&!careFor(w,e,fa)&&!fa.some(h=>h.eco.role==="hunter"&&h.eco.reserve<78&&distance(e,h)<125);};
   const dryPoint=p=>p.x>=48&&p.x<=1392&&p.y>=48&&p.y<=872&&(!w.region.water||distance(p,w.region.water)>w.region.water.radius+24)&&w.region.obstacles.every(o=>w.coverHP?.[[o.x,o.y,o.r].join(":")]===0||distance(p,o)>o.r+24);
-  let pool=fa.filter(eligible).sort((a,b)=>a.id-b.id);
-  for(let a of pool){if(plan.has(a.id))continue;let r=routineStatus(w,a),patch=w.ecology.patches.find(p=>p.id===r.patch),node=patchNode(w,r.patch);
-   if(!node||!patch||patch.amount<Math.max(12,patch.capacity*.18)||distance(a,node)>100)continue;
-   let b=pool.filter(b=>b!==a&&!plan.has(b.id)&&b.eco.role===a.eco.role&&routineStatus(w,b).patch===r.patch&&distance(b,node)<=100&&distance(a,b)<=100&&Math.abs((a.altitude||0)-(b.altitude||0))<=24&&canSee(a,b)&&canSee(b,a)).sort((u,v)=>distance(a,u)-distance(a,v)||u.id-v.id)[0];if(!b)continue;
-   let angle=((a.id+b.id)%8)*Math.PI/4,dx=Math.cos(angle)*36,dy=Math.sin(angle)*36;
-   let p={x:node.x-dx,y:node.y-dy},q={x:node.x+dx,y:node.y+dy};
-   if(!dryPoint(p)||!dryPoint(q))continue;
-   plan.set(a.id,{kind:"nightRest",socialRest:true,partner:b.id,...p});plan.set(b.id,{kind:"nightRest",socialRest:true,partner:a.id,...q});
+  let pool=fa.filter(eligible).sort((a,b)=>a.id-b.id),byId=new Map(pool.map(e=>[e.id,e])),occupied=[];
+  const available=p=>dryPoint(p)&&occupied.every(q=>distance(p,q)>=48-1e-6);
+  const gathering=e=>{let r=routineStatus(w,e),patch=w.ecology.patches.find(p=>p.id===r.patch),node=patchNode(w,r.patch);return node&&patch&&patch.amount>=Math.max(12,patch.capacity*.18)&&distance(e,node)<=100?{r,node}:null;};
+  const compatible=(a,b,g)=>b&&a!==b&&!plan.has(b.id)&&b.eco.role===a.eco.role&&routineStatus(w,b).patch===g.r.patch&&distance(b,g.node)<=100&&distance(a,b)<=100&&Math.abs((a.altitude||0)-(b.altitude||0))<=24&&canSee(a,b)&&canSee(b,a);
+  const place=(a,b,p,q)=>{if(!available(p)||!available(q)||distance(p,q)<48-1e-6)return false;occupied.push(p,q);plan.set(a.id,{kind:"nightRest",socialRest:true,partner:b.id,x:p.x,y:p.y});plan.set(b.id,{kind:"nightRest",socialRest:true,partner:a.id,x:q.x,y:q.y});return true;};
+  // Retain mutual partners and safe slots first; reserve against every other pair.
+  for(let a of pool){let i=a.eco.intent,b=byId.get(i?.partner),j=b?.eco.intent,g=gathering(a);if(plan.has(a.id)||!g||!i?.socialRest||!j?.socialRest||j.partner!==a.id||!compatible(a,b,g))continue;
+   let r1=distance(i,g.node),r2=distance(j,g.node),validRadius=r=>[36,72].some(v=>Math.abs(r-v)<1e-5);
+   if(validRadius(r1)&&Math.abs(r1-r2)<1e-5&&Math.abs(distance(i,j)-2*r1)<1e-5)place(a,b,i,j);
+  }
+  for(let a of pool){if(plan.has(a.id))continue;let g=gathering(a);if(!g)continue;
+   let candidates=pool.filter(b=>compatible(a,b,g)).sort((u,v)=>distance(a,u)-distance(a,v)||u.id-v.id);
+   for(let b of candidates){let placed=false;for(let radius of [36,72]){for(let k=0;k<4;k++){let angle=((a.id+b.id+k)%8)*Math.PI/4,dx=Math.cos(angle)*radius,dy=Math.sin(angle)*radius,p={x:g.node.x-dx,y:g.node.y-dy},q={x:g.node.x+dx,y:g.node.y+dy};if(distance(a,p)+distance(b,q)>distance(a,q)+distance(b,p))[p,q]=[q,p];if(place(a,b,p,q)){placed=true;break;}}if(placed)break;}if(placed)break;}
   }return plan;
  }
  function choose(w,e,pack=null,climate=null,canSee=null,socialRest=null){let s=w.ecology,a=e.eco,p=profile(e.genome,a.role),fauna=living(w),near=distance(e,w.p),others=fauna.filter(t=>t!==e),predators=others.filter(t=>t.eco.role==="hunter"&&t.eco.reserve<78).sort((a,b)=>distance(a,e)-distance(b,e)||a.id-b.id);
