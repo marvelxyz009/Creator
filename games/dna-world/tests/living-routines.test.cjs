@@ -333,4 +333,39 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
  ok(C.summary(actualDisplay.w).territorialDisplays===count,'lost observation suppresses repeated display');
  ok(actualDisplay.v.eco.intent.territoryYield===undefined,'lost observation clears yield provenance');
 
+
+ // D1: real gifts/hits, only local same-community eyewitnesses; no automatic trust or resources.
+ {
+  function relationFixture(){
+   let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b,d]=fa.filter(x=>x.eco.role==='grazer'),p=w.ecology.patches[0],node=w.matter.nodes.find(x=>x.id===p.id);
+   for(let x of fa){x.x=1350;x.y=800;x.altitude=0;x.eco.reserve=95;x.eco.birthCD=1000;delete x.eco.waterHome;}
+   for(let q of w.ecology.patches)q.regen=0;
+   for(let [i,x] of [a,b,d].entries()){x.x=node.x+20+i*18;x.y=node.y;x.eco.homePatch=p.id;x.eco.age=25;x.eco.routine={version:1,patch:p.id,count:3,tick:0,source:'stilldunes:1007'};x.eco.hostile=0;}
+   w.p.x=a.x-25;w.p.y=a.y;w.p.altitude=0;w.p.energy=100;a.eco.reserve=60;a.eco.trust=0;
+   return {w,a,b,d,p};
+  }
+  let {w,a,b,d,p}=relationFixture(),trust=b.eco.trust,res=b.eco.reserve,oldLearning=JSON.stringify(b.eco.learning);
+  ok(E.offerEnergy(w),'actual energy gift accepted');
+  ok(C.relationStatus(w,b)?.score===8&&C.relationStatus(w,d)?.gifts===1,'visible members witness one beneficial gift');
+  ok(!C.relationStatus(w,a),'recipient does not self-report community reputation');
+  ok(b.eco.trust===trust&&b.eco.reserve===res&&JSON.stringify(b.eco.learning)===oldLearning,'witness has no fabricated trust, reserve or firsthand memory');
+  ok(C.summary(w).communityRelations[0].witnesses===2&&C.summary(w).communityRelations[0].score===8,'community summary aggregates witness scores, not duplicate gifts');
+  a.eco.giftCD=0;a.eco.reserve=60;ok(C.feed(w,a,()=>true)&&C.relationStatus(w,b).gifts===1,'per-kind witness cooldown');
+  w.ecology.ticks=8;a.eco.giftCD=0;a.eco.reserve=100;ok(C.feed(w,a,()=>true)&&C.relationStatus(w,b).gifts===1,'full recipient creates no community benefit');
+  let x=relationFixture();ok(C.feed(x.w,x.a,()=>false)&&!C.relationStatus(x.w,x.b),'occluded gift not witnessed');
+  x=relationFixture();x.b.x=1350;x.b.y=800;delete x.d.eco.routine;ok(C.feed(x.w,x.a,()=>true)&&!C.relationStatus(x.w,x.b)&&!C.relationStatus(x.w,x.d),'remote or unlearned witnesses excluded');
+  x=relationFixture();x.w.p.energy=0;ok(!E.offerEnergy(x.w)&&!C.relationStatus(x.w,x.b),'failed gift no reputation');
+  x=relationFixture();x.a.shield=100;E.hit(x.w,x.a,10,false,'impact');ok(!C.relationStatus(x.w,x.b),'absorbed strike not recorded');
+  x=relationFixture();E.hit(x.w,x.a,10,false,'impact');ok(C.relationStatus(x.w,x.b)?.score===-15,'actual damage witnessed');
+  x.w.ecology.ticks=8;E.hit(x.w,x.a,10,false,'impact');ok(C.relationStatus(x.w,x.b)?.score===-30,'spaced harmful evidence accumulates');
+  ok(!x.b.eco.learning,'witnessed harm not firsthand memory');
+  let save=E.restore(E.serialize(x.w));ok(save&&C.relationStatus(save,save.enemies.find(e=>e.id===x.b.id))?.score===-30,'witness reputation survives save');
+  let bad=JSON.parse(E.serialize(x.w));bad.enemies.find(e=>e.id===x.b.id).eco.communityRelation.lastHarm=9999;ok(!E.restore(JSON.stringify(bad)),'reject future reputation evidence');
+  bad=JSON.parse(E.serialize(x.w));bad.enemies.find(e=>e.id===x.b.id).eco.communityRelation.score=-101;ok(!E.restore(JSON.stringify(bad)),'reject out-of-range reputation');
+  delete x.b.eco.signals;x.b.eco.reserve=96;x.b.eco.hostile=0;
+  x.w.ecology.accumulator=.49;let before=E.dist(x.b,x.w.p);E.step(x.w,{},1/60);
+  ok(x.b.eco.intent.communityCaution&&E.dist(x.b,x.w.p)>before,'negative eyewitness reputation drives actual cautious spacing');
+  x.b.eco.reserve=30;x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);ok(!x.b.eco.intent.communityCaution,'hunger overrides community caution');
+  delete x.b.eco.routine;ok(!C.relationStatus(x.w,x.b),'expired membership does not confer reputation on another community');
+ }
  console.log('Living routines: '+n+'/'+n+' passed');
