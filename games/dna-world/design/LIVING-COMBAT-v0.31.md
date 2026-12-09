@@ -1,0 +1,15 @@
+# Living Combat v0.31 — readable commitment and real outcomes
+## v0.31A — confirmed contact (implemented)
+- Combat remains simulation-authoritative. The bounded, world-local journal records up to 48 recent outcomes with source, target, name, clock, anatomical part, side, damage, shield absorption, prevented damage, and a copied contact snapshot where applicable. Misses, cover/material/terrain contacts and temporary immunity are distinct from HP damage. Journal is deliberately transient, excluded from save schema.
+- Committed weapon, projectile, Q/R, inherited organ and mastery strikes use actual damage resolution; direct Warden and Guardian attacks also record outcomes where an explicit source is available. Anatomical metadata is attached to direct hits without replacing the existing reach, cover and timing rules. Indirect relay/field/echo damage without a source is not attributed to a fake attacker.
+- Organ/mastery delivery still plays on misses. Impact-specific sparks and target contact rings use confirmed hit points instead of selected target lists. Fully absorbed blows do not trigger false wound flinches or damage numbers. This does not replace all legacy environmental/2D FX.
+- Attack cues read existing queues and recovery timers. Nearby enemies display skill name, countdown and progress bar above their vitality; player strike HUD reports commitment and most recent resolved outcome. No new input or save format; existing cooldowns remain.
+## Verification
+- C6 native GitHub CI run 48218594442 passed all deterministic and four Chromium stages. A/B scene: pose builds 336 -> 108 (67.86% fewer), CPU pose time 25 -> 6.6 ms across the measured batch (3.79x, software GPU environment), 1,296 draws in both modes. Gait: 90 frames, 166 consecutive stable foot pairs, max four plants, GL errors zero. Not whole-game FPS or target-device performance.
+- v0.31A isolated JS checks: 44 new combat-journal/telegraph assertions; adaptive combat 3,723; mastery 3,562; anatomy/biomechanics 2,368; combat refinement 124; presentation 656. Bow fixture respects existing 0.18s equip recovery. Five offline bundles synchronized.
+- Extended browser-biomechanics QA with a real organ hit vs fully shielded control, explicit cue progress, contact filtering and screenshots. Native CI for this version must be checked separately.
+## Next implementation slices (proposed, not completed)
+B: move-specific commitment / active / recovery timing and weapon-to-contact alignment, readable short hitstop and audio response; preserve deterministic combat and do not add damage during visual-only frames.
+C: anatomy-based action opportunities, break states and AI counterplay, with validation against unguarded/guarded and airborne/aquatic control trials.
+D: compact live encounter review, scenario-specific visual comparisons, performance budget regression and target-device QA.
+Remaining release gates: full native CI, visual inspection on real hardware, combat tuning, merge review. Compact logical contact zones remain approximations, not per-triangle physics.
