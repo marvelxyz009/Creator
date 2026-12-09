@@ -21,4 +21,8 @@ let sims=0,min=14,max=0,births=0,deaths=0;for(let id of ['lumen','glasswater','s
  const move=(world,e,x,y)=>{let nx=Math.max(24,Math.min(1416,x)),ny=Math.max(24,Math.min(896,y));for(let o of world.region.obstacles){let dx=nx-o.x,dy=ny-o.y,d=Math.hypot(dx,dy),r=o.r+16;if(d<r){if(d<.01){nx=o.x+r;ny=o.y;}else{nx=o.x+dx/d*r;ny=o.y+dy/d*r;}}}e.x=nx;e.y=ny;};
  for(let t=0;t<1200;t++){tick(w,1);for(let e of C.living(w))C.moveActor(w,e,.5,move);if(t%40===0){let pop=C.living(w).length;min=Math.min(min,pop);max=Math.max(max,pop);ok(C.validate(w)&&pop<=C.cap,'600s bounded ecosystem');}if(t===599){let reload=E.restore(E.serialize(w));ok(!!reload,'long-run restore');w=reload;}}
  ok(C.validate(w),'final valid ecology');births+=w.ecology.births;deaths+=w.ecology.naturalDeaths;sims++;}
+
+ // Both elapsed tick count and wall simulation time must be met across a fractional tick boundary.
+ let edge=quiet('stilldunes');let eq=observe(edge);tick(edge,20,x=>{x.ecology.disturbance=65;});place(edge,eq);edge.clock+=.4;ok(E.beginEvolutionStudy(edge,'recovery'),'fractional start');tick(edge,60,x=>{x.ecology.disturbance=10;});edge.clock-=.35;place(edge,eq);ok(!E.studyStatus(edge).canFinish,'reject slightly early study completion despite tick count');edge.clock+=.35;ok(E.studyStatus(edge).canFinish&&E.finishEvolutionStudy(edge)&&E.restore(E.serialize(edge)),'fractional study valid after full elapsed time');
+
  console.log({assertions:count,simulations:sims,secondsEach:600,minPopulation:min,maxPopulation:max,births,deaths,stage:'v0.33C-D'});

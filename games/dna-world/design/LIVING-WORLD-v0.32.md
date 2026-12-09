@@ -41,3 +41,5 @@ Additional QA: actual nutrient-tick, scan energy and companion reserve effects; 
 Circuit UI callback and persistence coverage. Browser survey QA includes a circuit with seeded travel positions and actual controls; this is not a continuous walking playtest.
 
 CI 48232037288: deterministic tests and five native Chromium combat/studio groups passed; survey reload failed at land-restore. QA now serves the exact offline HTML on a stable localhost origin and checks actual stored choice and engine restore before reload. The new run is required before claiming browser verification; file:// storage and target-device playthrough remain unverified.
+
+CI 48241842849 reached the circuit test after all four habitat survey trials passed on localhost. Circuit timed out at surveyObserve following staged navigation. Browser QA now closes the prior page before applying the next fixture once on a new page (prevents prior autosave interference) and captures position, simulation state and screenshot on control timeout. This needs native rerun before declaring circuit fully verified.
