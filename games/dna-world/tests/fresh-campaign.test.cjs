@@ -6,7 +6,7 @@ const g={},root=path.resolve(__dirname,"../src"),read=f=>fs.readFileSync(path.jo
 new Function("document","performance","globalThis",read("visual-genesis.js"))({createElement:()=>({getContext:()=>({})})},perf,g);
 for(const f of ["skill-dna.js","matter-dna.js","world-dna.js","ecology-dna.js","memory-dna.js","engine.js"])new Function("globalThis","module","performance",read(f))(g,undefined,perf);
 const E=g.makeDNAEngine(g.DNAVisual),W=g.DNAWorld,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function play(seed,family,dt=1/60){
+function play(seed,family,dt=1/60,full=false){
  let w=E.create(seed,family,"guardian"),log=[],steps=0;
  const tick=(input={})=>{if(w.pending)E.decide(w,false);E.step(w,{timedSkills:true,...input},dt);steps++};
  function pathTo(goal,radius){
@@ -45,16 +45,28 @@ function play(seed,family,dt=1/60){
  for(const region of ["lumen","glasswater","stilldunes"]){
    requireStage(w.region.id===region&&w.status==="playing","enter");
    let start=w.clock;
-   for(const id of w.region.required){
+   for(const id of [...w.region.required,...(full&&region==="glasswater"?["stasis"]:[])]){
      let node=w.matter.nodes.filter(n=>n.material.family===W.familyForRule[id]).sort((a,b)=>dist(w.p,a)-dist(w.p,b))[0];
      requireStage(node&&go(node,72),"approach "+id);
      for(let t=0;t<Math.ceil(15/dt)&&w.status==="playing"&&!w.matter.evidence[id]?.confirmed;t++)tick({weapon:W.ruleAction[id],attack:true,ax:node.x,ay:node.y});
      requireStage(w.matter.evidence[id]?.confirmed&&w.discoveries.includes(id),"confirm "+id);
    }
+   function proveRelation(relay,verified){
+     const done=()=>verified?relay.verified:relay.observed;
+     for(let attempt=0;attempt<4&&!done()&&w.status==="playing";attempt++){
+       const target=w.enemies.filter(e=>!e.dead&&!e.boss&&e.group===relay.id).sort((a,b)=>dist(w.p,a)-dist(w.p,b))[0];
+       if(!target){if(verified){go(relay,78);tick({interact:true});}break;}
+       if(!go(target,170))break;
+       for(let t=0;t<Math.ceil(2/dt)&&!done()&&!target.dead&&w.status==="playing";t++)tick({weapon:2,attack:true,ax:target.x,ay:target.y,az:E.altitude(target)});
+     }
+     requireStage(done(),"relation "+(verified?"verified":"observed"));
+   }
    for(const relay of w.relays){
+     if(full&&region==="lumen"&&relay.id===0)proveRelation(relay,false);
      requireStage(go(relay,78),"approach relay "+relay.id);
      for(let t=0;t<Math.ceil(2/dt)&&relay.active&&w.status==="playing";t++)tick({interact:true});
      requireStage(!relay.active,"sever relay "+relay.id);
+     if(full&&region==="lumen"&&relay.id===0)proveRelation(relay,true);
    }
    requireStage(E.knowledgeReady(w)&&go(w.region.sanctuary,76),"approach sanctuary");
    for(let t=0;t<Math.ceil(1/dt)&&w.status==="playing";t++)tick({interact:true});
@@ -69,6 +81,28 @@ function play(seed,family,dt=1/60){
  requireStage(E.chooseLegacy(w,"restoration"),"choose earned reflection");
  w=E.restore(E.serialize(w));
  requireStage(w&&E.campaignLegacy(w).selected==="restoration"&&w.history.length===3,"reflection survives save");
- return {seed,family,dt,steps,regions:log,ending:E.campaignLegacy(w).selected,coreCount:E.coreStudy(w).count};
+ let source=null;
+ if(full){
+   requireStage(E.coreStudy(w).complete,"seven cores");
+   const before=JSON.stringify(w.history),field=E.createSourceField(w);
+   requireStage(field,"source field starts");
+   const fieldTick=(input={})=>E.sourceFieldStep(field,input,dt);
+   for(const weapon of [1,1,3,3,3,3,3]){
+     let state=E.sourceFieldStatus(field),goal=state.target;
+     for(let i=0;i<Math.ceil(10/dt)&&dist(field.p,goal)>55;i++){
+       let dx=goal.x-field.p.x,dy=goal.y-field.p.y,n=Math.hypot(dx,dy)||1;fieldTick({x:dx/n,y:dy/n});
+     }
+     requireStage(dist(field.p,goal)<60,"source walk");
+     for(let i=0;i<Math.ceil(.7/dt);i++)fieldTick({weapon});
+     fieldTick({attack:true,ax:goal.x,ay:goal.y});
+     for(let i=0;i<Math.ceil(2/dt)&&E.sourceFieldStatus(field).turns===state.turns;i++)fieldTick();
+     requireStage(E.sourceFieldStatus(field).turns===state.turns+1,"source contact "+state.turns);
+   }
+   source=E.sourceFieldStatus(field);requireStage(source.status==="resolved"&&JSON.stringify(w.history)===before,"physical Source complete");
+   E.closeSourceField(field);w=E.restore(E.serialize(w));
+   requireStage(w&&E.sourceStatus(w).status==="resolved","source save");
+ }
+ return {seed,family,dt,steps,regions:log,ending:E.campaignLegacy(w).selected,coreCount:E.coreStudy(w).count,source:source&&{status:source.status,turns:source.turns,reserve:source.reserve}};
 }
 console.log(JSON.stringify(play(42,0)));
+console.log(JSON.stringify(play(42,0,1/60,true)));
