@@ -48,28 +48,39 @@ jobs:
           set -e
           for f in tests/*.test.cjs; do node "$f"; done
       - name: Install isolated browser tooling
+        id: browser_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Chromium spatial combat studio and controls
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-spatial-check.cjs
       - name: Chromium creature mastery studio and controls
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-mastery-check.cjs
       - name: Chromium adaptive combat studio
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-adaptive-check.cjs
       - name: Chromium planted gait, anatomical contact and pose budget
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-biomechanics-check.cjs
       - name: Chromium Living Combat encounter matrix and replay controls
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-living-check.cjs
       - name: Chromium living habitat survey and save controls
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-survey-check.cjs
       - name: Chromium alarm movement and 2D/3D cue rendering
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-communication-check.cjs
       - name: Chromium learned routines and provenance HUD
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-routines-check.cjs
       - name: Chromium genome export, recombination and isolated trial
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-genome-check.cjs
       - name: Chromium mobile touch movement and multi-contact controls
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: node scripts/browser-touch-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
