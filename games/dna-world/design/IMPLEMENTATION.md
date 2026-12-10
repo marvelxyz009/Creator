@@ -55,3 +55,7 @@ Evidence-gated final legacy choice and persistent reflection added after the thr
 
 ## v0.36B DW-15 seven core principles (development)
 Actual confirmed laws map to seven distinct core principles, displayed in journal/HUD/ending and derived from carried discovery evidence. No mandatory extra grind for existing victories. Controlled engine experiments in all three regions verify all seven; source confrontation still pending.
+
+
+## v0.36C1 DW-15 source feedback chamber (development)
+Interactive optional terminal source investigation after seven evidenced cores and full campaign: real material stimuli, finite reserve, timed storage/decay, instability and linked transfer, persistent deterministic replay, failure/retry. Regional victories and final reflection unaffected. Bounded gameplay prototype, not yet a traversable or cinematic source confrontation. Browser controls and physical-device review remain open.

@@ -30,6 +30,23 @@ function testWorld(V,S,M,W,mk){
  let beforeCore=JSON.stringify(E.coreStudy(journey));let savedCore=E.restore(E.serialize(journey));ok(savedCore&&JSON.stringify(E.coreStudy(savedCore))===beforeCore,'core knowledge survives save');
  finishCoreRegion(journey);ok(E.campaignLegacy(journey).closed&&E.coreStudy(journey).complete,'seven principles and original victory coexist');
  let priorCore=E.create(42,0);ok(!E.coreStudy(priorCore).complete,'new life independent');
+ ok(E.sourceStatus(priorCore).status==='locked'&&!E.beginSource(priorCore),'source locked on new life');
+ let source=E.restore(E.serialize(journey)),before=JSON.stringify(source.history),genome=JSON.stringify(source.p.genome),energy=source.p.energy,inventory=JSON.stringify(source.matter.inventory);
+ ok(E.sourceStatus(source).status==='ready'&&E.beginSource(source),'source unlocked after real seven-core journey');
+ ok(!E.beginSource(source)&&!E.sourceAction(source,'invalid'),'active source cannot reset or accept invalid actions');
+ for(let a of ['1','1','3','3','3','3','3'])ok(E.sourceAction(source,a),'actual chamber stimulus '+a);
+ let status=E.sourceStatus(source);ok(status.status==='resolved'&&status.phase===5&&status.results.includes('conductance'),'source real coupled reaction');
+ ok(JSON.stringify(source.history)===before&&JSON.stringify(source.p.genome)===genome&&source.p.energy===energy&&JSON.stringify(source.matter.inventory)===inventory,'source isolates campaign state and resources');
+ ok(!E.sourceAction(source,'wait')&&!E.beginSource(source),'resolved chamber irreversible');
+ let restoredSource=E.restore(E.serialize(source));ok(restoredSource&&JSON.stringify(E.sourceStatus(restoredSource))===JSON.stringify(status),'source save/replay deterministic');
+ let corrupted=JSON.parse(E.serialize(source));corrupted.sourceTrace.push('wait');ok(!E.restore(JSON.stringify(corrupted)),'reject post-completion actions');
+ let invalid=JSON.parse(E.serialize(priorCore));invalid.sourceTrace=[];ok(!E.restore(JSON.stringify(invalid)),'reject source without actual journey');
+ let overload=E.restore(E.serialize(journey));ok(E.beginSource(overload),'new chamber for failure control');for(let i=0;i<10;i++)ok(E.sourceAction(overload,'wait'),'wait advances pressure');
+ ok(E.sourceStatus(overload).status==='failed'&&!E.sourceAction(overload,'1'),'overload terminal');ok(E.beginSource(overload)&&E.sourceStatus(overload).reserve===34,'failed attempt reset');
+ for(let a of ['1','1','3','3'])ok(E.sourceAction(overload,a),'reach charge stage');ok(E.sourceStatus(overload).current.stored>0,'actual stored capacitor charge');
+ let middle=E.restore(E.serialize(overload));ok(middle&&JSON.stringify(E.sourceStatus(middle))===JSON.stringify(E.sourceStatus(overload)),'partial chamber save');
+ for(let i=0;i<8;i++)ok(E.sourceAction(middle,'wait'),'charge decay turn');ok(E.sourceStatus(middle).current.stored===0,'charge actually decays');ok(E.sourceAction(middle,'3')&&E.sourceStatus(middle).phase===2,'expired charge requires new accumulation');
+
 
 return n;
 }
