@@ -11,7 +11,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false){
  getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){return {width:900,height:600,left:0,top:0}}
  get innerHTML(){return this._html||""}set innerHTML(v){this._html=v;this.children=[];for(let m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new El())}
  append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
- querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(){}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
+ querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(id){(this.captured??=new Set()).add(id)}hasPointerCapture(id){return this.captured?.has(id)||false}releasePointerCapture(id){this.captured?.delete(id);this.listeners.lostpointercapture?.({pointerId:id})}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
  const buttons=Array.from({length:4},()=>new El("button"));
  const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
  const glob={addEventListener:(k,f)=>events[k]=f},performance={now:()=>now},con={error:(...args)=>errors.push(args.map(String).join(" ")),log:()=>{}};
@@ -160,10 +160,18 @@ function runUI(sources,standalone){
    touch.fire("world","pointerdown",{pointerId:15,pointerType:"touch",clientX:250,clientY:200});ok(!d.touchInput().held.length&&!d.touchInput().edges.length&&!d.touchInput().mouseAttack,"touch aim has no attack input");
    touch.fire("touch-KeyB","pointerdown",{pointerId:16});touch.fire("touch-KeyB","pointercancel",{pointerId:16});ok(!d.touchInput().held.length&&!d.touchInput().edges.length,"cancel action");
    touch.fire("touchStick","pointerdown",{pointerId:17,clientX:800});touch.fire("touch-KeyJ","pointerdown",{pointerId:18});touch.event("visibilitychange");ok(d.mode()==="paused"&&!d.touchInput().held.length&&d.touchInput().vector.x===0&&touch.el("touchControls").hidden,"visibility reset and pause");
-   touch.el("resume").onclick();ok(!touch.el("touchControls").hidden&&d.touchInput().vector.x===0,"resume without stale input");
+   ok(!touch.el("touchStick").hasPointerCapture(17)&&!touch.el("touch-KeyJ").hasPointerCapture(18),"pause releases both native captures");touch.el("resume").onclick();ok(!touch.el("touchControls").hidden&&d.touchInput().vector.x===0,"resume without stale input");
    touch.fire("touch-KeyQ","pointerdown",{pointerId:19});touch.fire("touch-KeyQ","pointercancel",{pointerId:19});ok(!d.touchInput().edges.length,"cancel queued one-shot");
    touch.tick(3);ok(touch.errors.length===0,"touch no runtime errors "+touch.errors.join(" "));
  }
+ // A disposable Lab trial must be escapable even with an undecided mutation.
+ let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
+ trial.el("labTrialMenu").onclick();trial.el("labGenome").value=JSON.stringify(a.V.compact(a.V.pure(741,1,0)));trial.el("labSeed").value="43121";trial.el("labRegion").value="stilldunes";trial.el("labBegin").onclick();
+ ok(trial.diag().state().seed===43121,"trial fixture started");
+ let beforeTrialExit=trial.storage.get("dna-world-journal-v04"), trialEngine=trial.diag().engine,originalTrialStep=trialEngine.step;
+ trialEngine.step=function(world,input,dt){world.drops.push({x:world.p.x+1,y:world.p.y,genome:a.V.pure(92,8,3),id:12345});trialEngine.interact(world);trialEngine.step=originalTrialStep;return originalTrialStep(world,input,dt);};
+ trial.tick(2);ok(trial.diag().mode()==="mutation","trial mutation actually pending");
+ trial.el("labTrialMenu").onclick();ok(trial.diag().state().seed===98765&&trial.diag().mode()==="playing"&&trial.storage.get("dna-world-journal-v04")===beforeTrialExit,"discard pending trial without contaminating campaign");
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===sources.length&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count()+rh1.count()+rh2.count()+rh3.count()+evoUI.count()+evoReload.count()+stUI.count()+sfUI.count()+srUI.count()+speciesUI.count()+reloadSpecies.count()+lineUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','genome-exchange.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));

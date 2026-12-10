@@ -49,6 +49,10 @@
  .touch-layout .touch-right{width:100%;min-width:0;max-width:372px;justify-self:end}
  .touch-layout .touch-actions{grid-template-columns:repeat(6,minmax(44px,1fr))}
 }
+/* Stable portrait stage in both playing and paused modes; no scroll jump on resume. */
+@media(max-width:720px) and (orientation:portrait){
+ .stage.touch-layout{min-height:500px;height:72vh;height:72dvh}
+}
 </style></head><body>
 <header><div class="brand"><svg class="mark" viewBox="0 0 40 48" fill="none"><path d="M20 2L36 12V36L20 46L4 36V12L20 2Z" stroke="currentColor"/><path d="M10 9C35 19 5 29 30 39M30 9C5 19 35 29 10 39M14 15H26M11 24H29M14 33H26" stroke="currentColor" stroke-width="1.6"/></svg><div><div class="eyebrow">World of living laws</div><h1>DNA WORLD</h1></div></div><div class="top-actions"><span class="pill">LIVING WORLD 0.38A DEV</span><button id="sound" title="Optional synthesized effects">Sound off</button><button id="save">Save</button><button id="new">New life</button><button id="infinityMenu">Infinity</button><button id="campaignMode">Campaign</button><button id="labTrialMenu">Lab trial</button><button id="exportGenome" title="Download current body as a data-only genome JSON">Export DNA</button><a href="prototypes/genome-lab-v037.html">Genome Lab ↗</a><a href="prototypes/motion-v06.html">Motion Lab ↗</a><a href="prototypes/vfx-lab-v028.html">Creature Studio ↗</a><a href="prototypes/mastery-lab-v030.html">Mastery Studio ↗</a><a href="prototypes/adaptive-lab-v030.html">Combat AI Studio ↗</a><a href="prototypes/living-lab-v031.html">Living Combat ↗</a></div></header>
 <div class="shell">
