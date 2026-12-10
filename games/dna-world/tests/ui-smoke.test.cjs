@@ -7,6 +7,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const cc=new Proxy({}, {get(t,k){if(k in t)return t[k];if(k==="createRadialGradient"||k==="createLinearGradient")return()=>({addColorStop(){}});return()=>{};}});
  let serial=1;const constants={},gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="getUniformLocation")return(_,name)=>name;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getError")return()=>0;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=serial++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:serial++});return()=>{};}});
  class El{constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.textContent="";this.value="";this.width=240;this.height=196;this.listeners={};this.classList={toggle(){}}}
+ get textContent(){return this._textContent||""}set textContent(v){this.textWrites=(this.textWrites||0)+1;this._textContent=String(v)}
  setAttribute(k,v){this[k]=String(v)}
  getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){this.rectReads=(this.rectReads||0)+1;return this.rect||{width:900,height:600,left:0,top:0}}
  get innerHTML(){return this._html||""}set innerHTML(v){this._html=v;this.children=[];for(let m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new El())}
@@ -198,6 +199,13 @@ function runUI(sources,standalone){
  gpuLayout.resizeGPU(844,360,false);gpuLayout.el("viewBtn").onclick();gpuLayout.el("viewBtn").onclick();gpuLayout.tick(1);ok(gc.width===633&&gc.height===270,"GPU view toggle invalidates CSS size");
  ok(gpuLayout.errors.length===0,"GPU resize no runtime errors");
  let gpuFallback=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),true,false),gfc=gpuFallback.el("world3d");gpuFallback.tick(1);gpuFallback.resizeGPU(420,320,false);gpuFallback.tick(1);ok(gfc.width===420&&gfc.height===320&&gpuFallback.errors.length===0,"GPU resize without observer fallback");
+ // Identical HUD labels must not be rewritten; touch status uses displayed source.
+ let hudUI=makeHarness(sources,a.E.serialize(a.E.create(73201,0,"adaptive","stilldunes")),false);
+ hudUI.el("touchToggle").onclick();hudUI.tick(12);
+ const stableIds=["lifeTitle","lifeSub","regionName","regionSubtitle","regionFlavor","regionProgress","relayCount","lawCount","goalHint"],writes=stableIds.map(id=>hudUI.el(id).textWrites);
+ hudUI.tick(60);ok(stableIds.every((id,i)=>hudUI.el(id).textWrites===writes[i]),"unchanged static HUD avoids repeated text writes");
+ hudUI.el("regionName").textContent="stale";hudUI.tick(12);ok(hudUI.el("regionName").textContent!=="stale"&&hudUI.el("regionName").textContent.length>0,"HUD reconciles live text, not stale cache");
+ ok(hudUI.el("touch-status-KeyQ").textContent===hudUI.el("qStatus").textContent&&hudUI.errors.length===0,"touch HUD remains synchronized");
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===sources.length&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count()+rh1.count()+rh2.count()+rh3.count()+evoUI.count()+evoReload.count()+stUI.count()+sfUI.count()+srUI.count()+speciesUI.count()+reloadSpecies.count()+lineUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','genome-exchange.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
