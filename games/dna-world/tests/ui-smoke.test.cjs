@@ -7,12 +7,13 @@ function makeHarness(sources,saved=null,gpuEnabled=false){
  const cc=new Proxy({}, {get(t,k){if(k in t)return t[k];if(k==="createRadialGradient"||k==="createLinearGradient")return()=>({addColorStop(){}});return()=>{};}});
  let serial=1;const constants={},gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="getUniformLocation")return(_,name)=>name;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getError")return()=>0;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=serial++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:serial++});return()=>{};}});
  class El{constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.textContent="";this.value="";this.width=240;this.height=196;this.listeners={};this.classList={toggle(){}}}
+ setAttribute(k,v){this[k]=String(v)}
  getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){return {width:900,height:600,left:0,top:0}}
  get innerHTML(){return this._html||""}set innerHTML(v){this._html=v;this.children=[];for(let m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new El())}
  append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
  querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(){}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
  const buttons=Array.from({length:4},()=>new El("button"));
- const document={getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
+ const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
  const glob={addEventListener:(k,f)=>events[k]=f},performance={now:()=>now},con={error:(...args)=>errors.push(args.map(String).join(" ")),log:()=>{}};
  new Function("document","performance","globalThis",visual)(document,performance,glob);
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
@@ -20,7 +21,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false){
  const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -146,6 +147,23 @@ function runUI(sources,standalone){
 
  let routineW=a.E.create(73201,0,"adaptive","stilldunes"),rf=a.C.living(routineW),[teacher,learner]=rf.filter(e=>e.eco.role==="grazer");for(let e of rf){e.x=1350;e.y=800;e.altitude=0;delete e.eco.waterHome;}learner.x=600;learner.y=450;routineW.p.x=620;routineW.p.y=450;routineW.p.altitude=0;learner.eco.routine={version:1,patch:routineW.ecology.patches[0].id,source:a.C.individualKey(routineW,teacher),count:3,tick:routineW.ecology.ticks};let routineKey=a.C.individualKey(routineW,learner);
  for(let gpuMode of [false,true]){let rUI=makeHarness(sources,a.E.serialize(routineW),gpuMode);rUI.tick(8);ok(rUI.diag().society().routineLearners===1,"routine summary diagnostic "+gpuMode);ok(rUI.el("ecoCounts").innerHTML.includes("<b>1</b><small>Learned routines</small>"),"routine count visible "+gpuMode);ok(rUI.el("ecoNearby").textContent.includes("learned feeding routine"),"nearby routine visible "+gpuMode);rUI.el("speciesChoice").value=routineKey;rUI.el("speciesChoice").onchange();ok(rUI.el("speciesDetail").innerHTML.includes("Learned feeding routine")&&rUI.el("speciesDetail").innerHTML.includes("3 reports"),"routine provenance visible "+gpuMode);ok(!rUI.errors.length,"routine UI no exceptions "+gpuMode);}
+
+ for(let gpuMode of [false,true]){
+   let touch=makeHarness(sources,a.E.serialize(a.E.create(73201,0,"adaptive","stilldunes")),gpuMode),d=touch.diag();
+   touch.el("touchToggle").onclick();ok(d.touchInput().enabled&&!touch.el("touchControls").hidden,"touch controls enabled "+gpuMode);
+   touch.fire("touchStick","pointerdown",{pointerId:10,clientX:800,clientY:300});ok(d.touchInput().vector.x>.9,"stick right");
+   touch.fire("touch-KeyJ","pointerdown",{pointerId:11});ok(d.touchInput().held.includes("KeyJ")&&d.touchInput().vector.x>.9,"simultaneous strike/move");
+   let before=d.state().p;touch.tick(18);let after=d.state().p;ok(Math.hypot(after.x-before.x,after.y-before.y)>1,"touch actual movement "+gpuMode);
+   touch.fire("touch-KeyJ","pointerup",{pointerId:11});ok(!d.touchInput().held.includes("KeyJ")&&d.touchInput().vector.x>.9,"independent release");
+   touch.fire("touchStick","lostpointercapture",{pointerId:10});ok(d.touchInput().vector.x===0,"lost stick capture");
+   touch.fire("touch-Digit3","pointerdown",{pointerId:12});touch.fire("touch-Digit3","pointerup",{pointerId:12});touch.tick(12);ok(d.state().p.equipped===2,"touch weapon switch");
+   touch.fire("world","pointerdown",{pointerId:15,pointerType:"touch",clientX:250,clientY:200});ok(!d.touchInput().held.length&&!d.touchInput().edges.length,"touch aim has no attack input");
+   touch.fire("touch-KeyB","pointerdown",{pointerId:16});touch.fire("touch-KeyB","pointercancel",{pointerId:16});ok(!d.touchInput().held.length&&!d.touchInput().edges.length,"cancel action");
+   touch.fire("touchStick","pointerdown",{pointerId:17,clientX:800});touch.fire("touch-KeyJ","pointerdown",{pointerId:18});touch.event("visibilitychange");ok(d.mode()==="paused"&&!d.touchInput().held.length&&d.touchInput().vector.x===0&&touch.el("touchControls").hidden,"visibility reset and pause");
+   touch.el("resume").onclick();ok(!touch.el("touchControls").hidden&&d.touchInput().vector.x===0,"resume without stale input");
+   touch.fire("touch-KeyQ","pointerdown",{pointerId:19});touch.fire("touch-KeyQ","pointercancel",{pointerId:19});ok(!d.touchInput().edges.length,"cancel queued one-shot");
+   touch.tick(3);ok(touch.errors.length===0,"touch no runtime errors "+touch.errors.join(" "));
+ }
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===sources.length&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count()+rh1.count()+rh2.count()+rh3.count()+evoUI.count()+evoReload.count()+stUI.count()+sfUI.count()+srUI.count()+speciesUI.count()+reloadSpecies.count()+lineUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','genome-exchange.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));

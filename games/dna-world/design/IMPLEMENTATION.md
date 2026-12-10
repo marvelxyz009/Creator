@@ -102,3 +102,7 @@ Parent: 3a23713d159f5f9d4f2566a05a369427ffb5cb22. Persisted source-level UI/stor
 
 ## v0.37B2 CI smoke repair (development)
 Parent: 0efa346c8014f7c06822b4bccd309cddf7c034d9. CI 48532571385 failed at ui-smoke standalone/module equality because the new genome-exchange script made the previous hardcoded 11-module expectation obsolete. Updated actual smoke harness to load the exchange module and compare the entire source list, not a fixed count. Re-ran full UI smoke on exact fetched modules and standalone: [{"uiChecks":193,"simulatedFrames":481,"errors":[]}]. Native Chromium still pending. Next: verify replacement CI (all deterministic and nine browser groups), then DW-17. No merge/release.
+
+
+## v0.38A1 touch input (development)
+Parent: 36790a3de5261ed965e271c47c529e3fbd6c80d4. Genome Lab CI 48532916480 passed all nine Chromium groups. Shared fixed-step input with independent touch pointer ownership, analog movement, action/weapon controls, aim-only canvas touch, cancellation and visibility cleanup. Both modes and standalone updated; repaired standalone generator to embed genome exchange. DOM mock regression on actual modules: [[{"uiChecks":219,"simulatedFrames":481,"errors":[]}]]. Native touch, device layout, audio and FPS not verified. Next: native touch regression, cooldown feedback and mobile accessibility, then performance/quality gates. No merge/release.
