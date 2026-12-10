@@ -31,6 +31,24 @@
 }
 @media(prefers-reduced-motion:reduce){button,.bar i{transition:none}}
 
+
+/* Intrinsic labels must not squeeze the touch targets below 44px. */
+@media(max-width:720px){
+ .touch-layout .touch-controls{display:grid;grid-template-columns:minmax(90px,28%) minmax(0,1fr);align-items:end}
+ .touch-layout .touch-left{min-width:0}
+ .touch-layout .touch-stick{width:100%;max-width:128px}
+ .touch-layout .touch-right{width:100%;min-width:0;max-width:310px;justify-self:end}
+ .touch-layout .touch-controls button{min-width:44px;min-height:44px}
+ .touch-layout .touch-actions,.touch-layout .touch-weapons{grid-template-columns:repeat(4,minmax(44px,1fr))}
+ .touch-layout .touch-vitals{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-height:600px) and (max-width:1100px) and (orientation:landscape){
+ header{height:auto;min-height:65px;flex-wrap:wrap;padding:8px 12px}
+ .top-actions{flex-wrap:wrap;min-width:0;max-width:100%}
+ .touch-layout .touch-controls{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:end}
+ .touch-layout .touch-right{width:100%;min-width:0;max-width:372px;justify-self:end}
+ .touch-layout .touch-actions{grid-template-columns:repeat(6,minmax(44px,1fr))}
+}
 </style></head><body>
 <header><div class="brand"><svg class="mark" viewBox="0 0 40 48" fill="none"><path d="M20 2L36 12V36L20 46L4 36V12L20 2Z" stroke="currentColor"/><path d="M10 9C35 19 5 29 30 39M30 9C5 19 35 29 10 39M14 15H26M11 24H29M14 33H26" stroke="currentColor" stroke-width="1.6"/></svg><div><div class="eyebrow">World of living laws</div><h1>DNA WORLD</h1></div></div><div class="top-actions"><span class="pill">LIVING WORLD 0.38A DEV</span><button id="sound" title="Optional synthesized effects">Sound off</button><button id="save">Save</button><button id="new">New life</button><button id="infinityMenu">Infinity</button><button id="campaignMode">Campaign</button><button id="labTrialMenu">Lab trial</button><button id="exportGenome" title="Download current body as a data-only genome JSON">Export DNA</button><a href="prototypes/genome-lab-v037.html">Genome Lab ↗</a><a href="prototypes/motion-v06.html">Motion Lab ↗</a><a href="prototypes/vfx-lab-v028.html">Creature Studio ↗</a><a href="prototypes/mastery-lab-v030.html">Mastery Studio ↗</a><a href="prototypes/adaptive-lab-v030.html">Combat AI Studio ↗</a><a href="prototypes/living-lab-v031.html">Living Combat ↗</a></div></header>
 <div class="shell">
