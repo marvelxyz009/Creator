@@ -47,4 +47,62 @@ for(const biome of ['stilldunes','glasswater','lumen']){
  }
  console.log('Civilization longitudinal '+JSON.stringify({biome,ticks:w.ecology.ticks,births:w.ecology.births,deaths:w.ecology.naturalDeaths,population:C.living(w).length,maxRoutine,maxRest,secondGeneration,resumedTicks:resumed.ecology.ticks}));
 }
+
+// Organic player interaction: use a naturally developed community, ordinary movement and gift input.
+// No patched reserves, routine records, creature positions, or visibility.
+function localHome(w,e){
+ const home=C.territory(w,e),r=C.routineStatus(w,e);
+ return !e.dead&&e.eco.role!=='hunter'&&!C.juvenile(e)&&!C.waterResident(w,e)&&e.eco.migrationTarget==null&&home&&r?.established&&r.patch===home.id&&E.dist(e,home)<=100?home.id:null;
+}
+{
+ let w=E.create(73201,0,'adaptive','stilldunes'),pair=null;
+ w.p.x=w.p.y=55;
+ for(let i=1;i<=7200&&!pair;i++){
+  E.step(w,{},dt);
+  if(i%10)continue;
+  const fa=C.living(w);
+  for(const a of fa){
+   const patch=localHome(w,a);
+   if(patch==null||a.eco.reserve>97)continue;
+   const b=fa.find(b=>b!==a&&b.eco.role===a.eco.role&&localHome(w,b)===patch&&E.dist(a,b)<=105&&E.clearShot(w,b,a));
+   if(b){pair={a:a.id,b:b.id,patch};break;}
+  }
+ }
+ ok(!!pair,'natural local adult community emerges');
+ const foundTick=w.ecology.ticks;
+ ok(C.summary(w).communityRelations.length===0,'no automatic reputation in natural community');
+ const saved=E.serialize(w),v=E.restore(saved);
+ ok(!!v,'natural community survives save before approach');
+ const a=v.enemies.find(e=>e.id===pair.a),b=v.enemies.find(e=>e.id===pair.b);
+ let gift=false,approachSteps=0;
+ for(let i=0;i<1200&&v.status==='playing'&&!a.dead&&!b.dead;i++){
+  if(v.pending){E.decide(v,false);continue;}
+  const d=E.dist(a,v.p),dx=a.x-v.p.x,dy=a.y-v.p.y;
+  const offer=d<50&&C.nearby(v)===a&&a.eco.reserve<97&&a.eco.giftCD<=0&&v.p.energy>=12;
+  const movement={x:d>42?dx/Math.max(1,d):0,y:d>42?dy/Math.max(1,d):0};
+  if(offer){
+   const control=E.restore(E.serialize(v));
+   ok(!!control,'organic gift control before input');
+   const previousGifts=C.learningStatus(v,b).gifts,previousReserve=a.eco.reserve;
+   E.step(control,movement,dt);
+   E.step(v,{...movement,offer:true},dt);
+   const relation=C.relationStatus(v,b);
+   if(relation?.gifts){
+    ok(relation.score===8&&relation.gifts===1&&relation.harms===0&&relation.patch===pair.patch,'actual witnessed gift earns exact local reputation');
+    ok(!C.relationStatus(control,control.enemies.find(e=>e.id===b.id)),'same approach without gift earns no reputation');
+    ok(a.eco.reserve>previousReserve&&v.p.energy<control.p.energy,'real gift transfers player energy into recipient reserve');
+    ok(C.learningStatus(v,b).gifts===previousGifts,'witness does not gain firsthand gift memory');
+    ok(v.effects.some(e=>e.kind==='ecoGift'),'gift emits its actual effect');
+    const r=E.restore(E.serialize(v));
+    ok(!!r&&C.relationStatus(r,r.enemies.find(e=>e.id===b.id))?.score===8,'organic witnessed evidence survives save');
+    E.step(v,{offer:true},dt);
+    ok(C.relationStatus(v,b)?.gifts===1,'immediate repeated input does not inflate evidence');
+    gift=true;approachSteps=i+1;break;
+   }
+  }else E.step(v,movement,dt);
+ }
+ ok(gift,'ordinary player approach and gift produce organic reputation');
+ console.log('Civilization organic interaction '+JSON.stringify({foundTick,approachSteps,subject:a.id,witness:b.id,patch:pair.patch,score:C.relationStatus(v,b).score,playerHP:v.p.hp}));
+}
+
 console.log('Living civilization longitudinal: '+n+'/'+n+' passed');
