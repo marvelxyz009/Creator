@@ -8,6 +8,14 @@ let browser,server,page,phase="startup";const report={renderers:[],errors:[]};
  await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});const url="http://127.0.0.1:"+server.address().port+"/play.html";
  const args=["--enable-unsafe-swiftshader"];if(process.env.DNA_SOFTWARE_GPU==="1")args.push("--use-gl=angle","--use-angle=swiftshader");
  browser=await chromium.launch({headless:true,args,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ // Desktop header must not clip the brand or force document horizontal scrolling.
+ phase="desktop header";const desktop=await browser.newContext({viewport:{width:1024,height:768}});page=await desktop.newPage();await page.goto(url);report.desktopHeader=[];
+ for(const [width,height] of [[1024,768],[1440,920],[1920,1080]]){
+  await page.setViewportSize({width,height});
+  const check=await page.evaluate(()=>{const h=document.querySelector("header"),brand=h.querySelector(".brand"),rail=h.querySelector(".top-actions"),r=h.getBoundingClientRect(),a=brand.getBoundingClientRect();rail.scrollLeft=rail.scrollWidth;const l=rail.lastElementChild.getBoundingClientRect(),q=rail.getBoundingClientRect(),result={width:innerWidth,height:innerHeight,brandInside:a.top>=r.top-.5&&a.bottom<=r.bottom+.5,brandHeight:a.height,railReach:l.right<=q.right+1,overflow:document.documentElement.scrollWidth>innerWidth+1};rail.scrollLeft=0;return result;});
+  if(!check.brandInside||!check.railReach||check.overflow)throw Error("desktop header "+JSON.stringify(check));report.desktopHeader.push(check);
+ }
+ await desktop.close();
  for(const [renderer,viewport] of [["2d",{width:360,height:800}],["webgl2",{width:390,height:844}]]){
   const ctx=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true});page=await ctx.newPage();const cdp=await ctx.newCDPSession(page);phase=renderer+":load";await page.bringToFront();
   page.on("pageerror",e=>report.errors.push(e.message));page.on("console",m=>{if(m.type()==="error")report.errors.push(m.text());});
