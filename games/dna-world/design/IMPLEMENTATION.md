@@ -214,3 +214,8 @@ Parent: f6c3075883c286c306bea76bc104b38b47871039. Fixed lost terminal effects in
 
 ## v0.38B1 native Web Audio acceptance gate (development)
 Parent: 9f9ecbdbcf53fbba70f817e6b9e524bf6d5d473a. Added an independent Chromium group that instruments the real output graph in the test page only and measures pre-device PCM, covering opt-in, genuine keyboard strike, mute during actual motion, resumed output and single-context reuse. JavaScript syntax checked. The analyser insertion technique was separately exercised in local Chromium 144 with a real oscillator, peak RMS 0.0854966 across 25 samples. The complete game test was not run locally because repository DNS/Codex remain unavailable; native CI pending. PCM amplitude is not listening quality or physical output verification. Next: verify current CI (including save recovery and fresh campaign matrix), inspect creature/animation/VFX quality and actual device audio/FPS. No merge/release.
+
+
+### v0.38B1 — swim camera framing review
+- Direct review of passing CI artifact 16458985268 (run 48647677472): game-swim.png is almost entirely occluded by geometry; a green CI result did not imply readable swimming. Mobile HUD density remains a visual concern.
+- Removed the forced 2.8-unit dive camera result, search for a body-size-aware arm above the basin floor and fall back to overhead framing if space is insufficient. No gameplay mutation. Actual helper tested 180 deterministic synthetic basin positions (112 underwater, 68 overhead); shortest arm 5.51. Source and all six offline bundles synchronized. Native screenshot validation pending; visual fix not yet confirmed. Next review dive camera in exact build, check transition smoothness and mobile HUD, continue full release acceptance.
