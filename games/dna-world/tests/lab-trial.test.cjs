@@ -6,9 +6,9 @@ console.log(n+" Lab trial engine checks passed");
 
 function testTrialUI(j){
  const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,{value:"",textContent:"",disabled:false,focus(){}});return elements.get(id)};
- const storage=new Map(),localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)??null};
+ const storage=new Map(),localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)??null,removeItem:k=>storage.delete(k)};
  const uiCode=j.slice(j.indexOf("function readSlot("),j.indexOf("function infinityDialog("));
- const ui=new Function("$","E","V","globalThis","localStorage","setTimeout",`let w=null,labTrial=null,mode="playing",pointer={},acc=0,speciesSelected="",terrain=null,saveKey="campaign",infinityKey="infinity",activeKey="active";const canvas={focus(){}},gpuOn=()=>true;function changeMode(m){mode=m}function hud(){}function startDialog(){mode="start"}function endDialog(){mode=w.status} ${uiCode} return {setWorld:x=>w=x,world:()=>w,mode:()=>mode,save,labDialog,exitLabTrial,labEndDialog,switchWorld};`)($,E,V,scope,localStorage,()=>{});
+ const ui=new Function("$","E","V","globalThis","localStorage","setTimeout",`let w=null,labTrial=null,mode="playing",pointer={},acc=0,speciesSelected="",terrain=null,saveKey="campaign",infinityKey="infinity",activeKey="active",switchKey="switch";const canvas={focus(){}},gpuOn=()=>true;function changeMode(m){mode=m}function hud(){}function startDialog(){mode="start"}function endDialog(){mode=w.status} ${uiCode} return {setWorld:x=>w=x,world:()=>w,mode:()=>mode,save,labDialog,exitLabTrial,labEndDialog,switchWorld};`)($,E,V,scope,localStorage,()=>{});
  const campaign=E.create(99,1,"adaptive","lumen"),inf=E.createInfinity(17,1,1,"adaptive");ui.setWorld(inf);ok(ui.save(),"infinity slot");ui.setWorld(campaign);ok(ui.save(),"campaign slot");
  function setup(raw,seed,biome){ui.labDialog();$("labGenome").value=raw;$("labSeed").value=String(seed);$("labRegion").value=biome;$("labBegin").onclick();}
  const raw=JSON.stringify(V.pure(1,0,0));
