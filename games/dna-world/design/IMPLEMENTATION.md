@@ -51,3 +51,7 @@ Nine deterministic organ expressions (X), temporary environmental fields and thr
 
 ## v0.36A DW-15 narrative closure (development)
 Evidence-gated final legacy choice and persistent reflection added after the three existing regional victories. Does not change routes or simulate additional outcomes. Journal displays requirements. Seven-core story/source encounter, full playthrough and browser acceptance remain open; DW-16/17 remain open. See latest checkpoint in LIVING-CIVILIZATION-v0.35.md.
+
+
+## v0.36B DW-15 seven core principles (development)
+Actual confirmed laws map to seven distinct core principles, displayed in journal/HUD/ending and derived from carried discovery evidence. No mandatory extra grind for existing victories. Controlled engine experiments in all three regions verify all seven; source confrontation still pending.

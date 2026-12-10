@@ -8,6 +8,29 @@ function testWorld(V,S,M,W,mk){
  let conquered=E.create(55,0,"adaptive","glasswater");for(let r of conquered.relays){conquered.p.x=r.x;conquered.p.y=r.y;conquered.p.energy=100;E.interact(conquered);}E.hit(conquered,conquered.enemies[6],9999);ok(conquered.outcome==="conquered"&&conquered.history[0].route==="conquered","combat route");
  let save=E.restore(E.serialize(w3));ok(save&&save.region.id==="stilldunes"&&save.history.length===3,"save campaign");let prior=mk(V,S,M,null).create(17,0);prior.matter.nodes[0].sampled=true;let migrated=E.restore(JSON.stringify(prior));ok(migrated&&migrated.region.legacy&&migrated.matter.nodes[0].sampled&&migrated.matter.nodes.length>8,"legacy migration");
  let chain=E.create(43,0);let c=chain.matter.nodes[0],d=chain.matter.nodes[1];c.material=M.material(5,"converter");d.material=M.material(6,"lattice");c.x=300;c.y=300;d.x=410;d.y=300;chain.p.x=260;chain.p.y=300;E.switchWeapon(chain,1);chain.p.attack=0;E.strike(chain,300,300);ok(chain.matter.evidence.conversion?.count===1&&chain.matter.evidence.conductance?.count===1,"conversion triggers neighboring law");ok(chain.effects.some(f=>f.kind==="matterLink"),"transfer event");
- let st=E.create(11,0);let node=st.matter.nodes[0];node.material=M.material(8,"inertia");st.p.x=node.x-40;st.p.y=node.y;E.switchWeapon(st,1);st.p.attack=0;E.strike(st,node.x,node.y);ok(node.fieldKind==="drag","drag field");E.step(st,{},1/60);ok(st.p.slow>0,"drag affects movement");return n;
+ let st=E.create(11,0);let node=st.matter.nodes[0];node.material=M.material(8,"inertia");st.p.x=node.x-40;st.p.y=node.y;E.switchWeapon(st,1);st.p.attack=0;E.strike(st,node.x,node.y);ok(node.fieldKind==="drag","drag field");E.step(st,{},1/60);ok(st.p.slow>0,"drag affects movement");
+ // DW-15: verified experiments, not birth stats, fill the seven-principle journal.
+ let journey=E.create(42,0);
+ ok(E.coreStudy(journey).count===0&&E.coreStudy(journey).cores.every(c=>!c.known),'birth DNA not knowledge');
+ function verifyRule(state,id){let p=state.p,node=state.matter.nodes.find(n=>n.material.family===W.familyForRule[id]);ok(!!node,'local material '+id);
+  let q=[{x:node.x-40,y:node.y},{x:node.x+40,y:node.y},{x:node.x,y:node.y-40},{x:node.x,y:node.y+40}].find(a=>E.clearShot(state,a,node));ok(!!q,'accessible stimulus '+id);p.x=q.x;p.y=q.y;p.energy=100;E.switchWeapon(state,W.ruleAction[id]);for(let i=0;i<8&&!state.matter.evidence[id]?.confirmed;i++){p.attack=0;E.strike(state,node.x,node.y);M.tick(state.matter,Math.max(.5,node.cooldown+.1));}ok(state.discoveries.includes(id),'actual confirmed '+id);}
+ function finishCoreRegion(state){for(let r of state.relays)if(r.active){state.p.x=r.x;state.p.y=r.y;state.p.energy=100;ok(E.interact(state),'core route relay');}state.p.x=state.region.sanctuary.x;state.p.y=state.region.sanctuary.y;ok(E.interact(state)&&state.status==='victory','core route restored');}
+ // Actual observed and compared linked damage.
+ let target=journey.enemies[0];E.hit(journey,target,10);ok(!E.coreStudy(journey).cores.find(c=>c.name==='Relation').known,'single observed link insufficient');journey.p.x=journey.relays[0].x;journey.p.y=journey.relays[0].y;journey.p.energy=100;ok(E.interact(journey),'sever link for comparison');E.hit(journey,target,3);ok(E.coreStudy(journey).cores.find(c=>c.name==='Relation').known,'relation verified');
+ function quiet(state){state.enemies.forEach((e,i)=>{e.x=1350;e.y=70+i*35;});}
+ quiet(journey);
+ let lattice=journey.matter.nodes.find(n=>n.material.family==='lattice');journey.p.x=lattice.x-40;journey.p.y=lattice.y;E.switchWeapon(journey,3);journey.p.attack=0;E.strike(journey,lattice.x,lattice.y);ok(!E.coreStudy(journey).cores.find(c=>c.name==='Energy').known,'single observed law insufficient');M.tick(journey.matter,3);
+ for(let id of ['conductance','growth','catalysis'])verifyRule(journey,id);
+ ok(E.coreStudy(journey).count===3,'three distinct core principles, no double count');finishCoreRegion(journey);journey=E.advance(journey);quiet(journey);
+ ok(E.coreStudy(journey).count===3&&Object.keys(journey.matter.evidence).length===0,'knowledge carries, local evidence does not');
+ for(let id of ['imprint','capacitor','stasis'])verifyRule(journey,id);
+ ok(E.coreStudy(journey).count===5,'memory and time discovered');finishCoreRegion(journey);journey=E.advance(journey);quiet(journey);
+ for(let id of ['fracture','inertia'])verifyRule(journey,id);
+ ok(E.coreStudy(journey).complete&&E.coreStudy(journey).count===7,'all seven principles from actual experiments');
+ let beforeCore=JSON.stringify(E.coreStudy(journey));let savedCore=E.restore(E.serialize(journey));ok(savedCore&&JSON.stringify(E.coreStudy(savedCore))===beforeCore,'core knowledge survives save');
+ finishCoreRegion(journey);ok(E.campaignLegacy(journey).closed&&E.coreStudy(journey).complete,'seven principles and original victory coexist');
+ let priorCore=E.create(42,0);ok(!E.coreStudy(priorCore).complete,'new life independent');
+
+return n;
 }
 console.log(testWorld(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/engine.js'))+' world integration checks passed');
