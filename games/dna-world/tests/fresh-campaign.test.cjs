@@ -6,7 +6,7 @@ const g={},root=path.resolve(__dirname,"../src"),read=f=>fs.readFileSync(path.jo
 new Function("document","performance","globalThis",read("visual-genesis.js"))({createElement:()=>({getContext:()=>({})})},perf,g);
 for(const f of ["skill-dna.js","matter-dna.js","world-dna.js","ecology-dna.js","memory-dna.js","engine.js"])new Function("globalThis","module","performance",read(f))(g,undefined,perf);
 const E=g.makeDNAEngine(g.DNAVisual),W=g.DNAWorld,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function play(seed,family,dt=1/60,full=false){
+function play(seed,family,dt=1/60,full=false,evade=false,social=false){
  let w=E.create(seed,family,"guardian"),log=[],steps=0;
  const tick=(input={})=>{if(w.pending)E.decide(w,false);E.step(w,{timedSkills:true,...input},dt);steps++};
  function pathTo(goal,radius){
@@ -36,7 +36,9 @@ function play(seed,family,dt=1/60,full=false){
      if(t%Math.round(.5/dt)===0||!route.length)route=pathTo(goal,radius-7);
      while(route.length&&dist(w.p,route[0])<14)route.shift();
      let q=route[0]||goal,dx=q.x-w.p.x,dy=q.y-w.p.y,n=Math.hypot(dx,dy)||1;
-     tick({x:dx/n,y:dy/n,sprint:w.p.energy>35});
+     // Respond to already-started enemy windups using legal movement and dodge input.
+     let imminent=evade&&w.enemies.some(a=>!a.dead&&dist(a,w.p)<160&&((a.wind>0&&a.wind<.2)||(a.queued?.wait>0&&a.queued.wait<.18)));
+     tick({x:dx/n,y:dy/n,sprint:w.p.energy>35,dodge:imminent&&w.p.energy>=22});
    }return false;
  }
  function requireStage(ok,stage){
@@ -68,6 +70,24 @@ function play(seed,family,dt=1/60,full=false){
      requireStage(!relay.active,"sever relay "+relay.id);
      if(full&&region==="lumen"&&relay.id===0)proveRelation(relay,true);
    }
+   // Learn through actual gifts and an accepted DNA offer, not seeded social counters.
+   if(social&&region!=="stilldunes"){
+     let prior=w.ecology.symbioses;
+     for(let attempt=0;attempt<8&&w.status==="playing";attempt++){
+       let target=w.enemies.filter(a=>!a.dead&&a.eco&&a.eco.role!=="warden"&&a.eco.age>=18&&!E.submerged(a)&&(!w.region.water||dist(a,w.region.water)>w.region.water.radius+45)).sort((a,b)=>dist(a,w.p)-dist(b,w.p))[0];
+       if(!target||!go(target,65))break;
+       for(let t=0;t<180&&w.status==="playing";t++){
+         if(dist(w.p,target)>82)break;
+         tick({offer:true});
+         if(w.pending)E.decide(w,w.mutations===0);
+         let e=E.nearbyEcology(w);
+         if(e&&E.bondCompanion(w,e.id))break;
+         if(E.companionState(w)&&w.ecology.symbioses>prior)break;
+       }
+       if(w.ecology.symbioses>prior&&(E.companionState(w)||attempt>=2))break;
+     }
+     requireStage(w.ecology.symbioses>prior,"share energy "+region);
+   }
    requireStage(E.knowledgeReady(w)&&go(w.region.sanctuary,76),"approach sanctuary");
    for(let t=0;t<Math.ceil(1/dt)&&w.status==="playing";t++)tick({interact:true});
    requireStage(w.status==="victory"&&w.outcome==="restored"&&!w.enemies[6].dead&&w.p.hp>0,"restoration victory");
@@ -78,6 +98,17 @@ function play(seed,family,dt=1/60,full=false){
    if(region!=="stilldunes"){const next=E.advance(w);requireStage(next&&next.history.length===log.length,"advance");w=next;}
  }
  requireStage(E.campaignLegacy(w).closed&&E.campaignLegacy(w).evidence.restored===3&&E.advance(w)===null,"campaign closed");
+ let alternatives=null;
+ if(social){
+   const l=E.campaignLegacy(w);alternatives={evidence:l.evidence,verified:[]};
+   requireStage(l.choices.find(c=>c.id==="symbiosis").eligible&&l.choices.find(c=>c.id==="transformation").eligible&&l.evidence.exchangeRegions>=2&&l.evidence.bondRegions>=1&&l.evidence.mutations>0,"earned social choices");
+   // Independently choose each reflection from the same legitimately completed save.
+   for(const id of ["symbiosis","transformation"]){
+     let c=E.restore(E.serialize(w));requireStage(E.chooseLegacy(c,id),"choose "+id);
+     c=E.restore(E.serialize(c));requireStage(c&&E.campaignLegacy(c).selected===id&&JSON.stringify(c.history)===JSON.stringify(w.history)&&!E.chooseLegacy(c,"restoration"),"persist and lock "+id);
+     alternatives.verified.push(id);
+   }
+ }
  requireStage(E.chooseLegacy(w,"restoration"),"choose earned reflection");
  w=E.restore(E.serialize(w));
  requireStage(w&&E.campaignLegacy(w).selected==="restoration"&&w.history.length===3,"reflection survives save");
@@ -102,9 +133,15 @@ function play(seed,family,dt=1/60,full=false){
    E.closeSourceField(field);w=E.restore(E.serialize(w));
    requireStage(w&&E.sourceStatus(w).status==="resolved","source save");
  }
- return {seed,family,dt,steps,regions:log,ending:E.campaignLegacy(w).selected,coreCount:E.coreStudy(w).count,source:source&&{status:source.status,turns:source.turns,reserve:source.reserve}};
+ return {seed,family,dt,steps,regions:log,ending:E.campaignLegacy(w).selected,...(alternatives?{alternatives}:{}),coreCount:E.coreStudy(w).count,source:source&&{status:source.status,turns:source.turns,reserve:source.reserve}};
 }
 console.log(JSON.stringify(play(42,0)));
 // Cover the default seed, zero seed, and additional biological frames.
 // All cases must pass; no filtering based on the outcome.
 for(const [seed,family] of [[42,0],[73201,0],[0,1],[99,4],[42,11]])console.log(JSON.stringify(play(seed,family,1/60,true)));
+
+// Keep the original six routes above; expand the default seed to all twelve body frames.
+// Mycel (6) dies on the unresponsive navigation-only driver; legal evasive input resolves it.
+for(let family=0;family<12;family++)console.log(JSON.stringify(play(73201,family,1/60,true,true)));
+// Independently persist both additional reflections, using actual ecological interaction.
+for(const seed of [42,73201,99])console.log(JSON.stringify(play(seed,0,1/60,false,true,true)));
