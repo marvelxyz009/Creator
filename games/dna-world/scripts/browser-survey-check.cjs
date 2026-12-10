@@ -128,17 +128,27 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   async function sourceClick(id){await sp.locator('#'+id).click();}
   await sourceClick('source-field');
   await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='source-field'&&!!dnaWorldDiagnostics.sourceField()?.target);
-  await sp.waitForTimeout(300);
+  // Software GPU can spend >105 ms on one frame. Drive by observed simulation progress, never wall-clock key pulses.
+  await sp.bringToFront();await sp.locator('#world').focus();
+  await sp.waitForFunction(()=>document.activeElement?.id==='world'&&document.hasFocus());
   const directionKeys=[['d',1,0],['a',-1,0],['s',0,1],['w',0,-1]];
   let start=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField());
-  for(let n=0;n<32;n++){
-   let s=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField());if(s.target.distance<48)break;
-   let dirs=await sp.evaluate(list=>list.map(([key,x,y])=>({key,...dnaWorldDiagnostics.sourceFieldVector(x,y)})),directionKeys);
-   let dx=s.target.x-s.position.x,dy=s.target.y-s.position.y;
-   let best=dirs.sort((a,b)=>(b.x*dx+b.y*dy)-(a.x*dx+a.y*dy))[0];
-   await sp.keyboard.down(best.key);await sp.waitForTimeout(105);await sp.keyboard.up(best.key);
+  try{
+   for(let n=0;n<48;n++){
+    let s=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField());if(s.target.distance<48)break;
+    let dirs=await sp.evaluate(list=>list.map(([key,x,y])=>({key,...dnaWorldDiagnostics.sourceFieldVector(x,y)})),directionKeys);
+    let dx=s.target.x-s.position.x,dy=s.target.y-s.position.y;
+    let best=dirs.sort((a,b)=>(b.x*dx+b.y*dy)-(a.x*dx+a.y*dy))[0];
+    await sp.keyboard.down(best.key);
+    try{await sp.waitForFunction(distance=>{let f=dnaWorldDiagnostics.sourceField();return f?.target&&(f.target.distance<48||f.target.distance<=distance-10);},s.target.distance,{timeout:15000});}
+    finally{await sp.keyboard.up(best.key);}
+   }
+   await sp.waitForFunction(()=>dnaWorldDiagnostics.sourceField().target.distance<60,null,{timeout:5000});
+  }catch(err){
+   let info=await sp.evaluate(()=>({mode:dnaWorldDiagnostics.mode(),renderer:dnaWorldDiagnostics.renderer(),field:dnaWorldDiagnostics.sourceField(),focus:document.hasFocus(),active:document.activeElement?.id}));
+   await sp.screenshot({path:path.join(out,'failure-source-movement-'+renderer+'.png')});
+   throw Error('source field movement '+JSON.stringify(info)+' '+err.message);
   }
-  await sp.waitForFunction(()=>dnaWorldDiagnostics.sourceField().target.distance<60);
   await sp.keyboard.press('j');await sp.waitForFunction(()=>dnaWorldDiagnostics.sourceField().turns===1,{},{timeout:10000});
   let physical=await sp.evaluate(()=>({field:dnaWorldDiagnostics.sourceField(),renderer:dnaWorldDiagnostics.renderer(),gl:dnaWorldDiagnostics.glError(),persisted:JSON.parse(localStorage.getItem('dna-world-journal-v04')).sourceTrace.length===1}));
   if(physical.renderer!==renderer||!physical.persisted||physical.field.reserve!==39||Math.hypot(physical.field.position.x-start.position.x,physical.field.position.y-start.position.y)<30||(renderer==='webgl2'&&physical.gl!==0))throw Error('physical source contact '+JSON.stringify(physical));
