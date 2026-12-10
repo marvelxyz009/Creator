@@ -1,6 +1,6 @@
 // DOM/canvas mock: validates controls and state flow, not real pixels or FPS.
 const fs=require('node:fs'),path=require('node:path');
-function makeHarness(sources,saved=null,gpuEnabled=false){
+function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const [visual,skill,matter,world,eco,memory,audio,art,engine,gpu,exchange,ui]=sources;
  let now=0,frame=null,errors=[],nodes=new Map(),events={},storage=new Map(),frames=0;
  if(saved)storage.set("dna-world-journal-v04",saved);
@@ -8,7 +8,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false){
  let serial=1;const constants={},gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="getUniformLocation")return(_,name)=>name;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getError")return()=>0;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=serial++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:serial++});return()=>{};}});
  class El{constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.textContent="";this.value="";this.width=240;this.height=196;this.listeners={};this.classList={toggle(){}}}
  setAttribute(k,v){this[k]=String(v)}
- getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){return {width:900,height:600,left:0,top:0}}
+ getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){this.rectReads=(this.rectReads||0)+1;return this.rect||{width:900,height:600,left:0,top:0}}
  get innerHTML(){return this._html||""}set innerHTML(v){this._html=v;this.children=[];for(let m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new El())}
  append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
  querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(id){(this.captured??=new Set()).add(id)}hasPointerCapture(id){return this.captured?.has(id)||false}releasePointerCapture(id){this.captured?.delete(id);this.listeners.lostpointercapture?.({pointerId:id})}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
@@ -19,9 +19,10 @@ function makeHarness(sources,saved=null,gpuEnabled=false){
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
  for(let src of [skill,matter,world,eco,memory,audio,art,engine,gpu,exchange])new Function("globalThis","module","performance",src)(glob,undefined,performance);
  const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
- new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con);
+ let layoutCallback=null;const Observer=observeLayout?class{constructor(cb){layoutCallback=cb}observe(){} }:undefined;
+ new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallback?.();else if(via==="window")events.resize?.();},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -172,6 +173,20 @@ function runUI(sources,standalone){
  trialEngine.step=function(world,input,dt){world.drops.push({x:world.p.x+1,y:world.p.y,genome:a.V.pure(92,8,3),id:12345});trialEngine.interact(world);trialEngine.step=originalTrialStep;return originalTrialStep(world,input,dt);};
  trial.tick(2);ok(trial.diag().mode()==="mutation","trial mutation actually pending");
  trial.el("labTrialMenu").onclick();ok(trial.diag().state().seed===98765&&trial.diag().mode()==="playing"&&trial.storage.get("dna-world-journal-v04")===beforeTrialExit,"discard pending trial without contaminating campaign");
+ // ResizeObserver path: stable frame does not read layout; actual viewport or layout changes do.
+ for(const gpu of [false,true]){
+  let layout=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu,true),cv=layout.el("world");
+  layout.tick(2);let initial=cv.rectReads;
+  ok(initial>0&&cv.width===900&&cv.height===600,"initial canvas size "+gpu);
+  layout.tick(60);ok(cv.rectReads===initial,"stable canvas avoids 60 layout reads "+gpu);
+  layout.resizeCanvas(390,520);layout.tick(1);ok(cv.width===390&&cv.height===520&&cv.rectReads===initial+1,"observer portrait resize "+gpu);
+  layout.resizeCanvas(844,360,"window");layout.tick(1);ok(cv.width===844&&cv.height===360&&cv.rectReads===initial+2,"window landscape resize "+gpu);
+  layout.el("touchToggle").onclick();layout.resizeCanvas(320,500,"none");
+  layout.tick(1);ok(cv.width===320&&cv.height===500&&layout.errors.length===0,"touch layout invalidates "+gpu);
+ }
+ let fallback=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),false,false),fc=fallback.el("world");
+ fallback.tick(1);fallback.resizeCanvas(420,320,"none");fallback.tick(1);
+ ok(fc.width===420&&fc.height===320&&fallback.errors.length===0,"canvas resize without observer fallback");
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===sources.length&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count()+rh1.count()+rh2.count()+rh3.count()+evoUI.count()+evoReload.count()+stUI.count()+sfUI.count()+srUI.count()+speciesUI.count()+reloadSpecies.count()+lineUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','genome-exchange.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
