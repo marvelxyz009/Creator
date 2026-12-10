@@ -104,7 +104,7 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
 
 
  // B3: actual births through ecology ticks, not fabricated pedigree IDs.
- function familyFixture(){
+ function familyFixture(checkGeneration=0){
   let w=E.create(73201,0,'adaptive','stilldunes');
   for(let e of C.living(w)){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;delete e.eco.waterHome;}
   w.p.x=w.p.y=55;
@@ -125,7 +125,34 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
    ok(C.routineStatus(w,learner)?.method==='parent'&&C.routineStatus(w,learner)?.established,'actual child learns from actual parent intake');
    ok(!C.learningStatus(w,learner).food&&JSON.stringify(learner.genome)===genome,'learning is not personal intake or inherited DNA');
   };
+  const observeParent=(parent,child)=>{
+   let gene=JSON.stringify(child.genome);
+   ok(!C.relationEvidence(w,child)&&!child.eco.communityRelation,'young starts without inherited reputation');
+   ok(C.juvenile(child)&&C.routineStatus(w,child)?.established,'young has learned local routine before witnessing');
+   parent.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,child),count:3,tick:w.ecology.ticks};
+   parent.x=node.x;parent.y=node.y;child.x=node.x+40;child.y=node.y;
+   w.p.x=node.x-20;w.p.y=node.y;w.p.altitude=0;w.p.energy=100;parent.eco.reserve=60;parent.eco.giftCD=0;
+   let canSee=(a,b)=>E.clearShot(w,a,b);
+   ok(canSee(child,parent)&&canSee(child,w.p),'real fixture sight to parent and player');
+   ok(C.feed(w,parent,()=>false)&&!child.eco.communityRelation,'occluded parent gift teaches no relation');
+   parent.eco.giftCD=0;parent.eco.reserve=60;w.p.energy=100;
+   ok(C.feed(w,parent,canSee),'actual parent gift');
+   let r=C.relationEvidence(w,child);
+   ok(r?.score===8&&r.juvenileGifts===1&&r.juvenileHarms===0&&r.active===false,'juvenile records only own observed parent benefit');
+   ok(!C.relationStatus(w,child)&&!C.relationGroups(w).some(g=>g.witnesses>0&&g.score===8),'juvenile not included in active community reputation');
+   ok(!C.learningStatus(w,child).gifts&&JSON.stringify(child.genome)===gene,'juvenile observation not firsthand gift or DNA');
+   E.hit(w,parent,10,false,'impact');
+   r=C.relationEvidence(w,child);ok(r?.score===-7&&r.juvenileHarms===1,'actual witnessed parent harm recorded');
+   let saved=E.restore(E.serialize(w));ok(saved&&C.relationEvidence(saved,saved.enemies.find(e=>e.id===child.id))?.juvenileHarms===1,'juvenile evidence persists through save');
+   let invalid=JSON.parse(E.serialize(w));invalid.enemies.find(e=>e.id===child.id).eco.communityRelation.juvenileGifts=2;ok(!E.restore(JSON.stringify(invalid)),'reject juvenile provenance greater than total');
+   for(let e of C.living(w)){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;}
+   while(child.eco.age<18)step();
+   child.x=node.x+40;child.y=node.y;child.eco.homePatch=patch.id;child.eco.migrationTarget=null;
+   r=C.relationStatus(w,child);ok(r?.score===-7&&r.juvenileGifts===1&&r.juvenileHarms===1,'same observed evidence becomes active after real maturation');
+   ok(!!E.restore(E.serialize(w)),'mature eyewitness save valid');
+  };
   teach(a,young);
+  if(checkGeneration===1){observeParent(a,young);return;}
   let saved=E.restore(E.serialize(w));ok(saved&&C.routineStatus(saved,saved.enemies.find(e=>e.id===young.id))?.method==='parent','natural pedigree and routine roundtrip');
   for(let e of C.living(w)){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;}
   while(young.eco.age<18)step();
@@ -136,9 +163,12 @@ w.ecology.ticks=b.eco.routine.tick+361;ok(!C.routineStatus(w,b),'routine expires
   ok(grand&&grand.genome.lineage.generation===2&&grand.eco.parents.includes(c.id),'second generation born via tick');
   ok(!C.routineStatus(w,grand),'second generation starts without learned routine even with established parent');
   teach(young,grand);
+  if(checkGeneration===2){observeParent(young,grand);return;}
   ok(!!E.restore(E.serialize(w)),'two-generation save valid');
  }
  familyFixture();
+ familyFixture(1);
+ familyFixture(2);
  // Shared routine changes movement using existing night rest; no global gathering.
  function restFixture({night=true,visible=true,shared=true,hungry=false,scarce=false,threat=false,reverse=false}={}){
   let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b]=[1000,1001].map(id=>fa.find(e=>e.id===id));

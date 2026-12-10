@@ -126,7 +126,7 @@ function makeEcologyDNA(){
  function carrySpecies(old,next){syncSpecies(old);initSpecies(next);let prior=clone(old.ecology.species),local=next.ecology.species.records;for(let r of prior.records)if(r.region===old.region.id&&r.state==="present"){r.state="lastSeen";r.lastAt=old.clock;}
  for(let r of local){r.firstAt=r.lastAt=next.clock;}next.ecology.species={version:1,records:[...prior.records,...local],pruned:prior.pruned};pruneSpecies(next,(old.research?.specimens||[]).map(q=>q.individual).filter(Boolean));}
  function speciesSummary(w){let s=w.ecology?.species;if(!s)return null;let live=new Set(living(w).map(e=>individualKey(w,e))),local=s.records.filter(r=>r.region===w.region.id);return {records:s.records.length,local:local.length,knownBorn:s.records.filter(r=>r.origin===w.region.id&&r.kind==="birth").length,knownDeaths:local.filter(r=>r.state==="dead").length,pruned:s.pruned,live:live.size,options:s.records.slice().sort((a,b)=>Number(live.has(b.key))-Number(live.has(a.key))||b.firstAt-a.firstAt||a.key.localeCompare(b.key)).map(r=>({key:r.key,name:individualName(r.key),role:r.role,generation:r.generation,state:live.has(r.key)?"present":r.state==="dead"?"dead":"lastSeen"}))};}
- function speciesDetail(w,key,V=null){let r=individualRecord(w,key);if(!r)return null;let e=living(w).find(a=>individualKey(w,a)===key);const node=k=>{let a=individualRecord(w,k);return {key:k,name:individualName(k),known:!!a,role:a?.role||null,generation:a?.generation??null};};return {...clone(r),name:individualName(key),state:e?"present":r.state==="dead"?"dead":"lastSeen",current:e?{role:e.eco.role,generation:e.genome.lineage?.generation||0,genes:e.genome.genes.slice(),family:e.genome.family,morph:morphVector(e.genome,V),niche:nicheProfile(w,e,V),learning:learningStatus(w,e),signals:signalStatus(w,e),routine:routineStatus(w,e),communityRelation:relationStatus(w,e)}:null,lineName:r.morphLine?morphLineName(r.morphLine):null,parents:r.parents.map(k=>({...node(k),parents:(individualRecord(w,k)?.parents||[]).map(node)})),children:w.ecology.species.records.filter(a=>a.parents.includes(key)).map(a=>node(a.key))};}
+ function speciesDetail(w,key,V=null){let r=individualRecord(w,key);if(!r)return null;let e=living(w).find(a=>individualKey(w,a)===key);const node=k=>{let a=individualRecord(w,k);return {key:k,name:individualName(k),known:!!a,role:a?.role||null,generation:a?.generation??null};};return {...clone(r),name:individualName(key),state:e?"present":r.state==="dead"?"dead":"lastSeen",current:e?{role:e.eco.role,generation:e.genome.lineage?.generation||0,genes:e.genome.genes.slice(),family:e.genome.family,morph:morphVector(e.genome,V),niche:nicheProfile(w,e,V),learning:learningStatus(w,e),signals:signalStatus(w,e),routine:routineStatus(w,e),communityRelation:relationEvidence(w,e)}:null,lineName:r.morphLine?morphLineName(r.morphLine):null,parents:r.parents.map(k=>({...node(k),parents:(individualRecord(w,k)?.parents||[]).map(node)})),children:w.ecology.species.records.filter(a=>a.parents.includes(key)).map(a=>node(a.key))};}
  function relatedPedigree(w,a,b){let ka=individualKey(w,a),kb=individualKey(w,b),anc=k=>{let p=individualRecord(w,k)?.parents||[];return [...p,...p.flatMap(x=>individualRecord(w,x)?.parents||[])];};return anc(ka).includes(kb)||anc(kb).includes(ka);}
  function validSpecies(w){let s=w.ecology,d=s.species;if(d===undefined)return true;let int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max,num=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max,time=v=>num(v,0,w.clock+1e-6),regions=["lumen","glasswater","stilldunes"];
  if(!d||d.version!==1||!int(d.pruned,0,Number.MAX_SAFE_INTEGER)||!Array.isArray(d.records)||d.records.length>pedigreeCap||new Set(d.records.map(r=>r.key)).size!==d.records.length)return false;
@@ -194,14 +194,20 @@ function makeEcologyDNA(){
  function validSignals(w){let ticks=w.ecology.ticks,patches=new Set(w.ecology.patches.map(p=>p.id)),num=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;return w.enemies.every(e=>{let s=e.eco?.signals;if(s===undefined)return true;if(!recordable(e)||!s||s.version!==1)return false;return ["alarm","food"].every(k=>{let q=s[k];return q===null||!!(q&&typeof q.source==="string"&&/^(lumen|glasswater|stilldunes):[0-9]+$/.test(q.source)&&q.source!==individualKey(w,e)&&Number.isInteger(q.tick)&&num(q.tick,ticks)&&(k==="alarm"?num(q.x,1440)&&num(q.y,920):patches.has(q.patch)));});});}
  // D1: regional, witnessed player-community reputation, distinct from firsthand learning.
  // Only actual benefit or actual damage to a member, seen by another member, counts.
- function relationCommunity(w,e){
-  if(!recordable(e)||e.dead||e.eco.role==="hunter"||juvenile(e)||waterResident(w,e)||companion(w)===e||e.eco.migrationTarget!=null)return null;
+ function relationCommunity(w,e,allowJuvenile=false){
+  if(!recordable(e)||e.dead||e.eco.role==="hunter"||(!allowJuvenile&&juvenile(e))||waterResident(w,e)||companion(w)===e||e.eco.migrationTarget!=null)return null;
   let home=territory(w,e),r=routineStatus(w,e);
   return home&&r?.established&&r.patch===home.id&&distance(e,home)<=100?{patch:home.id,role:e.eco.role}:null;
  }
+ // D2b: juveniles may retain personally observed parent-directed events after learning the local routine.
+ // Their evidence is visible in the dossier, but only adult membership activates it.
+ function relationEvidence(w,e){
+  let group=relationCommunity(w,e,true),r=e.eco?.communityRelation;
+  return group&&r&&r.patch===group.patch&&r.role===group.role?{...r,active:!juvenile(e)}:null;
+ }
  function relationStatus(w,e){
-  let group=relationCommunity(w,e),r=e.eco?.communityRelation;
-  return group&&r&&r.patch===group.patch&&r.role===group.role?{...r}:null;
+  let r=relationEvidence(w,e);if(!r?.active)return null;
+  const {active,...evidence}=r;return evidence;
  }
  function observeCommunityAction(w,subject,kind,amount,canSee){
   if(!canSee||amount<(kind==="gift"?3:8)||Math.abs((w.p.altitude||0))>24)return;
@@ -209,11 +215,13 @@ function makeEcologyDNA(){
   let close=(a,b)=>distance(a,b)<=105&&Math.abs((a.altitude||0)-(b.altitude||0))<=24&&canSee(a,b);
   for(let witness of living(w)){
    if(witness===subject)continue;
-   let g=relationCommunity(w,witness);if(!g||g.patch!==group.patch||g.role!==group.role||!close(witness,subject)||!close(witness,w.p))continue;
-   let a=witness.eco,r=relationStatus(w,witness)||{version:1,...group,score:0,gifts:0,harms:0,lastGift:null,lastHarm:null};
+   let young=juvenile(witness),g=relationCommunity(w,witness,young);
+   if(!g||g.patch!==group.patch||g.role!==group.role||young&&!witness.eco.parents.includes(subject.id)||!close(witness,subject)||!close(witness,w.p))continue;
+   let a=witness.eco,prior=a.communityRelation,r=prior&&prior.patch===g.patch&&prior.role===g.role?{...prior}:{version:1,...group,score:0,gifts:0,harms:0,lastGift:null,lastHarm:null};
    let key=kind==="gift"?"lastGift":"lastHarm",count=kind==="gift"?"gifts":"harms",tick=w.ecology.ticks;
    if(r[key]!==null&&tick-r[key]<8)continue;
    r[key]=tick;r[count]=Math.min(1000000,r[count]+1);r.score=clamp(r.score+(kind==="gift"?8:-15),-100,100);
+   if(young){r.juvenileGifts=r.juvenileGifts||0;r.juvenileHarms=r.juvenileHarms||0;let k=kind==="gift"?"juvenileGifts":"juvenileHarms";r[k]=Math.min(r[count],r[k]+1);}
    a.communityRelation=r;
   }
  }
@@ -247,7 +255,7 @@ function makeEcologyDNA(){
  function validRelations(w){
   let ids=new Set(w.ecology.patches.map(p=>p.id)),integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
   return w.enemies.every(e=>{let r=e.eco?.communityRelation;if(r===undefined)return true;
-   return !!(recordable(e)&&r&&r.version===1&&ids.has(r.patch)&&["grazer","symbiont"].includes(r.role)&&r.role===e.eco.role&&integer(r.score,-100,100)&&integer(r.gifts,0,1000000)&&integer(r.harms,0,1000000)&&r.gifts+r.harms>0&&(r.gifts===0?r.lastGift===null:integer(r.lastGift,0,w.ecology.ticks))&&(r.harms===0?r.lastHarm===null:integer(r.lastHarm,0,w.ecology.ticks)));
+   return !!(recordable(e)&&r&&r.version===1&&ids.has(r.patch)&&["grazer","symbiont"].includes(r.role)&&r.role===e.eco.role&&integer(r.score,-100,100)&&integer(r.gifts,0,1000000)&&integer(r.harms,0,1000000)&&r.gifts+r.harms>0&&((r.juvenileGifts===undefined&&r.juvenileHarms===undefined)||(e.eco.parents.length>0&&integer(r.juvenileGifts,0,r.gifts)&&integer(r.juvenileHarms,0,r.harms)&&r.juvenileGifts+r.juvenileHarms>0))&&(r.gifts===0?r.lastGift===null:integer(r.lastGift,0,w.ecology.ticks))&&(r.harms===0?r.lastHarm===null:integer(r.lastHarm,0,w.ecology.ticks)));
   });
  }
  function learningOf(w,e){let a=e.eco;if(!a.learning)a.learning={version:1,fear:0,danger:null,food:null,gifts:0,hits:0};return a.learning;}
@@ -453,6 +461,6 @@ function makeEcologyDNA(){
  }
  function carry(old,next){if(!old.ecology||!next.ecology)return;let d=old.ecology.disturbance;next.ecology.disturbance=clamp(8+d*.22+(old.outcome==="conquered"?8:-4),0,45);let mult=old.outcome==="restored"?1.10:.92;for(let p of next.ecology.patches)p.amount=Math.min(p.capacity,p.amount*mult);event(next.ecology,old.outcome==="restored"?"A restored region supports the next habitat.":"Disturbance from the previous region leaves a small regional imprint.");carrySpecies(old,next);}
  function validate(w){let s=w.ecology;return !!(s?.version===1&&Number.isInteger(s.rng)&&s.rng>=0&&s.rng<=4294967295&&Number.isInteger(s.habitatAdaptations??0)&&(s.habitatAdaptations??0)>=0&&Number.isInteger(s.nextId)&&s.nextId>=1000&&Number.isInteger(s.ticks)&&s.ticks>=0&&Number.isFinite(s.accumulator)&&s.accumulator>=0&&s.accumulator<interval+.001&&Number.isFinite(s.disturbance)&&s.disturbance>=0&&s.disturbance<=100&&["births","naturalDeaths","playerDeaths","hunts","adaptations","symbioses","harvests","reactions"].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&Array.isArray(s.events)&&s.events.length<=10&&s.events.every(e=>typeof e.message==="string"&&Number.isFinite(e.tick))&&Array.isArray(s.patches)&&s.patches.length===w.matter.nodes.length&&new Set(s.patches.map(p=>p.id)).size===s.patches.length&&s.patches.every(p=>w.matter.nodes.some(n=>n.id===p.id)&&[p.amount,p.capacity,p.regen].every(Number.isFinite)&&p.capacity>0&&p.amount>=0&&p.amount<=p.capacity+.001&&p.regen>=0)&&w.enemies.length<=7+cap+2&&new Set(w.enemies.map(e=>e.id)).size===w.enemies.length&&w.enemies.every(e=>e.boss||e.eco&&["warden",...roles].includes(e.eco.role)&&["age","reserve","trust","hostile","birthCD","feedCD","adaptCD"].every(k=>Number.isFinite(e.eco[k])&&e.eco[k]>=0)&&e.eco.reserve<=100&&e.eco.trust<=1&&Number.isInteger(e.eco.habitatStages??0)&&(e.eco.habitatStages??0)>=0&&(e.eco.habitatStages??0)<=3&&Number.isFinite(e.eco.habitatExposure??0)&&(e.eco.habitatExposure??0)>=0&&(e.eco.habitatExposure??0)<=20&&["impact","energy"].every(k=>Number.isFinite(e.eco.pressure?.[k])&&e.eco.pressure[k]>=0&&e.eco.pressure[k]<=100&&Number.isFinite(e.eco.resistance?.[k])&&e.eco.resistance[k]>=0&&e.eco.resistance[k]<=.20))&&(s.waterNutrients===undefined||Number.isFinite(s.waterNutrients)&&s.waterNutrients>=0&&s.waterNutrients<=100)&&w.enemies.every(e=>e.eco?.waterHome===undefined||typeof e.eco.waterHome==="string"&&/^(lumen|glasswater):basin$/.test(e.eco.waterHome))&&s.nextId>Math.max(999,...w.enemies.map(e=>e.id))&&validSocial(w)&&validDynamics(w)&&validSpecies(w)&&validLearning(w)&&validSignals(w)&&validRoutines(w)&&validRelations(w));}
- return {cap,roles,labels,initSpecies,individualKey,speciesSummary,speciesDetail,learningStatus,signalStatus,routineStatus,relationStatus,relationGroups,lineageCatalog,morphType,morphVector,nicheProfile,warmMorphs,initDynamics,dynamicsStatus,populationReading,foodWebStatus,recoveryEpisode,refreshDynamicsBaseline,waterResident,roleOf,profile,habitatProfile,habitatAdapt,territory,society,juvenile,guarded,planPacks,companion,bondable,bond,commandCompanion,spendSupport,companionState,canTravel,travel,create,tick,moveActor,summary,death,onHit,resistance,harvest,react,nearby,feed,carry,validate,birth,living,adapt};
+ return {cap,roles,labels,initSpecies,individualKey,speciesSummary,speciesDetail,learningStatus,signalStatus,routineStatus,relationStatus,relationEvidence,relationGroups,lineageCatalog,morphType,morphVector,nicheProfile,warmMorphs,initDynamics,dynamicsStatus,populationReading,foodWebStatus,recoveryEpisode,refreshDynamicsBaseline,waterResident,roleOf,profile,habitatProfile,habitatAdapt,territory,society,juvenile,guarded,planPacks,companion,bondable,bond,commandCompanion,spendSupport,companionState,canTravel,travel,create,tick,moveActor,summary,death,onHit,resistance,harvest,react,nearby,feed,carry,validate,birth,living,adapt};
 }
 if(typeof module==="object"&&module.exports)module.exports=makeEcologyDNA;else globalThis.DNAEcology=makeEcologyDNA();
