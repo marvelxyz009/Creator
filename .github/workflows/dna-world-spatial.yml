@@ -3,6 +3,9 @@ on:
   push:
     branches: [dna-world-v029-movement]
     paths:
+      - 'games/dna-world/src/**'
+      - 'games/dna-world/tests/**'
+      - 'games/dna-world/index.html'
       - 'games/dna-world/play.html'
       - 'games/dna-world/prototypes/spatial-lab-v029.html'
       - 'games/dna-world/prototypes/mastery-lab-v030.html'
