@@ -221,5 +221,63 @@ w.p.x=a[0].x+20;w.p.y=a[0].y;w.p.altitude=0;let raw=E.serialize(w);if(!E.restore
   await page.screenshot({path:path.join(out,'goodwill-'+renderer+'.png')});report.goodwill.trials.push(result);await ctx.close();
  }
 
+
+ // D2b: actual birth/feeding scheduler, witnessed evidence and adult movement, both HUD states.
+ let generationInit=await browser.newPage();await generationInit.goto(url);await generationInit.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+ let generation=await generationInit.evaluate(()=>{function d2bFixture(E,C,V,ok){
+ let w=E.create(73201,0,'adaptive','stilldunes'),[a,b,c]=[1000,1001,1004].map(id=>w.enemies.find(e=>e.id===id)),patch=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===patch.id);
+ const resetFar=()=>{for(let e of C.living(w)){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.moveCD=18;e.eco.migrationTarget=null;delete e.eco.waterHome;}w.p.x=w.p.y=55;};
+ const visible=(a,b)=>E.clearShot(w,a,b);
+ const step=()=>{w.clock+=.5;C.tick(w,.5,V,{effect(){},hurtPlayer(){},observeThreat:visible,naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});};
+ resetFar();for(let [i,e] of [a,b].entries()){e.x=300+i*65;e.y=750;e.eco.age=30;e.eco.birthCD=0;}
+ for(let i=0;i<4;i++)step();
+ let child=C.living(w).find(e=>e.eco.parents.includes(a.id));ok(child&&child.eco.parents.includes(b.id)&&C.juvenile(child),'D2b actual birth');
+ resetFar();for(let p of w.ecology.patches){p.amount=0;p.regen=0;}patch.amount=patch.capacity;
+ const position=()=>{a.x=node.x;a.y=node.y;child.x=node.x+40;child.y=node.y;a.eco.homePatch=child.eco.homePatch=patch.id;w.p.x=node.x-20;w.p.y=node.y;w.p.altitude=0;};
+ position();a.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,b),count:3,tick:w.ecology.ticks};
+ function gift(e){e.eco.reserve=60;e.eco.giftCD=0;w.p.energy=100;return C.feed(w,e,visible);}
+ ok(gift(a)&&!child.eco.communityRelation,'unlearned child cannot acquire reputation');
+ w.p.x=w.p.y=55;
+ for(let i=1;i<=17;i++){position();w.p.x=w.p.y=55;a.eco.reserve=[1,9,17].includes(i)?30:95;child.eco.reserve=95;step();}
+ position();ok(C.routineStatus(w,child)?.established&&C.routineStatus(w,child).method==='parent'&&C.juvenile(child),'actual visible feeding establishes juvenile routine');
+ c.x=node.x+22;c.y=node.y+22;c.eco.homePatch=patch.id;c.eco.age=30;c.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,b),count:3,tick:w.ecology.ticks};
+ ok(gift(c)&&!child.eco.communityRelation,'unrelated adult benefit does not teach juvenile reputation');
+ c.x=1350;c.y=800;
+ let region=w.region;w.region={...region,obstacles:[{x:node.x+20,y:node.y,r:8,height:60}]};
+ ok(!visible(child,a)&&!visible(child,w.p)&&gift(a)&&!child.eco.communityRelation,'real physical cover prevents juvenile observation');w.region=region;
+ ok(visible(child,a)&&visible(child,w.p)&&gift(a),'visible parent benefit');
+ ok(C.relationEvidence(w,child)?.score===8&&!C.relationStatus(w,child),'juvenile evidence inactive');
+ ok(gift(a)&&C.relationEvidence(w,child)?.gifts===1,'juvenile witness cooldown');
+ E.hit(w,a,10,false,'impact');
+ ok(C.relationEvidence(w,child)?.score===-7,'first harm observed');
+ for(let i=0;i<8;i++){position();w.p.x=w.p.y=55;for(let e of [a,child])e.eco.reserve=95;step();}
+ position();ok(C.juvenile(child),'still juvenile at second spaced harm');
+ E.hit(w,a,10,false,'impact');ok(C.relationEvidence(w,child)?.score===-22&&C.relationEvidence(w,child)?.juvenileHarms===2&&!C.relationStatus(w,child),'second harm creates negative inactive evidence');
+ for(let e of C.living(w))if(e!==child){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;}
+ w.p.x=child.x+18;w.p.y=child.y;
+ let juvenileRaw=E.serialize(w),key=C.individualKey(w,child),saved=E.restore(juvenileRaw);
+ ok(saved&&C.relationEvidence(saved,saved.enemies.find(e=>e.id===child.id))?.active===false,'juvenile snapshot roundtrip');
+ resetFar();while(child.eco.age<18)step();
+ child.x=node.x+40;child.y=node.y;child.eco.homePatch=patch.id;child.eco.migrationTarget=null;child.eco.reserve=96;child.eco.hostile=0;delete child.eco.signals;w.p.x=child.x+43;w.p.y=child.y;w.p.altitude=0;
+ ok(C.relationStatus(w,child)?.score===-22,'mature eyewitness retains exact evidence');
+ let before=E.dist(child,w.p);w.ecology.accumulator=.49;E.step(w,{},1/60);let after=E.dist(child,w.p);
+ ok(child.eco.intent.communityCaution&&after>before,'mature eyewitness actual cautious movement');
+ let adultRaw=E.serialize(w);ok(!!E.restore(adultRaw),'adult caution snapshot roundtrip');
+ return {juvenileRaw,adultRaw,key,before,after,score:-22};
+}
+ return d2bFixture(dnaWorldDiagnostics.engine,DNAEcology,DNAVisual,(v,m)=>{if(!v)throw Error(m);});});
+ await generationInit.close();report.generation={before:generation.before,after:generation.after,score:generation.score,trials:[]};
+ for(let renderer of ['2d','webgl2'])for(let stage of ['juvenile','adult']){
+  let ctx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),page=await ctx.newPage();
+  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+  await page.addInitScript(save=>{localStorage.setItem('dna-world-journal-v04',save);const raf=window.requestAnimationFrame.bind(window);let t;window.requestAnimationFrame=cb=>raf(ts=>{if(t===undefined)t=ts+250;cb(t);});},stage==='juvenile'?generation.juvenileRaw:generation.adultRaw);
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing',{}, {timeout:45000});
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById('viewBtn').click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  await page.waitForFunction(key=>Array.from(document.getElementById('speciesChoice').options).some(o=>o.value===key),generation.key,{timeout:20000});
+  let result=await page.evaluate(key=>{let D=dnaWorldDiagnostics,choice=document.getElementById('speciesChoice');choice.value=key;choice.dispatchEvent(new Event('change'));return {renderer:D.renderer(),detail:document.getElementById('speciesDetail').textContent,nearby:document.getElementById('ecoNearby').textContent,cautious:D.society().communityCautious,gl:D.glError()};},generation.key);
+  if(!result.detail.includes('Witnessed community reputation -22')||!result.detail.includes('observed while young: 1 gifts / 2 harms')||(stage==='juvenile')!==result.detail.includes('not active until adulthood')||stage==='adult'&&result.cautious<1||renderer==='webgl2'&&result.gl!==0)throw Error('generation HUD '+JSON.stringify({stage,result}));
+  await page.screenshot({path:path.join(out,'generation-'+stage+'-'+renderer+'.png')});report.generation.trials.push({stage,...result});await ctx.close();
+ }
  if(report.errors.length)throw Error(report.errors.join('; '));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

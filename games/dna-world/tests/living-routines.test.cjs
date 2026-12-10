@@ -457,4 +457,48 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
   ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers&&[x.b,x.d].every(e=>e.eco.intent.kind==='flee'),'predator escape takes precedence over goodwill');
 
  }
+
+ // D2b QA: controlled actual birth and observations, then real movement.
+function d2bFixture(E,C,V,ok){
+ let w=E.create(73201,0,'adaptive','stilldunes'),[a,b,c]=[1000,1001,1004].map(id=>w.enemies.find(e=>e.id===id)),patch=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===patch.id);
+ const resetFar=()=>{for(let e of C.living(w)){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;e.eco.moveCD=18;e.eco.migrationTarget=null;delete e.eco.waterHome;}w.p.x=w.p.y=55;};
+ const visible=(a,b)=>E.clearShot(w,a,b);
+ const step=()=>{w.clock+=.5;C.tick(w,.5,V,{effect(){},hurtPlayer(){},observeThreat:visible,naturalDeath(e,cause){e.dead=true;e.hp=0;C.death(w,e,cause);}});};
+ resetFar();for(let [i,e] of [a,b].entries()){e.x=300+i*65;e.y=750;e.eco.age=30;e.eco.birthCD=0;}
+ for(let i=0;i<4;i++)step();
+ let child=C.living(w).find(e=>e.eco.parents.includes(a.id));ok(child&&child.eco.parents.includes(b.id)&&C.juvenile(child),'D2b actual birth');
+ resetFar();for(let p of w.ecology.patches){p.amount=0;p.regen=0;}patch.amount=patch.capacity;
+ const position=()=>{a.x=node.x;a.y=node.y;child.x=node.x+40;child.y=node.y;a.eco.homePatch=child.eco.homePatch=patch.id;w.p.x=node.x-20;w.p.y=node.y;w.p.altitude=0;};
+ position();a.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,b),count:3,tick:w.ecology.ticks};
+ function gift(e){e.eco.reserve=60;e.eco.giftCD=0;w.p.energy=100;return C.feed(w,e,visible);}
+ ok(gift(a)&&!child.eco.communityRelation,'unlearned child cannot acquire reputation');
+ w.p.x=w.p.y=55;
+ for(let i=1;i<=17;i++){position();w.p.x=w.p.y=55;a.eco.reserve=[1,9,17].includes(i)?30:95;child.eco.reserve=95;step();}
+ position();ok(C.routineStatus(w,child)?.established&&C.routineStatus(w,child).method==='parent'&&C.juvenile(child),'actual visible feeding establishes juvenile routine');
+ c.x=node.x+22;c.y=node.y+22;c.eco.homePatch=patch.id;c.eco.age=30;c.eco.routine={version:1,patch:patch.id,source:C.individualKey(w,b),count:3,tick:w.ecology.ticks};
+ ok(gift(c)&&!child.eco.communityRelation,'unrelated adult benefit does not teach juvenile reputation');
+ c.x=1350;c.y=800;
+ let region=w.region;w.region={...region,obstacles:[{x:node.x+20,y:node.y,r:8,height:60}]};
+ ok(!visible(child,a)&&!visible(child,w.p)&&gift(a)&&!child.eco.communityRelation,'real physical cover prevents juvenile observation');w.region=region;
+ ok(visible(child,a)&&visible(child,w.p)&&gift(a),'visible parent benefit');
+ ok(C.relationEvidence(w,child)?.score===8&&!C.relationStatus(w,child),'juvenile evidence inactive');
+ ok(gift(a)&&C.relationEvidence(w,child)?.gifts===1,'juvenile witness cooldown');
+ E.hit(w,a,10,false,'impact');
+ ok(C.relationEvidence(w,child)?.score===-7,'first harm observed');
+ for(let i=0;i<8;i++){position();w.p.x=w.p.y=55;for(let e of [a,child])e.eco.reserve=95;step();}
+ position();ok(C.juvenile(child),'still juvenile at second spaced harm');
+ E.hit(w,a,10,false,'impact');ok(C.relationEvidence(w,child)?.score===-22&&C.relationEvidence(w,child)?.juvenileHarms===2&&!C.relationStatus(w,child),'second harm creates negative inactive evidence');
+ for(let e of C.living(w))if(e!==child){e.x=1350;e.y=800;e.eco.reserve=95;e.eco.birthCD=1000;}
+ w.p.x=child.x+18;w.p.y=child.y;
+ let juvenileRaw=E.serialize(w),key=C.individualKey(w,child),saved=E.restore(juvenileRaw);
+ ok(saved&&C.relationEvidence(saved,saved.enemies.find(e=>e.id===child.id))?.active===false,'juvenile snapshot roundtrip');
+ resetFar();while(child.eco.age<18)step();
+ child.x=node.x+40;child.y=node.y;child.eco.homePatch=patch.id;child.eco.migrationTarget=null;child.eco.reserve=96;child.eco.hostile=0;delete child.eco.signals;w.p.x=child.x+43;w.p.y=child.y;w.p.altitude=0;
+ ok(C.relationStatus(w,child)?.score===-22,'mature eyewitness retains exact evidence');
+ let before=E.dist(child,w.p);w.ecology.accumulator=.49;E.step(w,{},1/60);let after=E.dist(child,w.p);
+ ok(child.eco.intent.communityCaution&&after>before,'mature eyewitness actual cautious movement');
+ let adultRaw=E.serialize(w);ok(!!E.restore(adultRaw),'adult caution snapshot roundtrip');
+ return {juvenileRaw,adultRaw,key,before,after,score:-22};
+}
+ d2bFixture(E,C,V,ok);
  console.log('Living routines: '+n+'/'+n+' passed');
