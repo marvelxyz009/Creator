@@ -16,7 +16,7 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
  let touchStick=null,touchVector={x:0,y:0},touchHeld=new Map(),touchPressed=new Set();
  const touchActions=[{"code":"KeyJ","hold":true,"source":true},{"code":"KeyQ","hold":false,"source":false},{"code":"KeyR","hold":false,"source":false},{"code":"KeyX","hold":false,"source":false},{"code":"KeyV","hold":false,"source":false},{"code":"Space","hold":false,"source":false},{"code":"KeyH","hold":false,"source":false},{"code":"KeyY","hold":false,"source":false},{"code":"ShiftLeft","hold":true,"source":false},{"code":"KeyB","hold":true,"source":false},{"code":"KeyZ","hold":true,"source":false},{"code":"KeyE","hold":false,"source":true},{"code":"KeyG","hold":false,"source":false}];
  const touchLive=()=>touchEnabled&&(mode==="playing"||mode==="source-field");
- const held=code=>keys.has(code)||[...touchHeld.values()].includes(code);
+ const held=code=>{if(keys.has(code))return true;for(let value of touchHeld.values())if(value===code)return true;return false;};
  const edge=code=>pressed.has(code)||touchPressed.has(code);
  function clearEdges(){pressed.clear();touchPressed.clear();}
  function releaseTouchCapture(el,id){try{if(id!==null&&el?.hasPointerCapture?.(id))el.releasePointerCapture(id);}catch{/* pointer may already have ended */}}
