@@ -134,5 +134,35 @@ w.p.x=a[0].x+20;w.p.y=a[0].y;w.p.altitude=0;let raw=E.serialize(w);if(!E.restore
   await page.screenshot({path:path.join(out,'boundary-'+renderer+'.png')});report.boundary.trials.push(result);await ctx.close();
  }
 
+ // D1: actual witnessed hits, cautious movement, and saved witness provenance in both renderers.
+ let relationInit=await browser.newPage();await relationInit.goto(url);await relationInit.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+ let relation=await relationInit.evaluate(()=>{
+  let E=dnaWorldDiagnostics.engine,w=E.create(73201,0,'adaptive','stilldunes'),fa=w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden'),[a,b,d]=[1000,1001,1004].map(id=>fa.find(e=>e.id===id)),p=w.ecology.patches[0],node=w.matter.nodes.find(n=>n.id===p.id);
+  for(let e of fa){e.x=1350;e.y=800;e.altitude=0;e.eco.reserve=95;e.eco.birthCD=1000;delete e.eco.waterHome;}
+  for(let q of w.ecology.patches)q.regen=0;
+  for(let [i,e] of [a,b,d].entries()){e.x=node.x+20+i*18;e.y=node.y;e.eco.homePatch=p.id;e.eco.age=25;e.eco.moveCD=18;e.eco.routine={version:1,patch:p.id,count:3,tick:0,source:'stilldunes:1007'};e.eco.hostile=0;}
+  w.p.x=a.x-25;w.p.y=a.y;w.p.altitude=0;w.p.energy=100;
+  E.hit(w,a,10,false,'impact');w.ecology.ticks=8;E.hit(w,a,10,false,'impact');
+  if(b.eco.communityRelation?.score!==-30||b.eco.communityRelation.harms!==2||b.eco.learning)throw Error('witness evidence mismatch');
+  delete b.eco.signals;b.eco.reserve=96;b.eco.hostile=0;w.ecology.accumulator=.49;let before=E.dist(b,w.p);E.step(w,{},1/60);let after=E.dist(b,w.p);
+  if(!b.eco.intent.communityCaution||!(after>before))throw Error('witness caution motion '+JSON.stringify({before,after,intent:b.eco.intent}));
+  for(let e of fa)if(e!==b){e.x=1350;e.y=800;}
+  w.p.x=b.x+18;w.p.y=b.y;let raw=E.serialize(w),r=E.restore(raw);
+  if(!r||r.enemies.find(e=>e.id===b.id).eco.communityRelation.score!==-30)throw Error('witness save invalid');
+  return {raw,key:w.region.id+':'+b.id,before,after};});
+ await relationInit.close();report.relation={before:relation.before,after:relation.after,trials:[]};
+ for(let renderer of ['2d','webgl2']){
+  let ctx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),page=await ctx.newPage();
+  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+  await page.addInitScript(save=>{localStorage.setItem('dna-world-journal-v04',save);const raf=window.requestAnimationFrame.bind(window);let t;window.requestAnimationFrame=cb=>raf(ts=>{if(t===undefined)t=ts+250;cb(t);});},relation.raw);
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing',{}, {timeout:45000});
+  await page.waitForFunction(()=>dnaWorldDiagnostics.society().communityCautious>=1&&document.getElementById('ecoCounts').textContent.includes('Community witnesses')&&document.getElementById('ecoNearby').textContent.includes('witnessed reputation -30'),{}, {timeout:20000});
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById('viewBtn').click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  let result=await page.evaluate(key=>{let D=dnaWorldDiagnostics,choice=document.getElementById('speciesChoice');choice.value=key;choice.dispatchEvent(new Event('change'));return {renderer:D.renderer(),society:D.society(),nearby:document.getElementById('ecoNearby').textContent,detail:document.getElementById('speciesDetail').textContent,gl:D.glError()};},relation.key);
+  if(!result.detail.includes('Witnessed community reputation -30')||!result.detail.includes('2 harmful actions')||renderer==='webgl2'&&result.gl!==0)throw Error('witness HUD '+JSON.stringify(result));
+  await page.screenshot({path:path.join(out,'relation-'+renderer+'.png')});report.relation.trials.push(result);await ctx.close();
+ }
+
  if(report.errors.length)throw Error(report.errors.join('; '));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

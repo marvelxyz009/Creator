@@ -12,7 +12,7 @@ function makeEcologyDNA(){
  function habitatProfile(g,region){let [e,f,t,s,m,r,me]=g.genes.map(x=>clamp(x,0,100)/100),fitness=region==="glasswater"?.60*me+.40*s:region==="stilldunes"?.65*s+.35*f:.55*m+.45*s;return {fitness,metabolism:.90+.15*(1-fitness),gain:region==="glasswater"?6:region==="stilldunes"?3:4,cost:region==="lumen"?0:2};}
  function habitatAdapt(w,e,genetics){let a=e.eco;if(!a||a.role==="warden"||e.dead)return false;let stages=a.habitatStages||0,profile=habitatProfile(e.genome,w.region.id);if(stages>=3||a.age<18||a.reserve<62||a.reserve>84||profile.fitness>=.78)return false;a.habitatExposure=Math.min(20,(a.habitatExposure||0)+interval);if(a.habitatExposure<20)return false;let g=clone(e.genome),i=profile.gain,j=profile.cost,old=g.genes[i];g.genes[i]=Math.min(100,old+4+Math.round((g.genes[4]||0)/50));g.genes[i===3?1:3]=Math.min(100,g.genes[i===3?1:3]+2);if(g.genes[i]===old)return false;g.genes[j]=Math.max(0,g.genes[j]-2);g=acclimateMorph(w,e,g,genetics);e.genome=genetics.compact?genetics.compact(g):g;a.reserve=Math.max(0,a.reserve-8);a.habitatExposure=0;a.habitatStages=stages+1;w.ecology.habitatAdaptations=(w.ecology.habitatAdaptations||0)+1;event(w.ecology,labels[a.role]+" acclimated to "+w.region.name+"; local efficiency rose at an energy cost.");return true;}
  // Local society: persistent family and home, transient coordinated intentions.
- const socialCounters=["packAssists","careTransfers","migrations","resourceConflicts","defenses","communityTransfers","territorialDisplays"];
+ const socialCounters=["packAssists","careTransfers","migrations","resourceConflicts","defenses","communityTransfers","territorialDisplays","communityPlayerTransfers"];
  const juvenile=e=>!!(e?.eco?.parents?.length&&e.eco.age<18);
  const metric=(s,k)=>{s[k]=(s[k]||0)+1;};
  function patchNode(w,id){return w.matter.nodes.find(n=>n.id===id);}
@@ -49,7 +49,7 @@ function makeEcologyDNA(){
  }
  function careFor(w,e,fa){let a=e.eco;if(juvenile(e)||a.reserve<58)return null;let child=fa.filter(t=>juvenile(t)&&t.eco.parents.includes(e.id)&&(t.eco.reserve<55||fa.some(h=>h.eco.role==="hunter"&&h.eco.reserve<72&&!kin(h,t)&&distance(h,t)<110))&&distance(e,t)<190).sort((a,b)=>distance(e,a)-distance(e,b)||a.id-b.id)[0];if(!child)return null;return {kind:"care",target:child.id,x:child.x,y:child.y};}
  function society(w){let fa=living(w),packs=new Set(fa.filter(e=>e.eco.intent?.kind==="packHunt"&&fa.some(a=>a.id===e.eco.intent.partner&&a.eco.intent?.kind==="packHunt"&&a.eco.intent.target===e.eco.intent.target&&a.eco.intent.partner===e.id)&&fa.some(a=>a.id===e.eco.intent.target)).map(e=>e.eco.intent.leader)),homes=new Set(fa.map(e=>e.eco.homePatch).filter(Number.isInteger));return {juveniles:fa.filter(juvenile).length,packs:packs.size,territories:homes.size,migrating:fa.filter(e=>e.eco.migrationTarget!=null).length};}
- function validSocial(w){let s=w.ecology,ids=new Set(s.patches.map(p=>p.id));return (s.companionId==null||Number.isInteger(s.companionId)&&!!companion(w))&&["follow","stay"].includes(s.companionMode??"follow")&&Number.isFinite(s.supportCD??0)&&(s.supportCD??0)>=0&&(s.supportCD??0)<=12&&socialCounters.every(k=>Number.isInteger(s[k]??0)&&(s[k]??0)>=0)&&w.enemies.every(e=>e.boss||(!e.eco?false:(e.eco.homePatch==null||ids.has(e.eco.homePatch))&&(e.eco.migrationTarget==null||ids.has(e.eco.migrationTarget))&&(e.eco.travelOrigin===undefined||typeof e.eco.travelOrigin==="string"&&/^(lumen|glasswater|stilldunes):[0-9]+$/.test(e.eco.travelOrigin))&&Number.isFinite(e.eco.moveCD??0)&&(e.eco.moveCD??0)>=0&&(e.eco.moveCD??0)<=18&&(e.eco.parents===undefined||Array.isArray(e.eco.parents)&&e.eco.parents.length<=2&&new Set(e.eco.parents).size===e.eco.parents.length&&e.eco.parents.every(id=>Number.isInteger(id)&&id>=1000&&id<e.id))));}
+ function validSocial(w){let s=w.ecology,ids=new Set(s.patches.map(p=>p.id));return (s.companionId==null||Number.isInteger(s.companionId)&&!!companion(w))&&["follow","stay"].includes(s.companionMode??"follow")&&Number.isFinite(s.supportCD??0)&&(s.supportCD??0)>=0&&(s.supportCD??0)<=12&&socialCounters.every(k=>Number.isInteger(s[k]??0)&&(s[k]??0)>=0)&&(s.communityPlayerAidAt===undefined?(s.communityPlayerTransfers||0)===0:Number.isInteger(s.communityPlayerAidAt)&&s.communityPlayerAidAt>=0&&s.communityPlayerAidAt<=s.ticks&&(s.communityPlayerTransfers||0)>0)&&w.enemies.every(e=>e.boss||(!e.eco?false:(e.eco.homePatch==null||ids.has(e.eco.homePatch))&&(e.eco.migrationTarget==null||ids.has(e.eco.migrationTarget))&&(e.eco.travelOrigin===undefined||typeof e.eco.travelOrigin==="string"&&/^(lumen|glasswater|stilldunes):[0-9]+$/.test(e.eco.travelOrigin))&&Number.isFinite(e.eco.moveCD??0)&&(e.eco.moveCD??0)>=0&&(e.eco.moveCD??0)<=18&&(e.eco.parents===undefined||Array.isArray(e.eco.parents)&&e.eco.parents.length<=2&&new Set(e.eco.parents).size===e.eco.parents.length&&e.eco.parents.every(id=>Number.isInteger(id)&&id>=1000&&id<e.id))));}
  function meta(g,role,age=0){return {role,age,reserve:65,trust:0,donated:false,hostile:0,birthCD:12,feedCD:0,adaptCD:12,habitatStages:0,habitatExposure:0,homePatch:null,migrationTarget:null,moveCD:0,parents:[],pressure:{impact:0,energy:0},resistance:{impact:0,energy:0},intent:{kind:"wander",x:0,y:0},generation:g.lineage?.generation||0};}
  function actor(g,id,x,y,role){let p=profile(g,role);return {id,x,y,hp:p.maxHp,maxHp:p.maxHp,genome:g,group:-1,boss:false,dead:false,cd:0,wind:0,hit:0,dir:0,shield:0,shieldTime:0,slow:0,slowTime:0,moving:false,motionTime:0,castAnim:0,skillCD:8,queued:null,eco:{...meta(g,role,10),intent:{kind:"wander",x,y}}};}
  function safe(w,x,y,min=33){if(x<48||x>1392||y<48||y>872)return false;let q={x,y};return w.region.obstacles.every(o=>w.coverHP?.[[o.x,o.y,o.r].join(":")]===0||distance(q,o)>o.r+24)&&distance(q,w.region.sanctuary)>110&&w.relays.every(r=>distance(q,r)>35)&&w.enemies.every(e=>e.dead||distance(q,e)>min)&&distance(q,w.p)>65;}
@@ -227,6 +227,22 @@ function makeEcologyDNA(){
   if(!r||r.score>-20||!canSee||d>=90||Math.abs((e.altitude||0)-(p.altitude||0))>24||!canSee(e,p))return null;
   let dx=e.x-p.x,dy=e.y-p.y;if(d<.01){dx=Math.cos(e.id);dy=Math.sin(e.id);d=1;}
   return {kind:"flee",x:clamp(e.x+dx/d*100,48,1392),y:clamp(e.y+dy/d*100,48,872),communityCaution:true};
+ }
+ // D2a: earned goodwill funds finite voluntary local energy aid, not personal trust.
+ function offerCommunityPlayerAid(w,fa,hooks){
+  let s=w.ecology,p=w.p,canSee=hooks.observeThreat;
+  if(!canSee||w.status!=="playing"||w.pending||p.dead||p.energy>40||Math.abs(p.altitude||0)>1||p.waterborne||p.flightActive||p.attack>0||p.castQueue||p.weaponQueue||p.hit>0||p.dodge>0||s.communityPlayerAidAt!==undefined&&s.ticks-s.communityPlayerAidAt<16)return;
+  let candidates=fa.map(e=>({e,r:relationStatus(w,e)})).filter(({e,r})=>{
+   let a=e.eco;
+   return r&&r.score>=24&&r.gifts>=3&&(r.lastHarm===null||s.ticks-r.lastHarm>=24)&&a.reserve>=85&&a.feedCD<=0&&a.hostile<=0&&a.intent?.kind==="wander"&&!activeCue(w,e,"alarm")&&distance(e,p)<=54&&Math.abs((e.altitude||0)-(p.altitude||0))<=12&&canSee(e,p);
+  }).sort((a,b)=>b.r.score-a.r.score||b.e.eco.reserve-a.e.eco.reserve||distance(a.e,p)-distance(b.e,p)||a.e.id-b.e.id);
+  let donor=candidates[0]?.e;if(!donor)return;
+  let a=donor.eco,amount=3;
+  a.reserve-=amount;p.energy+=amount;a.feedCD=4;s.communityPlayerAidAt=s.ticks;
+  a.intent={kind:"wander",x:donor.x,y:donor.y,communityPlayerAid:true};
+  donor.dir=Math.atan2(p.y-donor.y,p.x-donor.x);donor.castAnim=.55;donor.motionDuration=.55;
+  hooks.effect(donor.x,donor.y,"ecoCare",.55,{tx:p.x,ty:p.y,color:"#a8d8a6"});
+  metric(s,"communityPlayerTransfers");if(s.communityPlayerTransfers%4===1)event(s,"A community witness voluntarily shared finite energy with you.");
  }
  function validRelations(w){
   let ids=new Set(w.ecology.patches.map(p=>p.id)),integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
@@ -422,6 +438,7 @@ function makeEcologyDNA(){
    metric(s,"communityTransfers");if(s.communityTransfers%4===1)event(s,"A learned community shared finite reserves.");
   }
   performTerritorialDisplays(w,fa,claims,hooks);
+  offerCommunityPlayerAid(w,fa,hooks);
   deliverFoodReports(w,foodReports,hooks.observeThreat);
   if(s.ticks%4===0&&living(w).length<cap){for(let a of fa){if(a.dead)continue;let b=fa.find(b=>b.id>a.id&&!b.dead&&b.eco.role===a.eco.role&&waterResident(w,b)===waterResident(w,a)&&!kin(a,b)&&b.eco.birthCD<=0&&b.eco.reserve>=75&&b.eco.age>=18&&distance(a,b)<105);if(b&&birth(w,a,b,genetics))break;}}
   tickDynamics(w,genetics);

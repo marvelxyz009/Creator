@@ -367,5 +367,48 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
   ok(x.b.eco.intent.communityCaution&&E.dist(x.b,x.w.p)>before,'negative eyewitness reputation drives actual cautious spacing');
   x.b.eco.reserve=30;x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);ok(!x.b.eco.intent.communityCaution,'hunger overrides community caution');
   delete x.b.eco.routine;ok(!C.relationStatus(x.w,x.b),'expired membership does not confer reputation on another community');
+  // D2a: advance the ecology scheduler, not just its tick number (which breaks sampled history).
+  function resetLocal(x){
+   let node=x.w.matter.nodes.find(n=>n.id===x.p.id);
+   for(let [i,e] of [x.a,x.b,x.d].entries()){e.x=node.x+20+i*18;e.y=node.y;e.eco.moveCD=18;e.eco.reserve=i===0?78:95;}
+   x.w.p.x=x.a.x-25;x.w.p.y=x.a.y;x.w.p.energy=100;
+  }
+  function advanceTo(x,t){while(x.w.ecology.ticks<t){resetLocal(x);x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);}resetLocal(x);}
+  function giftAt(x,t){
+   advanceTo(x,t);x.a.eco.giftCD=0;x.a.eco.reserve=60;x.a.eco.donated=true;
+   ok(E.offerEnergy(x.w),'actual public gift at '+t);
+  }
+  x=relationFixture();E.hit(x.w,x.a,10,false,'impact');advanceTo(x,8);E.hit(x.w,x.a,10,false,'impact');
+  giftAt(x,16);ok(C.relationStatus(x.w,x.b)?.score===-22,'one beneficial gift does not erase two harms');
+  giftAt(x,24);ok(C.relationStatus(x.w,x.b)?.score===-14&&C.relationStatus(x.w,x.b).harms===2,'spaced benefit reconciles without deleting harm provenance');
+  delete x.b.eco.signals;x.b.eco.reserve=96;x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);
+  ok(!x.b.eco.intent.communityCaution,'reconciled witness no longer selects community caution');
+  ok(!!E.restore(E.serialize(x.w)),'longitudinal reconciliation preserves ecology history and save');
+  function goodwill(){
+   let x=relationFixture();for(let t of [0,8,16])giftAt(x,t);
+   x.w.p.x=x.b.x-5;x.w.p.y=x.b.y;x.w.p.energy=25;x.w.ecology.accumulator=.49;
+   return x;
+  }
+  function aidStep(x){E.step(x.w,{},1/60);return x.w.enemies.filter(e=>e.eco?.intent?.communityPlayerAid);}
+  x=goodwill();let baseline=JSON.parse(JSON.stringify(x.w));
+  for(let e of baseline.enemies)if(e.eco)delete e.eco.communityRelation;
+  let aid=aidStep(x);E.step(baseline,{},1/60);
+  ok(aid.length===1&&x.w.ecology.communityPlayerTransfers===1,'one eligible local witness offers energy');
+  let donor=aid[0],reference=baseline.enemies.find(e=>e.id===donor.id);
+  ok(Math.abs(reference.eco.reserve-donor.eco.reserve-3)<1e-6&&Math.abs(x.w.p.energy-baseline.p.energy-3)<1e-6,'actual step conserves exactly three energy/reserve units');
+  ok(x.w.effects.some(e=>e.kind==='ecoCare')&&donor.eco.trust===reference.eco.trust,'aid emits actual effect without inventing personal trust');
+  save=E.restore(E.serialize(x.w));ok(save&&save.ecology.communityPlayerTransfers===1&&save.ecology.communityPlayerAidAt===x.w.ecology.communityPlayerAidAt,'aid cooldown and count survive save');
+  bad=JSON.parse(E.serialize(x.w));bad.ecology.communityPlayerAidAt=9999;ok(!E.restore(JSON.stringify(bad)),'reject future aid timestamp');
+  bad=JSON.parse(E.serialize(x.w));delete bad.ecology.communityPlayerAidAt;ok(!E.restore(JSON.stringify(bad)),'reject missing cooldown for recorded aid');
+  x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);ok(x.w.ecology.communityPlayerTransfers===1,'shared cooldown prevents immediate second donor');
+  let next=x.w.ecology.communityPlayerAidAt+16;advanceTo(x,next-1);x.w.p.x=x.b.x-5;x.w.p.y=x.b.y;x.w.p.energy=25;x.w.ecology.accumulator=.49;
+  aidStep(x);ok(x.w.ecology.communityPlayerTransfers===2,'aid may recur after cooldown with fresh local eligibility');
+  x=goodwill();x.w.p.energy=100;ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'full player receives no aid');
+  x=goodwill();for(let e of [x.b,x.d]){e.eco.reserve=60;}ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'hungry witnesses do not donate');
+  x=goodwill();x.w.p.x=55;x.w.p.y=55;ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'remote player receives no aid');
+  x=goodwill();for(let e of [x.b,x.d]){e.eco.communityRelation.score=23;}ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'insufficient goodwill receives no aid');
+  let ordered=goodwill(),reversed=goodwill(),li=reversed.w.enemies,i=li.indexOf(reversed.b),j=li.indexOf(reversed.d);[li[i],li[j]]=[li[j],li[i]];
+  let one=aidStep(ordered),two=aidStep(reversed);ok(one.length===1&&two.length===1&&one[0].id===two[0].id,'stable goodwill donor across fixture permutation');
+
  }
  console.log('Living routines: '+n+'/'+n+' passed');
