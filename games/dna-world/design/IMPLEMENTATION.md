@@ -63,3 +63,7 @@ Interactive optional terminal source investigation after seven evidenced cores a
 
 ## v0.36C1 QA (development)
 State-driven source network display and localized accessible updates; dedicated real-browser journey/core/chamber scenario added. Fixture validated against the full engine; native 2D/WebGL2 execution pending. No claim of final source arena completion.
+
+
+## v0.36C1 balance and retry (development)
+New chamber attempts have reserve 42 and an explicit active restart; original unversioned traces retain reserve 34 until restarted. Completed attempts cannot be rewritten. Controlled 12-frame/seed sweep covers a five-energy wrong action before the standard sequence. Native CI and direct visual/device review pending. Next: world-space source confrontation (DW-15), then DW-16 and DW-17.

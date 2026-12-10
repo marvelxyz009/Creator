@@ -37,17 +37,32 @@ function testWorld(V,S,M,W,mk){
  for(let a of ['1','1','3','3','3','3','3'])ok(E.sourceAction(source,a),'actual chamber stimulus '+a);
  let status=E.sourceStatus(source);ok(status.status==='resolved'&&status.phase===5&&status.results.includes('conductance'),'source real coupled reaction');
  ok(JSON.stringify(source.history)===before&&JSON.stringify(source.p.genome)===genome&&source.p.energy===energy&&JSON.stringify(source.matter.inventory)===inventory,'source isolates campaign state and resources');
- ok(!E.sourceAction(source,'wait')&&!E.beginSource(source),'resolved chamber irreversible');
+ ok(!E.sourceAction(source,'wait')&&!E.beginSource(source)&&!E.restartSource(source),'resolved chamber irreversible');
  let restoredSource=E.restore(E.serialize(source));ok(restoredSource&&JSON.stringify(E.sourceStatus(restoredSource))===JSON.stringify(status),'source save/replay deterministic');
  let corrupted=JSON.parse(E.serialize(source));corrupted.sourceTrace.push('wait');ok(!E.restore(JSON.stringify(corrupted)),'reject post-completion actions');
  let invalid=JSON.parse(E.serialize(priorCore));invalid.sourceTrace=[];ok(!E.restore(JSON.stringify(invalid)),'reject source without actual journey');
  let overload=E.restore(E.serialize(journey));ok(E.beginSource(overload),'new chamber for failure control');for(let i=0;i<10;i++)ok(E.sourceAction(overload,'wait'),'wait advances pressure');
- ok(E.sourceStatus(overload).status==='failed'&&!E.sourceAction(overload,'1'),'overload terminal');ok(E.beginSource(overload)&&E.sourceStatus(overload).reserve===34,'failed attempt reset');
+ ok(E.sourceStatus(overload).status==='failed'&&!E.sourceAction(overload,'1'),'overload terminal');ok(E.beginSource(overload)&&E.sourceStatus(overload).reserve===42,'failed attempt reset');
  for(let a of ['1','1','3','3'])ok(E.sourceAction(overload,a),'reach charge stage');ok(E.sourceStatus(overload).current.stored>0,'actual stored capacitor charge');
  let middle=E.restore(E.serialize(overload));ok(middle&&JSON.stringify(E.sourceStatus(middle))===JSON.stringify(E.sourceStatus(overload)),'partial chamber save');
  for(let i=0;i<8;i++)ok(E.sourceAction(middle,'wait'),'charge decay turn');ok(E.sourceStatus(middle).current.stored===0,'charge actually decays');ok(E.sourceAction(middle,'3')&&E.sourceStatus(middle).phase===2,'expired charge requires new accumulation');
 
 
+
+// Balance v2 retains the original replay budget until explicit restart.
+let old=JSON.parse(E.serialize(source));delete old.sourceVersion;let v1=E.restore(JSON.stringify(old));ok(v1&&E.sourceStatus(v1).capacity===34&&E.sourceStatus(v1).status==='resolved'&&E.sourceStatus(v1).reserve===3,'legacy completed replay retains old budget');
+let oldActive=JSON.parse(E.serialize(journey));oldActive.sourceTrace=['1','1','3','3'];let activeV1=E.restore(JSON.stringify(oldActive));ok(activeV1&&E.sourceStatus(activeV1).reserve===18&&E.sourceStatus(activeV1).capacity===34,'legacy active trace preserved');
+ok(E.restartSource(activeV1)&&E.sourceStatus(activeV1).reserve===42&&E.sourceStatus(activeV1).turns===0,'explicit restart upgrades legacy budget');
+let malformed=JSON.parse(E.serialize(activeV1));malformed.sourceVersion=3;ok(!E.restore(JSON.stringify(malformed)),'unknown budget version rejected');
+let invalidVersion=JSON.parse(E.serialize(priorCore));invalidVersion.sourceVersion=2;ok(!E.restore(JSON.stringify(invalidVersion)),'version without trace rejected');
+ok(!E.restartSource(priorCore)&&!E.restartSource(journey),'locked or ready cannot restart');
+for(let f=0;f<12;f++){
+ let trial=E.restore(E.serialize(journey));trial.seed=73201+f;trial.p.genome=V.pure(trial.seed,f,0);
+ ok(E.beginSource(trial),'morphology chamber '+f);
+ ok(E.sourceAction(trial,'3')&&E.sourceStatus(trial).phase===0,'wrong high-cost opening '+f);
+ for(let a of ['1','1','3','3','3','3','3'])ok(E.sourceAction(trial,a),'morphology solution '+f+' '+a);
+ ok(E.sourceStatus(trial).status==='resolved'&&E.sourceStatus(trial).reserve===6,'recoverable mistake '+f);
+}
 return n;
 }
 console.log(testWorld(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/engine.js'))+' world integration checks passed');

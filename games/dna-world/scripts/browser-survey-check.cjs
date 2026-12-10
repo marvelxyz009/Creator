@@ -130,8 +130,13 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
    for(let i=0;i<10;i++)await sourceClick('source-act-wait');
    if(await sp.evaluate(()=>dnaWorldDiagnostics.source().status)!=='failed')throw Error('source overload did not fail');
    await sp.locator('#source-panel').screenshot({path:path.join(out,'source-overload.png')});
-   await sourceClick('source-begin');if(await sp.evaluate(()=>dnaWorldDiagnostics.source().reserve)!==34)throw Error('source retry reserve');
+   await sourceClick('source-begin');if(await sp.evaluate(()=>dnaWorldDiagnostics.source().reserve)!==42)throw Error('source retry reserve');
   }
+  await sourceClick('source-act-3');
+  if(await sp.evaluate(()=>dnaWorldDiagnostics.source().reserve)!==37)throw Error('wrong stimulus cost');
+  await sourceClick('source-restart');
+  if(await sp.evaluate(()=>{let s=dnaWorldDiagnostics.source();return s.reserve!==42||s.turns!==0;}))throw Error('active retry failed');
+  await sourceClick('source-act-3');
   for(let a of ['1','1','3','3'])await sourceClick('source-act-'+a);
   let mid=await sp.evaluate(()=>dnaWorldDiagnostics.source());if(mid.phase!==2||mid.current.stored<=0)throw Error('charge storage not real '+JSON.stringify(mid));
   await sp.locator('#source-panel').screenshot({path:path.join(out,'source-charge-'+renderer+'.png')});await sp.reload();
@@ -142,7 +147,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   let final=await sp.evaluate(()=>{let D=dnaWorldDiagnostics,w=D.state();return {source:D.source(),history:w.history,energy:w.p.energy,inventory:w.matter.inventory,genome:w.p.genome,legacy:D.legacy(),valid:!!D.engine.restore(localStorage.getItem('dna-world-journal-v04')),gl:D.glError(),renderer:D.renderer()};});
   if(final.source.status!=='resolved'||!final.source.results.includes('conductance')||!final.valid||!final.legacy.closed||JSON.stringify({history:final.history,energy:final.energy,inventory:final.inventory,genome:final.genome})!==JSON.stringify(before)||final.renderer!==renderer||(renderer==='webgl2'&&final.gl!==0))throw Error('source result '+JSON.stringify(final));
   await sp.locator('#source-panel').screenshot({path:path.join(out,'source-resolved-'+renderer+'.png')});await sp.reload();await sp.waitForFunction(()=>dnaWorldDiagnostics.source().status==='resolved');
-  if(await sp.locator('[id^="source-act-"]').count()||await sp.locator('#source-begin').count())throw Error('resolved source can be rewritten');
+  if(await sp.locator('[id^="source-act-"]').count()||await sp.locator('#source-begin').count()||await sp.locator('#source-restart').count())throw Error('resolved source can be rewritten');
   report.source.push({renderer,principles:journal.count,phase:final.source.phase,results:final.source.results,reserve:final.source.reserve,overload:renderer==='webgl2',persisted:true});await sx.close();
  }
 
