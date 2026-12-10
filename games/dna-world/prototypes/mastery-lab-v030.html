@@ -1466,11 +1466,11 @@ function makeEngine(genetics,skillDNA=typeof globalThis.DNASkills==='object'?glo
  function createSourceField(campaign){
   if(!sourceAvailable(campaign)||sourceFieldOwners.has(campaign))return null;
   let status=sourceStatus(campaign);if(!status||status.status==="resolved")return null;
-  if(status.status!=="active"&&!beginSource(campaign))return null;
+  if(status.status!=="active"){if(!beginSource(campaign))return null;status=sourceStatus(campaign);}
   let field=create(campaign.seed,campaign.p.genome.family,campaign.origin,"stilldunes");
   field.p.genome=JSON.parse(JSON.stringify(campaign.p.genome));field.p.hp=stats(field.p.genome).hp;
   field.p.weapons=matterDNA.starter((campaign.seed^0x36c1)>>>0);field.p.equipped=1;
-  field.p.x=Math.max(72,220+220*status.phase-110)||72;field.p.y=440;
+  field.p.x=Math.max(72,220+220*status.phase-160);field.p.y=440;
   field.region={...field.region,name:"Source feedback field",subtitle:"Isolated material experiment",flavor:"Follow the feedback lattice.",water:null,spawn:{x:72,y:440},relays:[],sanctuary:{x:1260,y:440},obstacles:[{x:220,y:350,r:27},{x:550,y:535,r:34},{x:880,y:350,r:30}],theme:{ground:"#28383e",stone:"#3d4c55",edge:"#17252c",path:"#6c9697",accent:"#9ed8cb"}};
   field.relays=[];field.enemies=[];field.ecology=null;field.memory=null;field.expedition=null;field.research=null;field.survey=null;field.worldRoute=null;field.evolutionStudies=null;field.history=[];field.discoveries=[];field.log=[];
   field.matter=matterDNA.newWorld(campaign.seed,[]);field.projectiles=[];
@@ -1490,8 +1490,8 @@ function makeEngine(genetics,skillDNA=typeof globalThis.DNASkills==='object'?glo
   return null;
  }
  function sourceFieldStep(field,input={},dt=1/60){
-  let entry=sourceFields.get(field);if(!entry||entry.state.status!=="active"||!Number.isFinite(dt)||dt<=0)return false;
-  dt=Math.min(.05,dt);let p=field.p;field.clock+=dt;ageActor(p,dt);p.attack=Math.max(0,(p.attack||0)-dt);
+  let entry=sourceFields.get(field);if(!entry||!Number.isFinite(dt)||dt<=0)return false;
+  dt=Math.min(.05,dt);if(entry.state.status!=="active"){field.effects=field.effects.filter(f=>(f.life-=dt)>0);ageActor(field.p,dt);return false;}let p=field.p;field.clock+=dt;ageActor(p,dt);p.attack=Math.max(0,(p.attack||0)-dt);
   if(Number.isInteger(input.weapon))switchWeapon(field,input.weapon);
   let x=clamp(Number(input.x)||0,-1,1),y=clamp(Number(input.y)||0,-1,1),len=Math.hypot(x,y);if(len){x/=len;y/=len;}
   playerMotion(field,p,stats(p.genome),x,y,len,dt,false);if(p.moving)p.motionTime=(p.motionTime||0)+dt;

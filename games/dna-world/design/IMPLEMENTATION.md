@@ -71,3 +71,7 @@ New chamber attempts have reserve 42 and an explicit active restart; original un
 
 ## v0.36C2A spatial source field engine (development)
 A transient encounter reuses inherited motion, committed basic weapon windup, actual spatial targets and cover. Contact with the active node alone advances the canonical source trace; actual reaction state is displayed from replay. This engine slice is not yet exposed by the player interface. Next: integrate WebGL2/2D field controls and browser tests, then assess DW-15 completion.
+
+
+## v0.36C2B physical source field UI (development)
+Player can choose physical exploration directly from the terminal; shared canonical material state, separate world-space motion and weapon delivery, 2D/WebGL2 render paths, reserve/hint controls and return to journal. First contact browser tests authored for both renderers. Keyboard/mouse prototype; touch, cinematic art/audio and native browser acceptance pending.

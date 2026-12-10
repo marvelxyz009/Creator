@@ -125,7 +125,25 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   await sp.evaluate(()=>document.getElementById('memoryClose').click());await sp.keyboard.press('e');await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='victory'&&dnaWorldDiagnostics.source().status==='ready',{},{timeout:15000});
   let before=await sp.evaluate(()=>{let w=dnaWorldDiagnostics.state();return {history:w.history,energy:w.p.energy,inventory:w.matter.inventory,genome:w.p.genome};});
   async function sourceClick(id){await sp.locator('#'+id).click();}
-  await sourceClick('source-begin');
+  await sourceClick('source-field');
+  await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='source-field'&&!!dnaWorldDiagnostics.sourceField()?.target);
+  await sp.waitForTimeout(300);
+  const directionKeys=[['d',1,0],['a',-1,0],['s',0,1],['w',0,-1]];
+  let start=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField());
+  for(let n=0;n<32;n++){
+   let s=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField());if(s.target.distance<48)break;
+   let dirs=await sp.evaluate(list=>list.map(([key,x,y])=>({key,...dnaWorldDiagnostics.sourceFieldVector(x,y)})),directionKeys);
+   let dx=s.target.x-s.position.x,dy=s.target.y-s.position.y;
+   let best=dirs.sort((a,b)=>(b.x*dx+b.y*dy)-(a.x*dx+a.y*dy))[0];
+   await sp.keyboard.down(best.key);await sp.waitForTimeout(105);await sp.keyboard.up(best.key);
+  }
+  await sp.waitForFunction(()=>dnaWorldDiagnostics.sourceField().target.distance<60);
+  await sp.keyboard.press('j');await sp.waitForFunction(()=>dnaWorldDiagnostics.sourceField().turns===1,{},{timeout:10000});
+  let physical=await sp.evaluate(()=>({field:dnaWorldDiagnostics.sourceField(),renderer:dnaWorldDiagnostics.renderer(),gl:dnaWorldDiagnostics.glError(),persisted:JSON.parse(localStorage.getItem('dna-world-journal-v04')).sourceTrace.length===1}));
+  if(physical.renderer!==renderer||!physical.persisted||physical.field.reserve!==39||Math.hypot(physical.field.position.x-start.position.x,physical.field.position.y-start.position.y)<30||(renderer==='webgl2'&&physical.gl!==0))throw Error('physical source contact '+JSON.stringify(physical));
+  await sp.locator('#stage').screenshot({path:path.join(out,'source-physical-'+renderer+'.png')});
+  await sp.keyboard.press('Escape');await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='victory'&&dnaWorldDiagnostics.source().turns===1);
+  await sourceClick('source-restart');
   if(renderer==='webgl2'){
    for(let i=0;i<10;i++)await sourceClick('source-act-wait');
    if(await sp.evaluate(()=>dnaWorldDiagnostics.source().status)!=='failed')throw Error('source overload did not fail');
@@ -148,7 +166,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   if(final.source.status!=='resolved'||!final.source.results.includes('conductance')||!final.valid||!final.legacy.closed||JSON.stringify({history:final.history,energy:final.energy,inventory:final.inventory,genome:final.genome})!==JSON.stringify(before)||final.renderer!==renderer||(renderer==='webgl2'&&final.gl!==0))throw Error('source result '+JSON.stringify(final));
   await sp.locator('#source-panel').screenshot({path:path.join(out,'source-resolved-'+renderer+'.png')});await sp.reload();await sp.waitForFunction(()=>dnaWorldDiagnostics.source().status==='resolved');
   if(await sp.locator('[id^="source-act-"]').count()||await sp.locator('#source-begin').count()||await sp.locator('#source-restart').count())throw Error('resolved source can be rewritten');
-  report.source.push({renderer,principles:journal.count,phase:final.source.phase,results:final.source.results,reserve:final.source.reserve,overload:renderer==='webgl2',persisted:true});await sx.close();
+  report.source.push({renderer,principles:journal.count,phase:final.source.phase,results:final.source.results,reserve:final.source.reserve,overload:renderer==='webgl2',physicalContact:true,persisted:true});await sx.close();
  }
 
  await init.close();if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;console.log(JSON.stringify(report));

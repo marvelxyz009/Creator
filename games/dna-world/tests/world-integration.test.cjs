@@ -76,14 +76,14 @@ tick({x:1},15);ok(state().position.x>initial,'actual inherited locomotion');
 function approach(q){for(let i=0;i<600;i++){let dx=q.x-32-field.p.x,dy=q.y-field.p.y;if(Math.hypot(dx,dy)<3){tick({},22);return;}tick({x:dx,y:dy});}throw Error('field approach timed out');}
 approach(state().target);
 strikeField(1,{x:field.p.x-80,y:field.p.y});ok(state().turns===0,'wrong aim cannot affect active material');
-field.p.x=220;field.p.y=310;field.p.vx=field.p.vy=0;
-strikeField(3,state().target);ok(state().turns===0,'cover blocks actual delivery');
+field.p.x=220;field.p.y=280;field.p.vx=field.p.vy=0;
+let obstacle=E.regionObstacles(field)[0],priorCover=E.coverInfo(field,obstacle).hp;strikeField(2,state().target);ok(state().turns===0&&E.coverInfo(field,obstacle).hp<priorCover,'cover physically intercepts in-range projectile');
 field.p.x=160;field.p.y=440;field.p.vx=field.p.vy=0;
 for(let a of [1,1,3,3,3,3,3]){
  let target=state().target;approach(target);let previous=state().turns;strikeField(a,target);
  ok(state().turns===previous+1,'real committed contact '+previous);
 }
-ok(state().status==='resolved'&&E.sourceStatus(expedition).status==='resolved','physical field resolves canonical network');
+ok(state().status==='resolved'&&E.sourceStatus(expedition).status==='resolved','physical field resolves canonical network');let ended=state().turns;tick({attack:true},90);ok(state().turns===ended&&field.effects.length===0,'terminal field cannot mutate and effects expire');
 ok(state().results.includes('conductance'),'coupled transmission survives field');
 ok(JSON.stringify(expedition.history)===JSON.stringify(original.history)&&JSON.stringify(expedition.p)===JSON.stringify(original.p)&&JSON.stringify(expedition.matter)===JSON.stringify(original.matter),'physical field isolates campaign');
 let savedField=E.restore(E.serialize(expedition));ok(savedField&&E.sourceStatus(savedField).status==='resolved','physical field trace persists');
