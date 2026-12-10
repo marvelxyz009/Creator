@@ -67,3 +67,7 @@ State-driven source network display and localized accessible updates; dedicated 
 
 ## v0.36C1 balance and retry (development)
 New chamber attempts have reserve 42 and an explicit active restart; original unversioned traces retain reserve 34 until restarted. Completed attempts cannot be rewritten. Controlled 12-frame/seed sweep covers a five-energy wrong action before the standard sequence. Native CI and direct visual/device review pending. Next: world-space source confrontation (DW-15), then DW-16 and DW-17.
+
+
+## v0.36C2A spatial source field engine (development)
+A transient encounter reuses inherited motion, committed basic weapon windup, actual spatial targets and cover. Contact with the active node alone advances the canonical source trace; actual reaction state is displayed from replay. This engine slice is not yet exposed by the player interface. Next: integrate WebGL2/2D field controls and browser tests, then assess DW-15 completion.

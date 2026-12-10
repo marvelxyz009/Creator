@@ -63,6 +63,31 @@ for(let f=0;f<12;f++){
  for(let a of ['1','1','3','3','3','3','3'])ok(E.sourceAction(trial,a),'morphology solution '+f+' '+a);
  ok(E.sourceStatus(trial).status==='resolved'&&E.sourceStatus(trial).reserve===6,'recoverable mistake '+f);
 }
+
+// C2A: physical movement, committed delivery and canonical trace, not proximity-only interaction.
+let expedition=E.restore(E.serialize(journey)),original=JSON.parse(E.serialize(expedition));
+let field=E.createSourceField(expedition);ok(field&&E.sourceFieldStatus(field).status==='active','physical field starts after seven cores');
+ok(!E.createSourceField(expedition),'single field writer');ok(!E.createSourceField(priorCore),'locked physical field');
+const tick=(input={},n=1)=>{for(let i=0;i<n;i++)E.sourceFieldStep(field,input,1/60);};
+const state=()=>E.sourceFieldStatus(field);
+const strikeField=(weapon,point)=>{tick({weapon},60);tick({attack:true,ax:point.x,ay:point.y});tick({},100);};
+let initial=state().position.x;strikeField(1,state().target);ok(state().turns===0,'out of range swing cannot change proof');
+tick({x:1},15);ok(state().position.x>initial,'actual inherited locomotion');
+function approach(q){for(let i=0;i<600;i++){let dx=q.x-32-field.p.x,dy=q.y-field.p.y;if(Math.hypot(dx,dy)<3){tick({},22);return;}tick({x:dx,y:dy});}throw Error('field approach timed out');}
+approach(state().target);
+strikeField(1,{x:field.p.x-80,y:field.p.y});ok(state().turns===0,'wrong aim cannot affect active material');
+field.p.x=220;field.p.y=310;field.p.vx=field.p.vy=0;
+strikeField(3,state().target);ok(state().turns===0,'cover blocks actual delivery');
+field.p.x=160;field.p.y=440;field.p.vx=field.p.vy=0;
+for(let a of [1,1,3,3,3,3,3]){
+ let target=state().target;approach(target);let previous=state().turns;strikeField(a,target);
+ ok(state().turns===previous+1,'real committed contact '+previous);
+}
+ok(state().status==='resolved'&&E.sourceStatus(expedition).status==='resolved','physical field resolves canonical network');
+ok(state().results.includes('conductance'),'coupled transmission survives field');
+ok(JSON.stringify(expedition.history)===JSON.stringify(original.history)&&JSON.stringify(expedition.p)===JSON.stringify(original.p)&&JSON.stringify(expedition.matter)===JSON.stringify(original.matter),'physical field isolates campaign');
+let savedField=E.restore(E.serialize(expedition));ok(savedField&&E.sourceStatus(savedField).status==='resolved','physical field trace persists');
+ok(E.closeSourceField(field)&&!E.sourceFieldStep(field,{attack:true})&&!E.createSourceField(expedition),'closed or resolved field cannot be rewritten');
 return n;
 }
 console.log(testWorld(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/engine.js'))+' world integration checks passed');
