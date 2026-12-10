@@ -86,3 +86,7 @@ Separate campaign and Infinity save slots, active-mode reload, menu/start/resume
 
 ## v0.37A2 generated stage QA (development)
 Added the 192-case full ecology/memory regression matrix for four base seeds (including uint32 endpoints), four stages (including maximum), four representative morphologies, three origins. Actual engine step, two solver-validated unique rules, exact stage identity and full save/restore, early-advance rejection. Local JS source isolate: 353 world integration checks passed; {"cases":192,"signatures":14} Infinity matrix passed. Not a substitute for browser or physical-device tests. Next: native A2 UI CI, then genome exchange with Lab.
+
+
+## v0.37B1 genome exchange and current Lab (development)
+Parent: 64918ffbc278212892668388ff66500e9ebcb217. A2 CI 48511506667 completed successfully. Campaign/Infinity export data-only current compact genome JSON; new offline Genome Lab v0.37 (historical v0.5.1 preserved) uses the current visual builder, validates bounded schema v2 JSON, previews imported body and allows adoption as a recombination parent and re-export. No campaign or Infinity save import, no live body replacement. Source-isolate 164 schema/identity/morphology/finite mesh checks passed, embedded syntax checked. Native browser download/import and actual pixel/audio/device QA still pending. Next: separate playable Lab trial for imported specimens, ensure campaign/Infinity save isolation, add browser exchange regression.

@@ -75,3 +75,5 @@ No runtime AI, external images, or backend required. Preserve the baseline. The 
 - Field Survey browser QA: `node scripts/browser-survey-check.cjs` (real game survey controls, elevation gating, save/reload and screenshots; `qa-survey/report.json`).
 
 - Longitudinal Living Civilization QA: `node tests/living-civilization-longitudinal.test.cjs` (three seeded habitats, real engine, six simulated minutes each, mid-run save/resume; no seeded social records).
+
+- [Genome Lab v0.37](prototypes/genome-lab-v037.html): import bounded schema-v2 genome JSON from Campaign/Infinity or other Labs, inspect the current procedural body, adopt as a parent and re-export. Export DNA in game downloads only genotype, not progression or save state.
