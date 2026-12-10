@@ -21,8 +21,12 @@ const trials=[['arrow-up',2.2,true,.42],['wrong-height',2.2,false,.42],['air-str
  await page.evaluate(()=>dnaSpatialDiagnostics.seek('wing-plunge',0));await page.click('#play');await page.waitForFunction(()=>dnaSpatialDiagnostics.state().damage>0,{},{timeout:30000});report.livePlayback=true;
  await page.goto(pathToFileURL(path.join(root,'play.html')).href);await page.click('#begin');
  await page.waitForFunction(()=>dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats().models>0,{},{timeout:30000});
- const fixture=async(kind)=>{const saved=await page.evaluate(kind=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,kind==='flight'?4:1,'adaptive',kind==='flight'?'stilldunes':'glasswater');w.p.x=kind==='flight'?65:w.region.water.x;w.p.y=kind==='flight'?65:w.region.water.y;w.p.altitude=kind==='flight'?120:-100;return E.serialize(w);},kind);
-  const c=await browser.newContext({viewport:{width:1120,height:740},deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>report.errors.push(e.message));await p.addInitScript(save=>{try{localStorage.setItem('dna-world-journal-v04',save);}catch{}},saved);await p.goto(pathToFileURL(path.join(root,'play.html')).href);// Use the foreground page and maintain the required habitat until actual keyboard input is consumed.
+ const saves=await page.evaluate(()=>Object.fromEntries(['flight','swim'].map(kind=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,kind==='flight'?4:1,'adaptive',kind==='flight'?'stilldunes':'glasswater');w.p.x=kind==='flight'?65:w.region.water.x;w.p.y=kind==='flight'?65:w.region.water.y;w.p.altitude=kind==='flight'?120:-100;return [kind,E.serialize(w)];})));
+ // Close the original live WebGL context before starting the foreground fixture.
+ // CI 48671360124 observed an unchanged simulation clock (0) for 20 seconds.
+ await context.close();
+ const fixture=async(kind)=>{const saved=saves[kind];
+  const c=await browser.newContext({viewport:{width:1120,height:740},deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>report.errors.push(e.message));p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});await p.addInitScript(save=>{try{localStorage.setItem('dna-world-journal-v04',save);}catch{}},saved);await p.goto(pathToFileURL(path.join(root,'play.html')).href);// Use the foreground page and maintain the required habitat until actual keyboard input is consumed.
   await p.bringToFront();
   await p.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2',{},{timeout:30000});
   await p.locator('#world').focus();
@@ -30,10 +34,10 @@ const trials=[['arrow-up',2.2,true,.42],['wrong-height',2.2,false,.42],['air-str
   const snapshot=()=>p.evaluate(()=>{const d=dnaWorldDiagnostics,s=d.state(),a=d.actionState();return {mode:d.mode(),focused:document.hasFocus(),active:document.activeElement?.id,visibility:document.visibilityState,altitude:s?.p?.altitude,energy:a?.energy,clock:a?.clock,maneuver:a?.maneuver};});
   try{
     await p.keyboard.down(sustain);
-    await p.waitForFunction(()=>dnaWorldDiagnostics.actionState()?.maneuver.ready,{},{timeout:15000});
+    await p.waitForFunction(()=>{const d=dnaWorldDiagnostics,a=d.actionState();return a?.clock>0&&a.maneuver.ready&&d.renderStats()?.models>0;},{},{timeout:30000});
     report.fixtureBefore??={};report.fixtureBefore[kind]=await snapshot();
     await p.keyboard.press('KeyH');
-    await p.waitForFunction(()=>dnaWorldDiagnostics.actionState()?.maneuver.remaining>0,{},{timeout:20000});
+    await p.waitForFunction(before=>{const a=dnaWorldDiagnostics.actionState();return a?.clock>before&&a.maneuver.remaining>0;},report.fixtureBefore[kind].clock,{timeout:20000});
   }catch(error){report.fixtureFailure={kind,state:await snapshot(),error:String(error)};throw error;}
   finally{await p.keyboard.up(sustain);}await p.screenshot({path:path.join(out,'game-'+kind+'.png')});let result=await p.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),gl:dnaWorldDiagnostics.glError(),maneuver:dnaWorldDiagnostics.actionState().maneuver.remaining}));await c.close();return result;};
  report.game={flight:await fixture('flight'),swim:await fixture('swim')};
