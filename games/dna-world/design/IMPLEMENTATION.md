@@ -47,3 +47,7 @@ GPU-only fitted ribs/jaw/joint details, highlight/bloom control, anatomical and 
 
 ## v0.16 biological combat
 Nine deterministic organ expressions (X), temporary environmental fields and three-phase Guardian after relay severance. Knowledge pacification retained; anatomy-specific evasion, hit and death posing, bounded corpse snapshots, synthesized organ/guardian audio, controlled Studio trials. Q/R and weapon formulas unchanged. Need real-device balance/audio/IK and campaign validation.
+
+
+## v0.36A DW-15 narrative closure (development)
+Evidence-gated final legacy choice and persistent reflection added after the three existing regional victories. Does not change routes or simulate additional outcomes. Journal displays requirements. Seven-core story/source encounter, full playthrough and browser acceptance remain open; DW-16/17 remain open. See latest checkpoint in LIVING-CIVILIZATION-v0.35.md.

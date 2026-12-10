@@ -27,4 +27,30 @@ victory(w);let nw=E.advance(w);ok(nw&&E.routeRank(nw,'steward')===1,'rank carrie
  let mixed=E.create(73201,0,'adaptive','lumen');victory(mixed);mixed=E.advance(mixed);conquer(mixed);mixed=E.advance(mixed);victory(mixed);ok(E.worldChronicle(mixed).closed&&E.worldChronicle(mixed).outcome==='A mixed legacy','mixed campaign');
  let conquest=E.create(73201,0,'adaptive','lumen');conquer(conquest);conquest=E.advance(conquest);conquer(conquest);conquest=E.advance(conquest);conquer(conquest);ok(E.worldChronicle(conquest).closed&&E.worldChronicle(conquest).outcome==='All guardians defeated','conquest campaign');
 
-console.log({assertions:count,stage:'living-world-B-D'});
+
+ // DW-15 final reflections preserve regional outcomes and are one-time, evidence-gated choices.
+ ok(E.campaignLegacy(w).closed===false&&!E.chooseLegacy(w,'restoration'),'early legacy unavailable');
+ let peaceful=E.campaignLegacy(last);
+ ok(peaceful.closed&&peaceful.choices.find(q=>q.id==='restoration').eligible,'peaceful legacy earned');
+ ok(!peaceful.choices.find(q=>q.id==='symbiosis').eligible,'no unearned symbiosis');
+ ok(!E.chooseLegacy(last,'symbiosis')&&!E.chooseLegacy(last,'unknown'),'invalid choices denied');
+ let historyBefore=JSON.stringify(last.history),hpBefore=last.p.hp,energyBefore=last.p.energy;
+ ok(E.chooseLegacy(last,'restoration'),'commit restoration');
+ ok(!E.chooseLegacy(last,'transformation')&&!E.chooseLegacy(last,'restoration'),'cannot revise ending');
+ ok(JSON.stringify(last.history)===historyBefore&&last.p.hp===hpBefore&&last.p.energy===energyBefore,'reflection preserves actual state');
+ let reloaded=E.restore(E.serialize(last));ok(reloaded&&E.campaignLegacy(reloaded).selected==='restoration','choice persisted');
+ let bad=JSON.parse(E.serialize(last));bad.legacyChoice='symbiosis';ok(!E.restore(JSON.stringify(bad)),'reject unsupported saved ending');
+ bad=JSON.parse(E.serialize(last));delete bad.legacyChoice;ok(E.campaignLegacy(E.restore(JSON.stringify(bad))).selected===null,'legacy save remains unselected');
+ ok(E.chooseLegacy(conquest,'transformation')&&!E.campaignLegacy(conquest).choices.find(q=>q.id==='restoration').eligible,'conquest transformation');
+ ok(E.campaignLegacy(mixed).choices.filter(q=>q.eligible).map(q=>q.id).join(',')==='restoration,transformation','mixed paths permit actual choice');
+ ok(E.chooseLegacy(mixed,'transformation')&&E.campaignLegacy(mixed).selected==='transformation','mixed choice persists');
+ let partial=E.create(73201,0,'adaptive','stilldunes');victory(partial);ok(!E.campaignLegacy(partial).closed&&!E.chooseLegacy(partial,'restoration'),'partial expedition not full ending');
+ // Controlled regional completion snapshots, after genuine feeding and bonding in the first region.
+ let social=sym;victory(social);ok(social.history[0].ecology.symbioses>=2&&social.history[0].companion,'first region earned companion and gifts');
+ social=E.advance(social);let recipient=C.living(social).find(a=>!a.dead&&!C.juvenile(a));ok(!!recipient,'second region recipient');
+ recipient.x=social.p.x;recipient.y=social.p.y;recipient.altitude=0;recipient.eco.giftCD=0;recipient.eco.reserve=45;social.p.energy=100;
+ ok(C.feed(social,recipient),'actual second region exchange');victory(social);social=E.advance(social);victory(social);
+ ok(E.campaignLegacy(social).choices.find(q=>q.id==='symbiosis').eligible,'cross-region evidence earns symbiosis');
+ ok(E.chooseLegacy(social,'symbiosis')&&E.campaignLegacy(E.restore(E.serialize(social))).selected==='symbiosis','symbiosis save roundtrip');
+
+console.log({assertions:count,stage:'living-world-B-D + final legacy'});
