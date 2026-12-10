@@ -104,3 +104,13 @@ jobs:
             games/dna-world/qa-audio/
           retention-days: 3
           if-no-files-found: ignore
+      - name: Preserve exact offline QA builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dna-world-offline-qa-builds
+          path: |
+            games/dna-world/play.html
+            games/dna-world/prototypes/*-v0*.html
+          retention-days: 3
+          if-no-files-found: error

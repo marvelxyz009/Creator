@@ -219,3 +219,7 @@ Parent: 9f9ecbdbcf53fbba70f817e6b9e524bf6d5d473a. Added an independent Chromium 
 ### v0.38B1 — swim camera framing review
 - Direct review of passing CI artifact 16458985268 (run 48647677472): game-swim.png is almost entirely occluded by geometry; a green CI result did not imply readable swimming. Mobile HUD density remains a visual concern.
 - Removed the forced 2.8-unit dive camera result, search for a body-size-aware arm above the basin floor and fall back to overhead framing if space is insufficient. No gameplay mutation. Actual helper tested 180 deterministic synthetic basin positions (112 underwater, 68 overhead); shortest arm 5.51. Source and all six offline bundles synchronized. Native screenshot validation pending; visual fix not yet confirmed. Next review dive camera in exact build, check transition smoothness and mobile HUD, continue full release acceptance.
+
+### v0.38B1 — reproducible offline visual review artifact
+- Re-executed complete DOM UI harness against the camera-patched standalone: [[{"uiChecks":287,"simulatedFrames":481,"errors":[]}]]. This is mock DOM/canvas, not native GPU verification.
+- CI preserves exact standalone game and Studio HTML separately from screenshots, enabling direct browser review in environments where GitHub clone/DNS is unavailable. No hosting or release, artifact retention three days. Native CI and visual comparison are pending. Next: download new QA builds, review swim framing and mobile HUD, confirm native audio/storage and full regression, inspect alternative endings and physical-device requirements.
