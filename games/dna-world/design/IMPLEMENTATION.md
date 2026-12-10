@@ -106,3 +106,7 @@ Parent: 0efa346c8014f7c06822b4bccd309cddf7c034d9. CI 48532571385 failed at ui-sm
 
 ## v0.38A1 touch input (development)
 Parent: 36790a3de5261ed965e271c47c529e3fbd6c80d4. Genome Lab CI 48532916480 passed all nine Chromium groups. Shared fixed-step input with independent touch pointer ownership, analog movement, action/weapon controls, aim-only canvas touch, cancellation and visibility cleanup. Both modes and standalone updated; repaired standalone generator to embed genome exchange. DOM mock regression on actual modules: [[{"uiChecks":219,"simulatedFrames":481,"errors":[]}]]. Native touch, device layout, audio and FPS not verified. Next: native touch regression, cooldown feedback and mobile accessibility, then performance/quality gates. No merge/release.
+
+
+## v0.38A1 touch HUD and native QA (development)
+Parent: 4838339526e77a383f5a0979ea1dd5a5856fa06d. Touch health/energy, abbreviated skill feedback and weapon selection state restored to in-game HUD; aim-only regression now checks actual attack input. Full actual-module DOM smoke: [[{"uiChecks":223,"simulatedFrames":481,"errors":[]}]]. New Playwright CDP multi-contact mobile test for 360px/390px portrait, 2D/WebGL2, target size, movement, strike, cancellation, aim, equip and pause/reload state; syntax validated only, native results pending CI. Software GPU does not establish device FPS. Next: check CI and fix native mobile findings, then mobile accessibility/landscape and DW-17 performance. No merge/release.

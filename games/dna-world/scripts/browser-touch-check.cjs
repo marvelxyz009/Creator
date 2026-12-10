@@ -1,0 +1,43 @@
+// Native Chromium mobile touch input, using CDP contacts (not synthetic DOM events).
+const fs=require("node:fs"),path=require("node:path"),http=require("node:http"),{chromium}=require("playwright");
+const root=path.resolve(__dirname,".."),out=path.join(root,"qa-touch");fs.mkdirSync(out,{recursive:true});
+let browser,server;const report={renderers:[],errors:[]};
+(async()=>{try{
+ const body=fs.readFileSync(path.join(root,"play.html"));
+ server=http.createServer((req,res)=>{res.writeHead(req.url==="/play.html"?200:204,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"});res.end(req.url==="/play.html"?body:undefined);});
+ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});const url="http://127.0.0.1:"+server.address().port+"/play.html";
+ const args=["--enable-unsafe-swiftshader"];if(process.env.DNA_SOFTWARE_GPU==="1")args.push("--use-gl=angle","--use-angle=swiftshader");
+ browser=await chromium.launch({headless:true,args,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+ for(const [renderer,viewport] of [["2d",{width:360,height:800}],["webgl2",{width:390,height:844}]]){
+  const ctx=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true}),page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);
+  page.on("pageerror",e=>report.errors.push(e.message));page.on("console",m=>{if(m.type()==="error")report.errors.push(m.text());});
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+  await page.evaluate(()=>{const E=dnaWorldDiagnostics.engine,w=E.create(73201,0,"adaptive","stilldunes");w.p.x=600;w.p.y=400;for(let e of w.enemies){e.x=1350;e.y=800;}localStorage.setItem("dna-world-journal-v04",E.serialize(w));});
+  await page.reload();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById("viewBtn").click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  await page.waitForFunction(()=>dnaWorldDiagnostics.touchInput().enabled);
+  const layer=page.locator("#touchControls");await layer.scrollIntoViewIfNeeded();await layer.waitFor({state:"visible"});
+  let geometry=await page.evaluate(()=>{const nodes=[...document.querySelectorAll("#touchControls button:not([hidden])")],r=nodes.map(el=>el.getBoundingClientRect());return {width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,minWidth:Math.min(...r.map(x=>x.width)),minHeight:Math.min(...r.map(x=>x.height)),count:nodes.length,inside:r.every(x=>x.left>=-1&&x.right<=innerWidth+1)};});
+  if(geometry.minWidth<43||geometry.minHeight<43||!geometry.inside)throw Error("touch target geometry "+JSON.stringify(geometry));
+  const box=async id=>{let b=await page.locator("#"+id).boundingBox();if(!b)throw Error("missing "+id);return b;};
+  const pnt=(b,id,fx=.5,fy=.5)=>({x:b.x+b.width*fx,y:b.y+b.height*fy,id,radiusX:4,radiusY:4,force:1});
+  const send=(type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+  const state=()=>page.evaluate(()=>({p:dnaWorldDiagnostics.state().p,input:dnaWorldDiagnostics.touchInput(),mode:dnaWorldDiagnostics.mode()}));
+  let stick=await box("touchStick"),strike=await box("touch-KeyJ"),left=pnt(stick,1,.88,.5),right=pnt(strike,2),initial=await state();
+  await send("touchStart",[left]);await page.waitForFunction(()=>dnaWorldDiagnostics.touchInput().vector.x>.55);
+  await send("touchStart",[left,right]);await page.waitForFunction(()=>dnaWorldDiagnostics.touchInput().held.includes("KeyJ")&&dnaWorldDiagnostics.touchInput().vector.x>.55);
+  await page.waitForFunction(p=>Math.hypot(dnaWorldDiagnostics.state().p.x-p.x,dnaWorldDiagnostics.state().p.y-p.y)>3,initial.p,{timeout:15000});
+  await send("touchCancel",[]);await page.waitForFunction(()=>{let i=dnaWorldDiagnostics.touchInput();return !i.held.length&&!i.edges.length&&i.vector.x===0&&i.vector.y===0;});
+  let moved=await state();
+  await page.locator("#touch-Digit3").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.state().p.equipped===2);
+  let canvas=await box("world");let aim=await page.evaluate(r=>{for(let y=Math.max(5,r.y+90);y<Math.min(innerHeight-5,r.y+r.height*.55);y+=15)for(let x=r.x+r.width*.35;x<r.x+r.width*.95;x+=20)if(document.elementFromPoint(x,y)?.id==="world")return {x,y};return null;},canvas);
+  if(!aim)throw Error("no exposed aim surface");await send("touchStart",[{...aim,id:3}]);let aimed=await state();if(aimed.input.mouseAttack||aimed.input.held.length)throw Error("aim generated attack");await send("touchEnd",[]);
+  await page.locator("#touchPause").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="paused"&&!dnaWorldDiagnostics.touchInput().held.length);if(await layer.isVisible())throw Error("touch controls leaked into overlay");
+  await page.locator("#resume").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");await layer.scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(out,"touch-"+renderer+".png")});
+  let gl=await page.evaluate(()=>dnaWorldDiagnostics.glError());if(renderer==="webgl2"&&gl!==0)throw Error("GL error "+gl);
+  report.renderers.push({renderer,viewport,geometry,movement:Math.hypot(moved.p.x-initial.p.x,moved.p.y-initial.p.y),multitouch:true,cancel:true,aimOnly:true,weaponSwitch:true,pauseResume:true});await ctx.close();
+ }
+ if(report.errors.length)throw Error(report.errors.join("; "));
+ }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,"report.json"),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

@@ -20,6 +20,7 @@ on:
       - 'games/dna-world/scripts/browser-communication-check.cjs'
       - 'games/dna-world/scripts/browser-routines-check.cjs'
       - 'games/dna-world/scripts/browser-genome-check.cjs'
+      - 'games/dna-world/scripts/browser-touch-check.cjs'
       - 'games/dna-world/prototypes/genome-lab-v037.html'
       - '.github/workflows/dna-world-spatial.yml'
   workflow_dispatch:
@@ -68,6 +69,8 @@ jobs:
         run: node scripts/browser-routines-check.cjs
       - name: Chromium genome export, recombination and isolated trial
         run: node scripts/browser-genome-check.cjs
+      - name: Chromium mobile touch movement and multi-contact controls
+        run: node scripts/browser-touch-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,5 +85,6 @@ jobs:
             games/dna-world/qa-communication/
             games/dna-world/qa-routines/
             games/dna-world/qa-genome/
+            games/dna-world/qa-touch/
           retention-days: 3
           if-no-files-found: ignore
