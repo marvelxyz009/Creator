@@ -75,3 +75,6 @@ A transient encounter reuses inherited motion, committed basic weapon windup, ac
 
 ## v0.36C2B physical source field UI (development)
 Player can choose physical exploration directly from the terminal; shared canonical material state, separate world-space motion and weapon delivery, 2D/WebGL2 render paths, reserve/hint controls and return to journal. First contact browser tests authored for both renderers. Keyboard/mouse prototype; touch, cinematic art/audio and native browser acceptance pending.
+
+## v0.37A1 Infinity engine (development)
+Parent: 4f08ff805a646ed07887e576f48b6c8bcc76a3b2. C2B CI 48494063234 passed deterministic and all eight native Chromium groups. Infinity v1 generates independent fresh-body stages from a base seed, stage, family and tendency; deterministic biome and two solver-validated available local laws, no campaign advance/rewards, exact retry and canonical save reconstruction. Engine and five bundles synchronized; source JS isolate [["353 world integration checks passed"]], 12/12 full ecology/memory save roundtrips, embedded scripts syntax checked. Engine API only, not yet exposed in player UI. Next: separate Infinity save slot, start/resume/replay/next controls, UI/browser QA and Lab genome exchange. Native visual/audio/physical FPS remain open. No main merge/release.

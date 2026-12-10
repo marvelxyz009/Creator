@@ -88,6 +88,25 @@ ok(state().results.includes('conductance'),'coupled transmission survives field'
 ok(JSON.stringify(expedition.history)===JSON.stringify(original.history)&&JSON.stringify(expedition.p)===JSON.stringify(original.p)&&JSON.stringify(expedition.matter)===JSON.stringify(original.matter),'physical field isolates campaign');
 let savedField=E.restore(E.serialize(expedition));ok(savedField&&E.sourceStatus(savedField).status==='resolved','physical field trace persists');
 ok(E.closeSourceField(field)&&!E.sourceFieldStep(field,{attack:true})&&!E.createSourceField(expedition),'closed or resolved field cannot be rewritten');
-return n;
+
+ // DW-16 A: solver-validated independently seeded challenges; no campaign advancement.
+ let signatures=new Set();for(let i=0;i<12;i++){
+  let a=E.createInfinity(73201+i,1+i,i,'adaptive'),b=E.createInfinity(73201+i,1+i,i,'adaptive');ok(a&&b,'validated Infinity start '+i);
+  ok(JSON.stringify(a.region)===JSON.stringify(b.region)&&JSON.stringify(a.p.genome)===JSON.stringify(b.p.genome),'seed replay '+i);
+  ok(W.validate(a.region)&&W.solveMaterial(M,a.region,a.p.genome).length===2,'generated objectives solvable '+i);
+  signatures.add(a.region.id+':'+a.region.required.join(','));
+  let saved=E.restore(E.serialize(a));ok(saved&&JSON.stringify(saved.infinity)===JSON.stringify(a.infinity)&&JSON.stringify(saved.region.required)===JSON.stringify(a.region.required),'Infinity save '+i);
+  let tamper=JSON.parse(E.serialize(a));tamper.infinity.stage++;ok(!E.restore(JSON.stringify(tamper)),'stage tamper rejected '+i);
+  ok(!E.advance(a)&&!E.nextInfinity(a)&&!E.nextInfinity(a,true),'no early advance '+i);
+ }ok(signatures.size>=4,'multiple generated rule combinations');
+ let challenge=E.createInfinity(41,1,0,'adaptive');solve(challenge);ok(challenge.status==='victory'&&challenge.history.length===1,'actual generated restoration route');
+ let restoredChallenge=E.restore(E.serialize(challenge));ok(restoredChallenge&&restoredChallenge.status==='victory','completed Infinity save');
+ let nextChallenge=E.nextInfinity(restoredChallenge),retryChallenge=E.nextInfinity(restoredChallenge,true);
+ ok(nextChallenge?.infinity.stage===2&&nextChallenge.seed!==challenge.seed&&nextChallenge.history.length===0&&nextChallenge.discoveries.length===0,'next stage fresh');
+ ok(retryChallenge?.infinity.stage===1&&retryChallenge.seed===challenge.seed&&JSON.stringify(retryChallenge.region.required)===JSON.stringify(challenge.region.required),'retry exact challenge');
+ ok(!E.advance(challenge)&&!E.campaignLegacy(challenge).closed&&!E.sourceStatus(challenge).available,'no campaign advancement');
+ ok(!E.createInfinity(-1,1,0)&&!E.createInfinity(1,0,0)&&!E.createInfinity(1,1,999)&&!E.createInfinity(1,1,0,'bad'),'strict replay descriptor');
+
+ return n;
 }
 console.log(testWorld(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/engine.js'))+' world integration checks passed');
