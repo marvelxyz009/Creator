@@ -59,3 +59,7 @@ Actual confirmed laws map to seven distinct core principles, displayed in journa
 
 ## v0.36C1 DW-15 source feedback chamber (development)
 Interactive optional terminal source investigation after seven evidenced cores and full campaign: real material stimuli, finite reserve, timed storage/decay, instability and linked transfer, persistent deterministic replay, failure/retry. Regional victories and final reflection unaffected. Bounded gameplay prototype, not yet a traversable or cinematic source confrontation. Browser controls and physical-device review remain open.
+
+
+## v0.36C1 QA (development)
+State-driven source network display and localized accessible updates; dedicated real-browser journey/core/chamber scenario added. Fixture validated against the full engine; native 2D/WebGL2 execution pending. No claim of final source arena completion.

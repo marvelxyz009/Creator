@@ -99,5 +99,52 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   report.legacy.push({kind:trial.kind,choice:trial.id,closed:pre.legacy.closed,regionalRoutes:pre.history.map(r=>r.route),persisted:!!trial.id});await lc.close();
  }
 
+
+ // DW-15 B/C1: actual seven-core evidence, journal, native final input, source failure/retry and deterministic persistence.
+ let sourceSave=await init.evaluate(()=>{function sourceFixture(E,M,W){
+ let w=E.create(42,0);
+ function quiet(state){state.enemies.forEach((e,i)=>{e.x=55;e.y=60+(i%14)*45;e.altitude=0;e.cd=e.skillCD=e.organCD=e.masteryCD=99;});}
+ function verify(state,id){let p=state.p,node=state.matter.nodes.find(n=>n.material.family===W.familyForRule[id]);if(!node)throw Error('missing '+id);let q=[{x:node.x-40,y:node.y},{x:node.x+40,y:node.y},{x:node.x,y:node.y-40},{x:node.x,y:node.y+40}].find(a=>E.clearShot(state,a,node));if(!q)throw Error('blocked '+id);p.x=q.x;p.y=q.y;p.energy=100;E.switchWeapon(state,W.ruleAction[id]);for(let i=0;i<8&&!state.matter.evidence[id]?.confirmed;i++){p.attack=0;E.strike(state,node.x,node.y);M.tick(state.matter,Math.max(.5,node.cooldown+.1));}if(!state.discoveries.includes(id))throw Error('unverified '+id);}
+ function prepare(state){for(let r of state.relays)if(r.active){state.p.x=r.x;state.p.y=r.y;state.p.energy=100;if(!E.interact(state))throw Error('relay');}state.p.x=state.region.sanctuary.x;state.p.y=state.region.sanctuary.y;state.p.energy=100;quiet(state);}
+ let target=w.enemies[0];E.hit(w,target,10);w.p.x=w.relays[0].x;w.p.y=w.relays[0].y;w.p.energy=100;E.interact(w);E.hit(w,target,3);if(!E.coreStudy(w).cores.find(q=>q.name==='Relation').known)throw Error('missing relation');
+ quiet(w);for(let id of ['conductance','growth','catalysis'])verify(w,id);prepare(w);if(!E.interact(w))throw Error('first victory');
+ w=E.advance(w);quiet(w);for(let id of ['imprint','capacitor','stasis'])verify(w,id);prepare(w);if(!E.interact(w))throw Error('second victory');
+ w=E.advance(w);quiet(w);for(let id of ['fracture','inertia'])verify(w,id);prepare(w);if(!E.coreStudy(w).complete||!E.restore(E.serialize(w)))throw Error('invalid source fixture');return E.serialize(w);
+}
+ return sourceFixture(dnaWorldDiagnostics.engine,globalThis.DNAMatter,globalThis.DNAWorld);
+ });
+ report.source=[];
+ for(let renderer of ['webgl2','2d']){
+  let sx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),sp=await sx.newPage();watch(sp);
+  await sp.addInitScript(raw=>{if(!localStorage.getItem('dna-world-journal-v04'))localStorage.setItem('dna-world-journal-v04',raw);},sourceSave);
+  await sp.goto(url);await sp.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats()?.models>0,{},{timeout:45000});
+  if(renderer==='2d'){await sp.evaluate(()=>document.getElementById('viewBtn').click());await sp.waitForFunction(()=>dnaWorldDiagnostics.renderer()==='2d');}
+  await sp.evaluate(()=>document.getElementById('memoryBtn').click());await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='memory'&&document.getElementById('dialog').textContent.includes('7/7 understood'));
+  let journal=await sp.evaluate(()=>dnaWorldDiagnostics.coreStudy());if(!journal.complete||journal.cores.some(q=>!q.proof.length))throw Error('seven-core journal missing evidence');
+  await sp.locator('#dialog').getByText('Journey / seven core principles',{exact:true}).scrollIntoViewIfNeeded();await sp.screenshot({path:path.join(out,'seven-cores-'+renderer+'.png')});
+  await sp.evaluate(()=>document.getElementById('memoryClose').click());await sp.keyboard.press('e');await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='victory'&&dnaWorldDiagnostics.source().status==='ready',{},{timeout:15000});
+  let before=await sp.evaluate(()=>{let w=dnaWorldDiagnostics.state();return {history:w.history,energy:w.p.energy,inventory:w.matter.inventory,genome:w.p.genome};});
+  async function sourceClick(id){await sp.locator('#'+id).click();}
+  await sourceClick('source-begin');
+  if(renderer==='webgl2'){
+   for(let i=0;i<10;i++)await sourceClick('source-act-wait');
+   if(await sp.evaluate(()=>dnaWorldDiagnostics.source().status)!=='failed')throw Error('source overload did not fail');
+   await sp.locator('#source-panel').screenshot({path:path.join(out,'source-overload.png')});
+   await sourceClick('source-begin');if(await sp.evaluate(()=>dnaWorldDiagnostics.source().reserve)!==34)throw Error('source retry reserve');
+  }
+  for(let a of ['1','1','3','3'])await sourceClick('source-act-'+a);
+  let mid=await sp.evaluate(()=>dnaWorldDiagnostics.source());if(mid.phase!==2||mid.current.stored<=0)throw Error('charge storage not real '+JSON.stringify(mid));
+  await sp.locator('#source-panel').screenshot({path:path.join(out,'source-charge-'+renderer+'.png')});await sp.reload();
+  await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='victory'&&dnaWorldDiagnostics.source().phase===2);
+  let restored=await sp.evaluate(()=>dnaWorldDiagnostics.source());if(JSON.stringify(mid)!==JSON.stringify(restored))throw Error('source partial reload differs');
+  if(renderer==='2d'&&await sp.evaluate(()=>dnaWorldDiagnostics.renderer())!=='2d')await sp.evaluate(()=>document.getElementById('viewBtn').click());
+  for(let a of ['3','3','3'])await sourceClick('source-act-'+a);
+  let final=await sp.evaluate(()=>{let D=dnaWorldDiagnostics,w=D.state();return {source:D.source(),history:w.history,energy:w.p.energy,inventory:w.matter.inventory,genome:w.p.genome,legacy:D.legacy(),valid:!!D.engine.restore(localStorage.getItem('dna-world-journal-v04')),gl:D.glError(),renderer:D.renderer()};});
+  if(final.source.status!=='resolved'||!final.source.results.includes('conductance')||!final.valid||!final.legacy.closed||JSON.stringify({history:final.history,energy:final.energy,inventory:final.inventory,genome:final.genome})!==JSON.stringify(before)||final.renderer!==renderer||(renderer==='webgl2'&&final.gl!==0))throw Error('source result '+JSON.stringify(final));
+  await sp.locator('#source-panel').screenshot({path:path.join(out,'source-resolved-'+renderer+'.png')});await sp.reload();await sp.waitForFunction(()=>dnaWorldDiagnostics.source().status==='resolved');
+  if(await sp.locator('[id^="source-act-"]').count()||await sp.locator('#source-begin').count())throw Error('resolved source can be rewritten');
+  report.source.push({renderer,principles:journal.count,phase:final.source.phase,results:final.source.results,reserve:final.source.reserve,overload:renderer==='webgl2',persisted:true});await sx.close();
+ }
+
  await init.close();if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;console.log(JSON.stringify(report));
  }catch(e){report.passed=false;report.failure=String(e);process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));}})();
