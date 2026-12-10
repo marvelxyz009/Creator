@@ -1,6 +1,6 @@
 (function journey(){
 "use strict";
-const $=id=>document.getElementById(id),canvas=$("world"),ctx=canvas.getContext("2d"),map=$("minimap"),mctx=map.getContext("2d"),V=globalThis.DNAVisual,E=globalThis.makeDNAEngine(V),saveKey="dna-world-journal-v04",infinityKey="dna-world-infinity-v01",activeKey="dna-world-active-mode-v01";
+const $=id=>document.getElementById(id),canvas=$("world"),ctx=canvas.getContext("2d"),map=$("minimap"),mctx=map.getContext("2d"),V=globalThis.DNAVisual,E=globalThis.makeDNAEngine(V),saveKey="dna-world-journal-v04",infinityKey="dna-world-infinity-v01",activeKey="dna-world-active-mode-v01",switchKey="dna-world-save-switch-v01";
 function spawnMeshWorker(){if(typeof Worker==="undefined")return null;let source=Array.from(document.scripts||[]).find(s=>s.textContent.includes("global.DNAVisual={meshData,"))?.textContent;if(source){let url=URL.createObjectURL(new Blob(["/* Mesh worker: uses the same deterministic model builder, no Canvas rasterization. */\nglobalThis.document={createElement:()=>({getContext:()=>({})})};\n",source,"\nglobalThis.onmessage=e=>{let {key,g,detail}=e.data;try{let start=performance.now(),data=DNAVisual.meshData(g,detail);data.packed=DNAVisual.packGPU(data.parts);delete data.parts;postMessage({key,data,ms:performance.now()-start},[data.packed.v.buffer,data.packed.idx.buffer]);}catch(error){postMessage({key,error:String(error?.message||error)});}};"],{type:"text/javascript"}));let w;try{w=new Worker(url);}finally{URL.revokeObjectURL(url);}return w;}if(location.protocol==="http:"||location.protocol==="https:")return new Worker(new URL("src/mesh-worker.js",location.href));return null;}
 let GPU=null,use3D=false,orbitDrag=null,rendererFailure='';try{GPU=globalThis.createDNAGPUScene?.($("world3d"),V,{workerFactory:spawnMeshWorker});use3D=!!GPU;}catch(e){rendererFailure=e.message;}
 const gpuOn=()=>use3D&&GPU?.available();let reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches,hitPause=0,hitGate=0,hitSeen=new WeakSet();GPU?.setReducedMotion(reducedMotion);
@@ -103,18 +103,46 @@ function startDialog(){if(w?.pending||mode==="source-field")return;if(labTrial){
 }
 function exportGenome(){if(!w?.p?.genome||w.pending||mode==="source-field")return;const b=$("exportGenome");try{const g=V.compact(w.p.genome),url=URL.createObjectURL(new Blob([JSON.stringify(g,null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="dna-genome-"+g.seed+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);b.textContent="DNA exported";}catch{b.textContent="Export unavailable";}setTimeout(()=>b.textContent="Export DNA",1200);}
 function readSlot(key){try{let q=E.restore(localStorage.getItem(key)||"");return q&&Boolean(q.infinity)===(key===infinityKey)?q:null;}catch{return null;}}
-// Individual localStorage writes are atomic, but two keys are not a transaction.
- // Keep the old expedition active until the destination and active pointer are durable.
- function persistWorld(world){
-   const target=world?.infinity?"infinity":"campaign",key=world?(world.infinity?infinityKey:saveKey):null;
-   let previous=null,changedMode=false,wrote=false;
+// An interrupted cross-slot switch is recovered before another save or initial load.
+ // The active pointer is the commit marker; exact destination bytes prevent blindly
+ // rolling back unrelated changes. Same-slot saves remain one atomic storage write.
+ function recoverSaveSwitch(){
    try{
-     changedMode=localStorage.getItem(activeKey)!==target;
-     if(key){if(changedMode)previous=localStorage.getItem(key);localStorage.setItem(key,E.serialize(world));wrote=true;}
+     const raw=localStorage.getItem(switchKey);if(raw===null)return true;
+     const j=JSON.parse(raw);
+     if(!j||j.v!==1||!["campaign","infinity"].includes(j.target)||!(j.prior===null||typeof j.prior==="string")||j.prior===j.target||!(j.old===null||typeof j.old==="string")||typeof j.next!=="string")return false;
+     const key=j.target==="infinity"?infinityKey:saveKey,active=localStorage.getItem(activeKey);
+     if(active!==j.target){
+       if(active!==j.prior)return false;
+       const current=localStorage.getItem(key);
+       if(current!==j.old){
+         if(current!==j.next)return false;
+         if(j.old===null)localStorage.removeItem(key);else localStorage.setItem(key,j.old);
+       }
+     }
+     localStorage.removeItem(switchKey);return true;
+   }catch{return false;}
+ }
+ function persistWorld(world){
+   if(!recoverSaveSwitch()){$("save").textContent="Save recovery needed";return false;}
+   const target=world?.infinity?"infinity":"campaign",key=world?(world.infinity?infinityKey:saveKey):null;
+   let journaled=false;
+   try{
+     const prior=localStorage.getItem(activeKey),changedMode=prior!==target;
+     if(key){
+       const next=E.serialize(world);
+       if(changedMode){
+         localStorage.setItem(switchKey,JSON.stringify({v:1,target,prior,old:localStorage.getItem(key),next}));
+         journaled=true;
+       }
+       localStorage.setItem(key,next);
+     }
      if(changedMode)localStorage.setItem(activeKey,target);
+     // The switch is committed even if cleanup fails; next save/load retries cleanup.
+     if(journaled){try{localStorage.removeItem(switchKey);}catch{}}
      return true;
    }catch(e){
-     if(wrote&&changedMode){try{if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous);}catch{$("save").textContent="Save recovery needed";return false;}}
+     if(journaled&&!recoverSaveSwitch()){$("save").textContent="Save recovery needed";return false;}
      $("save").textContent="Save unavailable";return false;
    }
  }
@@ -445,6 +473,6 @@ function frame(ts){try{let dt=Math.min(.1,(ts-last)/1000);last=ts;if(mode==="sou
  window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>{clearInput();if(mode==="playing")pause()});document.addEventListener?.("visibilitychange",()=>{if(document.hidden){clearInput();if(mode==="playing")pause();}});bindTouch();
  canvas.addEventListener("pointermove",e=>{if(orbitDrag&&gpuOn()){GPU.orbit(e.clientX-orbitDrag.x,e.clientY-orbitDrag.y);orbitDrag={x:e.clientX,y:e.clientY};}else screenPointer(e);});canvas.addEventListener("pointerdown",e=>{if(!["playing","source-field"].includes(mode))return;if(e.button===2&&gpuOn()){orbitDrag={x:e.clientX,y:e.clientY};pointer.down=false;canvas.focus();canvas.setPointerCapture(e.pointerId);}else if(e.button===0){screenPointer(e);if(e.pointerType==="touch"){pointer.down=false;canvas.focus({preventScroll:true});return;}pointer.down=true;pressed.add("MouseAttack");canvas.focus();canvas.setPointerCapture(e.pointerId);}});canvas.addEventListener("pointerup",()=>{pointer.down=false;orbitDrag=null;});canvas.addEventListener("pointercancel",()=>{pointer.down=false;orbitDrag=null;});canvas.addEventListener("lostpointercapture",()=>{pointer.down=false;orbitDrag=null;});canvas.addEventListener("contextmenu",e=>e.preventDefault());canvas.addEventListener("wheel",e=>{if(gpuOn()&&["playing","source-field"].includes(mode)){e.preventDefault();GPU.zoom(e.deltaY);}},{passive:false});
  $("labTrialMenu").onclick=()=>{if(labTrial)exitLabTrial();else labDialog();};$("exportGenome").onclick=exportGenome;$("new").onclick=startDialog;$("infinityMenu").onclick=infinityDialog;$("campaignMode").onclick=()=>{if(labTrial||w?.pending||mode==="source-field")return;if(!w?.infinity){if(mode==="infinity-menu")returnWorld();return;}switchWorld(readSlot(saveKey));};$("save").onclick=save;$("forgeBtn").onclick=forgeDialog;document.querySelectorAll?.("[data-weapon]").forEach((btn,i)=>btn.onclick=()=>{if(w&&mode==="playing"){E.switchWeapon(w,i);hud();canvas.focus();}});$("sound").onclick=async()=>{$("sound").textContent=await AUDIO.toggle()?"Sound on":"Sound off";canvas.focus();};window.addEventListener("pagehide",save);
- try{if(localStorage.getItem(activeKey)==="infinity")w=readSlot(infinityKey);}catch{}if(!w)w=readSlot(saveKey);showWorld();
+ const saveRecovered=recoverSaveSwitch();try{if(localStorage.getItem(activeKey)==="infinity")w=readSlot(infinityKey);}catch{}if(!w)w=readSlot(saveKey);showWorld();if(!saveRecovered)$("save").textContent="Save recovery needed";
  $("viewBtn").onclick=switchView;$("cameraBtn").onclick=cameraMode;$("qualityBtn").onclick=()=>{if(gpuOn()){GPU.cycleQuality();updateView();canvas.focus();}};$("motionBtn").onclick=()=>{reducedMotion=!reducedMotion;hitPause=0;GPU?.setReducedMotion(reducedMotion);updateView();canvas.focus();};updateView();window.dnaWorldDiagnostics={state:()=>w?JSON.parse(E.serialize(w)):null,engine:E,visual:V,survey:()=>w?E.surveyStatus(w):null,worldRoute:()=>w?E.worldRouteStatus(w):null,chronicle:()=>w?E.worldChronicle(w):null,legacy:()=>w?E.campaignLegacy(w):null,coreStudy:()=>w?E.coreStudy(w):null,source:()=>w?E.sourceStatus(w):null,sourceField:()=>sourceField?E.sourceFieldStatus(sourceField):null,sourceFieldVector,society:()=>w?.ecology?EC.summary(w):null,evolution:()=>w?.ecology?EC.dynamicsStatus(w):null,evolutionStudy:()=>w?E.studyStatus(w):null,species:(key)=>w?(key?EC.speciesDetail(w,key,V):EC.speciesSummary(w)):null,lineages:()=>w?EC.lineageCatalog(w):null,actionState:()=>w?{mode,clock:w.clock,energy:w.p.energy,pulse:w.p.pulse,innate:w.p.innate,casting:!!(w.p.castQueue||w.p.weaponQueue),stagger:w.p.stagger||0,dodge:w.p.dodge||0,organEnabled:E.organCondition(w.p,E.organFor(w.p.genome)).enabled,defense:E.defenseState(w.p),maneuver:E.maneuverState(w),mastery:E.masteryState(w),wardens:w.enemies.filter(e=>!e.dead&&e.eco?.role==="warden").map(e=>({...E.masteryState(w,e),actorId:e.id,intent:e.intent,starts:e.masteryStarts||0,releases:e.masteryReleases||0,hits:e.masteryHits||0})),aim:combatAim(),cue:E.attackCue?.(w.p),opening:E.openingState?.(w,w.p),combat:E.combatJournal?.(w,12)||[]}:null,mode:()=>mode,weaponSwitchReady,touchInput:()=>({enabled:touchEnabled,vector:{...touchVector},held:[...touchHeld.values()],edges:[...touchPressed],mouseAttack:pointer.down||pressed.has("MouseAttack")}),renderer:()=>gpuOn()?"webgl2":"2d",renderStats:()=>GPU?.stats()||null,glError:()=>gpuOn()?GPU.checkGL():null};requestAnimationFrame(frame);
 })();

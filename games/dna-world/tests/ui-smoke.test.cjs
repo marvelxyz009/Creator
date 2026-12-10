@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const [visual,skill,matter,world,eco,memory,audio,art,engine,gpu,exchange,ui]=sources;
  let now=0,frame=null,errors=[],nodes=new Map(),events={},storage=new Map(),frames=0;
- if(saved)storage.set("dna-world-journal-v04",saved);
+ if(saved instanceof Map){for(const [k,v] of saved)storage.set(k,v);}else if(saved)storage.set("dna-world-journal-v04",saved);
  const cc=new Proxy({}, {get(t,k){if(k in t)return t[k];if(k==="createRadialGradient"||k==="createLinearGradient")return()=>({addColorStop(){}});return()=>{};}});
  let serial=1;const constants={},gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="getUniformLocation")return(_,name)=>name;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getError")return()=>0;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=serial++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:serial++});return()=>{};}});
  class El{constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.textContent="";this.value="";this.width=240;this.height=196;this.listeners={};this.classList={toggle(){}}}
@@ -192,6 +192,29 @@ function runUI(sources,standalone){
  store.set=(k,v)=>{if(k===cKey&&JSON.parse(v).seed===555)throw Error("new campaign quota");return set(k,v);};
  saveUI.el("begin").onclick();ok(saveUI.diag().state().seed===987&&saveUI.diag().mode()==="start"&&store.get(cKey)===campaignRaw,"failed replacement keeps existing campaign");
  store.set=set;saveUI.el("begin").onclick();ok(saveUI.diag().state().seed===555&&store.get(aKey)==="campaign"&&saveUI.errors.length===0,"new campaign retry succeeds");
+ // Recovery after an interrupted cross-slot save, including both commit phases.
+ const jKey="dna-world-save-switch-v01",newInf=a.E.serialize(a.E.createInfinity(876,1,0,"adaptive"));
+ const crashJournal=(old,next=newInf)=>JSON.stringify({v:1,target:"infinity",prior:"campaign",old,next});
+ const crash=(active,destination,old=oldInf,marker=crashJournal(old))=>{
+   const initial=new Map([[cKey,campaignRaw],[aKey,active],[jKey,marker]]);
+   if(destination!==null)initial.set(iKey,destination);
+   return h(initial);
+ };
+ let beforeWrite=crash("campaign",oldInf);
+ ok(beforeWrite.diag().state().seed===987&&beforeWrite.storage.get(iKey)===oldInf&&!beforeWrite.storage.has(jKey),"recover crash before destination write");
+ let afterWrite=crash("campaign",newInf);
+ ok(afterWrite.diag().state().seed===987&&afterWrite.storage.get(iKey)===oldInf&&!afterWrite.storage.has(jKey),"recover crash before active pointer commit");
+ let afterNew=crash("campaign",newInf,null);
+ ok(afterNew.diag().state().seed===987&&!afterNew.storage.has(iKey)&&!afterNew.storage.has(jKey),"recover interrupted creation removes only staged slot");
+ let committed=crash("infinity",newInf);
+ ok(committed.diag().state().infinity?.baseSeed===876&&committed.storage.get(iKey)===newInf&&!committed.storage.has(jKey),"committed switch survives crash before cleanup");
+ let unrelated=crash("campaign",a.E.serialize(a.E.createInfinity(999,1,0,"adaptive")));
+ let unrelatedRaw=unrelated.storage.get(iKey);unrelated.el("save").onclick();
+ ok(unrelated.diag().state().seed===987&&unrelated.storage.get(iKey)===unrelatedRaw&&unrelated.storage.has(jKey)&&unrelated.el("save").textContent==="Save recovery needed","conflicting slot is not overwritten");
+ let malformed=crash("campaign",oldInf,oldInf,"{broken");
+ malformed.el("save").onclick();
+ ok(malformed.storage.get(iKey)===oldInf&&malformed.storage.get(jKey)==="{broken"&&malformed.el("save").textContent==="Save recovery needed","invalid marker fails closed");
+ ok(![beforeWrite,afterWrite,afterNew,committed,unrelated,malformed].some(x=>x.errors.length),"crash recovery UI has no runtime errors");
  // ResizeObserver path: stable frame does not read layout; actual viewport or layout changes do.
  for(const gpu of [false,true]){
   let layout=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu,true),cv=layout.el("world");
