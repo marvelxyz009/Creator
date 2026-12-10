@@ -105,4 +105,6 @@ function play(seed,family,dt=1/60,full=false){
  return {seed,family,dt,steps,regions:log,ending:E.campaignLegacy(w).selected,coreCount:E.coreStudy(w).count,source:source&&{status:source.status,turns:source.turns,reserve:source.reserve}};
 }
 console.log(JSON.stringify(play(42,0)));
-console.log(JSON.stringify(play(42,0,1/60,true)));
+// Cover the default seed, zero seed, and additional biological frames.
+// All cases must pass; no filtering based on the outcome.
+for(const [seed,family] of [[42,0],[73201,0],[0,1],[99,4],[42,11]])console.log(JSON.stringify(play(seed,family,1/60,true)));
