@@ -19,7 +19,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  new Function("document","performance","globalThis",visual)(document,performance,glob);
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
  for(let src of [skill,matter,world,eco,memory,audio,art,engine,gpu,exchange])new Function("globalThis","module","performance",src)(glob,undefined,performance);
- const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
@@ -174,6 +174,24 @@ function runUI(sources,standalone){
  trialEngine.step=function(world,input,dt){world.drops.push({x:world.p.x+1,y:world.p.y,genome:a.V.pure(92,8,3),id:12345});trialEngine.interact(world);trialEngine.step=originalTrialStep;return originalTrialStep(world,input,dt);};
  trial.tick(2);ok(trial.diag().mode()==="mutation","trial mutation actually pending");
  trial.el("labTrialMenu").onclick();ok(trial.diag().state().seed===98765&&trial.diag().mode()==="playing"&&trial.storage.get("dna-world-journal-v04")===beforeTrialExit,"discard pending trial without contaminating campaign");
+ // Failure to persist a destination must not change the active expedition or destroy its save.
+ let saveUI=h(a.E.serialize(a.E.create(987,0,"adaptive","lumen"))),store=saveUI.storage;
+ const cKey="dna-world-journal-v04",iKey="dna-world-infinity-v01",aKey="dna-world-active-mode-v01";
+ saveUI.el("save").onclick();
+ let campaignRaw=store.get(cKey),oldInf=a.E.serialize(a.E.createInfinity(17,1,0,"adaptive"));store.set(iKey,oldInf);
+ const startInfinity=()=>{saveUI.el("infinityMenu").onclick();saveUI.el("infinitySeed").value="876";saveUI.el("infinityFamily").value="0";saveUI.el("infinityOrigin").value="adaptive";saveUI.el("infinityBegin").onclick();};
+ const set=store.set.bind(store);store.set=(k,v)=>{if(k===iKey)throw Error("destination quota");return set(k,v);};
+ startInfinity();ok(saveUI.diag().state().seed===987&&saveUI.diag().mode()==="infinity-menu","destination failure leaves campaign active");
+ ok(store.get(iKey)===oldInf&&store.get(cKey)===campaignRaw&&store.get(aKey)==="campaign","destination failure preserves both slots");
+ store.set=(k,v)=>{if(k===aKey&&v==="infinity")throw Error("active key quota");return set(k,v);};
+ startInfinity();ok(saveUI.diag().state().seed===987&&store.get(iKey)===oldInf&&store.get(aKey)==="campaign","active pointer failure rolls back existing destination");
+ store.delete(iKey);startInfinity();ok(!store.has(iKey)&&saveUI.diag().state().seed===987,"active pointer failure removes newly created destination");
+ store.set=set;startInfinity();ok(saveUI.diag().state().infinity?.baseSeed===876&&store.get(aKey)==="infinity","retry commits both destination and active pointer");
+ saveUI.el("campaignMode").onclick();ok(saveUI.diag().state().seed===987&&store.get(aKey)==="campaign","return to saved campaign");
+ saveUI.el("new").onclick();saveUI.el("origin").value="adaptive";saveUI.el("seed").value="555";saveUI.el("birthRegion").value="lumen";
+ store.set=(k,v)=>{if(k===cKey&&JSON.parse(v).seed===555)throw Error("new campaign quota");return set(k,v);};
+ saveUI.el("begin").onclick();ok(saveUI.diag().state().seed===987&&saveUI.diag().mode()==="start"&&store.get(cKey)===campaignRaw,"failed replacement keeps existing campaign");
+ store.set=set;saveUI.el("begin").onclick();ok(saveUI.diag().state().seed===555&&store.get(aKey)==="campaign"&&saveUI.errors.length===0,"new campaign retry succeeds");
  // ResizeObserver path: stable frame does not read layout; actual viewport or layout changes do.
  for(const gpu of [false,true]){
   let layout=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu,true),cv=layout.el("world");
