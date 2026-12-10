@@ -21,6 +21,16 @@ async function runAudio(source){
  ok(created.length===24&&stops===24,"bounded 24 simultaneous voices");
  for(let voice of created)voice.onended();ok(disconnects>=24*3,"voice nodes cleaned");
  context.currentTime+=.2;A.process([{kind:"impact",x:0,y:0}],p);ok(created.length===26,"voice budget recovers after cleanup");
+ // Terminal cues are not suppressed by an earlier generic effect in the same frame.
+ let before=created.length;context.currentTime+=1;
+ A.process([{kind:"weaponWindup",life:.2},{kind:"death",frame:"veil"}],p);
+ ok(created.length===before+4,"death cue survives generic throttle");
+ const field={p:{...p},clock:0,status:"playing",region:{id:"stilldunes"},enemies:[]};
+ A.processWorld(field,V,{x:1,y:0},{sourceField:true});
+ before=created.length;context.currentTime+=.2;field.clock=.2;field.p.x+=30;A.processWorld(field,V,{x:1,y:0},{sourceField:true});
+ ok(created.length===before+2,"source field movement synthesizes footsteps");
+ before=created.length;context.currentTime+=2;field.clock=2;A.processWorld(field,V,{x:1,y:0},{sourceField:true});
+ ok(created.length===before+2,"source field distinct ambient pair");
  ok(!(await A.toggle())&&!A.isEnabled(),"mute");let count=created.length;A.process([{kind:"impact"}],p);ok(created.length===count,"muted effects");
  console.log(checks+" audio lifecycle and sampling checks passed");
 }

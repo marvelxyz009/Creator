@@ -23,7 +23,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -215,6 +215,17 @@ function runUI(sources,standalone){
  malformed.el("save").onclick();
  ok(malformed.storage.get(iKey)===oldInf&&malformed.storage.get(jKey)==="{broken"&&malformed.el("save").textContent==="Save recovery needed","invalid marker fails closed");
  ok(![beforeWrite,afterWrite,afterNew,committed,unrelated,malformed].some(x=>x.errors.length),"crash recovery UI has no runtime errors");
+ // Terminal effects must reach audio before an immediate 2D or 3D victory dialog.
+ for(const gpu of [false,true]){
+   const terminal=a.E.create(55,0,"adaptive","lumen");
+   for(const r of terminal.relays)r.active=false;
+   for(const k of terminal.region.required){terminal.matter.evidence[k]={count:2,observed:true,confirmed:true};terminal.discoveries.push(k);}
+   terminal.p.x=terminal.region.sanctuary.x;terminal.p.y=terminal.region.sanctuary.y;
+   const h=makeHarness(sources,a.E.serialize(terminal),gpu),heard=[];
+   h.audio.process=(fx)=>{for(const f of fx)if(f.kind==="mutation")heard.push(h.diag().mode());};
+   h.key("KeyE");h.tick(3);h.key("KeyE",false);
+   ok(h.diag().mode()==="victory"&&heard.includes("playing")&&!h.errors.length,"terminal audio before victory overlay "+gpu);
+ }
  // ResizeObserver path: stable frame does not read layout; actual viewport or layout changes do.
  for(const gpu of [false,true]){
   let layout=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu,true),cv=layout.el("world");
