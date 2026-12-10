@@ -410,5 +410,21 @@ console.log('Multi-pair minimum separation: '+multi.min.toFixed(3));
   let ordered=goodwill(),reversed=goodwill(),li=reversed.w.enemies,i=li.indexOf(reversed.b),j=li.indexOf(reversed.d);[li[i],li[j]]=[li[j],li[i]];
   let one=aidStep(ordered),two=aidStep(reversed);ok(one.length===1&&two.length===1&&one[0].id===two[0].id,'stable goodwill donor across fixture permutation');
 
+  // D2a QA: use real engine geometry, recent harm and competing needs.
+  x=goodwill();
+  x.w.p.x=x.b.x-30;x.w.p.y=x.b.y;
+  x.w.region={...x.w.region,obstacles:[{x:x.b.x-15,y:x.b.y,r:8,height:60}]};
+  ok(!E.clearShot(x.w,x.b,x.w.p)&&!E.clearShot(x.w,x.d,x.w.p),'actual cover blocks both goodwill witnesses');
+  ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'occluded player receives no aid');
+  x=relationFixture();for(let t of [0,8,16,24,32])giftAt(x,t);
+  E.hit(x.w,x.a,10,false,'impact');
+  ok(C.relationStatus(x.w,x.b)?.score===25&&C.relationStatus(x.w,x.b).lastHarm===32,'actual recent harm preserves sufficient goodwill but records harm');
+  for(let e of [x.b,x.d]){delete e.eco.signals;e.eco.hostile=0;}
+  x.w.p.x=x.b.x-5;x.w.p.y=x.b.y;x.w.p.energy=25;x.w.ecology.accumulator=.49;
+  ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'recent harm blocks aid despite sufficient positive score');
+  x=goodwill();x.w.p.attack=1;ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers,'attacking player receives no aid');
+  x=goodwill();let hunter=C.living(x.w).find(e=>e.eco.role==='hunter');hunter.x=x.b.x+75;hunter.y=x.b.y;hunter.eco.reserve=30;
+  ok(aidStep(x).length===0&&!x.w.ecology.communityPlayerTransfers&&[x.b,x.d].every(e=>e.eco.intent.kind==='flee'),'predator escape takes precedence over goodwill');
+
  }
  console.log('Living routines: '+n+'/'+n+' passed');

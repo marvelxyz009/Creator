@@ -164,5 +164,62 @@ w.p.x=a[0].x+20;w.p.y=a[0].y;w.p.altitude=0;let raw=E.serialize(w);if(!E.restore
   await page.screenshot({path:path.join(out,'relation-'+renderer+'.png')});report.relation.trials.push(result);await ctx.close();
  }
 
+
+ // D2a: earned goodwill, conserved transfer and saved HUD in both renderers.
+ let goodwillInit=await browser.newPage();await goodwillInit.goto(url);await goodwillInit.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+ let goodwill=await goodwillInit.evaluate(()=>{let E=dnaWorldDiagnostics.engine;
+ let C={living:w=>w.enemies.filter(e=>!e.dead&&e.eco&&e.eco.role!=='warden')},ok=(v,m)=>{if(!v)throw Error(m);};
+   function relationFixture(){
+   let w=E.create(73201,0,'adaptive','stilldunes'),fa=C.living(w),[a,b,d]=fa.filter(x=>x.eco.role==='grazer'),p=w.ecology.patches[0],node=w.matter.nodes.find(x=>x.id===p.id);
+   for(let x of fa){x.x=1350;x.y=800;x.altitude=0;x.eco.reserve=95;x.eco.birthCD=1000;delete x.eco.waterHome;}
+   for(let q of w.ecology.patches)q.regen=0;
+   for(let [i,x] of [a,b,d].entries()){x.x=node.x+20+i*18;x.y=node.y;x.eco.homePatch=p.id;x.eco.age=25;x.eco.routine={version:1,patch:p.id,count:3,tick:0,source:'stilldunes:1007'};x.eco.hostile=0;}
+   w.p.x=a.x-25;w.p.y=a.y;w.p.altitude=0;w.p.energy=100;a.eco.reserve=60;a.eco.trust=0;
+   return {w,a,b,d,p};
+  }
+
+   function resetLocal(x){
+   let node=x.w.matter.nodes.find(n=>n.id===x.p.id);
+   for(let [i,e] of [x.a,x.b,x.d].entries()){e.x=node.x+20+i*18;e.y=node.y;e.eco.moveCD=18;e.eco.reserve=i===0?78:95;}
+   x.w.p.x=x.a.x-25;x.w.p.y=x.a.y;x.w.p.energy=100;
+  }
+  function advanceTo(x,t){while(x.w.ecology.ticks<t){resetLocal(x);x.w.ecology.accumulator=.49;E.step(x.w,{},1/60);}resetLocal(x);}
+  function giftAt(x,t){
+   advanceTo(x,t);x.a.eco.giftCD=0;x.a.eco.reserve=60;x.a.eco.donated=true;
+   ok(E.offerEnergy(x.w),'actual public gift at '+t);
+  }
+
+   function goodwill(){
+   let x=relationFixture();for(let t of [0,8,16])giftAt(x,t);
+   x.w.p.x=x.b.x-5;x.w.p.y=x.b.y;x.w.p.energy=25;x.w.ecology.accumulator=.49;
+   return x;
+  }
+  function aidStep(x){E.step(x.w,{},1/60);return x.w.enemies.filter(e=>e.eco?.intent?.communityPlayerAid);}
+
+ let x=goodwill(),baseline=JSON.parse(JSON.stringify(x.w));for(let e of baseline.enemies)if(e.eco)delete e.eco.communityRelation;
+ let donors=aidStep(x);E.step(baseline,{},1/60);
+ let d=donors[0],other=d&&baseline.enemies.find(e=>e.id===d.id),cost=other&&other.eco.reserve-d.eco.reserve,gain=x.w.p.energy-baseline.p.energy;
+ if(donors.length!==1||x.w.ecology.communityPlayerTransfers!==1||Math.abs(cost-3)>1e-6||Math.abs(gain-3)>1e-6||!x.w.effects.some(f=>f.kind==='ecoCare'))throw Error('goodwill conservation/effect '+JSON.stringify({cost,gain,donors:donors.length}));
+ let blocked=goodwill();blocked.w.p.x=blocked.b.x-30;blocked.w.p.y=blocked.b.y;blocked.w.region={...blocked.w.region,obstacles:[{x:blocked.b.x-15,y:blocked.b.y,r:8,height:60}]};
+ if(E.clearShot(blocked.w,blocked.b,blocked.w.p)||E.clearShot(blocked.w,blocked.d,blocked.w.p)||aidStep(blocked).length||blocked.w.ecology.communityPlayerTransfers)throw Error('goodwill cover control');
+ x.w.p.x=d.x-5;x.w.p.y=d.y;
+ let raw=E.serialize(x.w),restored=E.restore(raw);
+ if(!restored||restored.ecology.communityPlayerTransfers!==1||!restored.enemies.find(e=>e.id===d.id).eco.intent.communityPlayerAid)throw Error('goodwill save invalid');
+ return {raw,cost,gain,key:x.w.region.id+':'+d.id};
+});
+ await goodwillInit.close();report.goodwill={cost:goodwill.cost,gain:goodwill.gain,trials:[]};
+ for(let renderer of ['2d','webgl2']){
+  let ctx=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),page=await ctx.newPage();
+  page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text());});
+  await page.addInitScript(save=>{localStorage.setItem('dna-world-journal-v04',save);const raf=window.requestAnimationFrame.bind(window);let t;window.requestAnimationFrame=cb=>raf(ts=>{if(t===undefined)t=ts+250;cb(t);});},goodwill.raw);
+  await page.goto(url);await page.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing',{}, {timeout:45000});
+  await page.waitForFunction(()=>dnaWorldDiagnostics.society().communityPlayerTransfers===1&&document.getElementById('ecoCounts').textContent.includes('Community gifts to you')&&document.getElementById('ecoNearby').textContent.includes('sharing energy with you'),{}, {timeout:20000});
+  if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById('viewBtn').click());
+  await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
+  let result=await page.evaluate(()=>({renderer:dnaWorldDiagnostics.renderer(),transfers:dnaWorldDiagnostics.society().communityPlayerTransfers,nearby:document.getElementById('ecoNearby').textContent,gl:dnaWorldDiagnostics.glError()}));
+  if(renderer==='webgl2'&&result.gl!==0)throw Error('goodwill GL error');
+  await page.screenshot({path:path.join(out,'goodwill-'+renderer+'.png')});report.goodwill.trials.push(result);await ctx.close();
+ }
+
  if(report.errors.length)throw Error(report.errors.join('; '));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();
