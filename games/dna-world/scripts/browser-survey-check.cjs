@@ -169,5 +169,36 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   report.source.push({renderer,principles:journal.count,phase:final.source.phase,results:final.source.results,reserve:final.source.reserve,overload:renderer==='webgl2',physicalContact:true,persisted:true});await sx.close();
  }
 
+
+ // Infinity uses independent storage; actual controls, reload, replay and next-stage navigation.
+ report.infinity=[];
+ for(const renderer of ["2d","webgl2"]){
+  const ix=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1});
+  const ip=await ix.newPage();watch(ip);
+  await ip.goto(url);await ip.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
+  await ip.locator("#begin").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
+  if(renderer==="2d"&&await ip.evaluate(()=>dnaWorldDiagnostics.renderer())!=="2d")await ip.locator("#viewBtn").click();
+  await ip.locator("#infinityMenu").click();
+  await ip.locator("#infinitySeed").fill("4294967295");await ip.locator("#infinityBegin").click();
+  await ip.waitForFunction(()=>dnaWorldDiagnostics.state()?.infinity?.stage===1&&dnaWorldDiagnostics.mode()==="playing");
+  const original=await ip.evaluate(()=>({campaign:localStorage.getItem("dna-world-journal-v04"),stage:dnaWorldDiagnostics.state().infinity,seed:dnaWorldDiagnostics.state().seed}));
+  if(!original.campaign||original.stage.baseSeed!==4294967295)throw Error("Infinity did not isolate campaign");
+  await ip.reload();await ip.waitForFunction(()=>dnaWorldDiagnostics.state()?.infinity?.stage===1);
+  await ip.locator("#campaignMode").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing"&&!dnaWorldDiagnostics.state()?.infinity);
+  await ip.locator("#infinityMenu").click();await ip.locator("#infinityResume").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.state()?.infinity?.stage===1);
+  const won=await ip.evaluate(()=>{let D=dnaWorldDiagnostics,E=D.engine,w=E.restore(localStorage.getItem("dna-world-infinity-v01"));for(let r of w.relays){w.p.x=r.x;w.p.y=r.y;w.p.energy=100;E.interact(w);}E.hit(w,w.enemies[6],99999);if(w.status!=="victory")throw Error("Infinity terminal fixture");let raw=E.serialize(w);if(!E.restore(raw))throw Error("Infinity terminal restore");return {campaign:localStorage.getItem("dna-world-journal-v04"),raw};});
+  async function terminalFixture(marker){await ip.addInitScript(({marker,raw})=>{if(!sessionStorage.getItem(marker)){localStorage.setItem("dna-world-infinity-v01",raw);sessionStorage.setItem(marker,"1");}},{marker,raw:won.raw});await ip.reload();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="victory"&&!!document.getElementById("infinityNext"));}
+  await terminalFixture("infinity-fixture-first");
+  if(await ip.locator("#nextRegion").count())throw Error("Campaign advancement in Infinity");
+  await ip.locator("#infinityRetry").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing"&&dnaWorldDiagnostics.state().infinity.stage===1);
+  if(await ip.evaluate(seed=>dnaWorldDiagnostics.state().seed!==seed,original.seed))throw Error("Infinity replay seed changed");
+  await terminalFixture("infinity-fixture-second");
+  await ip.locator("#infinityNext").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing"&&dnaWorldDiagnostics.state().infinity.stage===2);
+  if(renderer==="2d"&&await ip.evaluate(()=>dnaWorldDiagnostics.renderer())!=="2d")await ip.locator("#viewBtn").click();
+  let result=await ip.evaluate(campaign=>({isolated:localStorage.getItem("dna-world-journal-v04")===campaign,stage:dnaWorldDiagnostics.state().infinity.stage,valid:!!dnaWorldDiagnostics.engine.restore(localStorage.getItem("dna-world-infinity-v01")),renderer:dnaWorldDiagnostics.renderer(),gl:dnaWorldDiagnostics.glError()}),won.campaign);
+  if(!result.isolated||!result.valid||result.renderer!==renderer||(renderer==="webgl2"&&result.gl!==0))throw Error("Infinity isolation "+JSON.stringify(result));
+  await ip.screenshot({path:path.join(out,"infinity-"+renderer+".png")});report.infinity.push(result);await ix.close();
+ }
+
  await init.close();if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;console.log(JSON.stringify(report));
  }catch(e){report.passed=false;report.failure=String(e);process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));}})();

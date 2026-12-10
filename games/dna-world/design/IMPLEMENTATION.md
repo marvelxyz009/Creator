@@ -78,3 +78,7 @@ Player can choose physical exploration directly from the terminal; shared canoni
 
 ## v0.37A1 Infinity engine (development)
 Parent: 4f08ff805a646ed07887e576f48b6c8bcc76a3b2. C2B CI 48494063234 passed deterministic and all eight native Chromium groups. Infinity v1 generates independent fresh-body stages from a base seed, stage, family and tendency; deterministic biome and two solver-validated available local laws, no campaign advance/rewards, exact retry and canonical save reconstruction. Engine and five bundles synchronized; source JS isolate [["353 world integration checks passed"]], 12/12 full ecology/memory save roundtrips, embedded scripts syntax checked. Engine API only, not yet exposed in player UI. Next: separate Infinity save slot, start/resume/replay/next controls, UI/browser QA and Lab genome exchange. Native visual/audio/physical FPS remain open. No main merge/release.
+
+
+## v0.37A2 Infinity player integration (development)
+Separate campaign and Infinity save slots, active-mode reload, menu/start/resume/replay/next, return to campaign, explicit terminal screens and stage HUD. Source journey, modular shell and standalone bundle synchronized; Creature Studios unchanged because no engine or studio-specific code changed. Browser regression authored for independent slots and actual navigation in both renderer configurations; native CI pending. Next: confirm CI (including terminal victory/retry and storage isolation), add generated-stage matrix to regression, then Lab genome exchange. No merge or release.
