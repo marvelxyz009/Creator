@@ -16,5 +16,13 @@ function parseGenome(text,V){
   return out;
  }catch{return null;}
 }
-global.DNAGenomeExchange={parseGenome};
+// Trial worlds are deliberately transient; exact imported genes, no origin bonus.
+function createTrial(text,V,E,seed,biome){
+ if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||!["lumen","glasswater","stilldunes"].includes(biome))return null;
+ const genome=parseGenome(text,V);if(!genome)return null;
+ try{const w=E.create(seed,genome.family,"adaptive",biome);
+ w.p.genome=genome;w.p.hp=E.stats(genome).hp;
+ return w;}catch{return null;}
+}
+global.DNAGenomeExchange={parseGenome,createTrial};
 })(globalThis);

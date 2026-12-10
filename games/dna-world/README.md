@@ -77,3 +77,7 @@ No runtime AI, external images, or backend required. Preserve the baseline. The 
 - Longitudinal Living Civilization QA: `node tests/living-civilization-longitudinal.test.cjs` (three seeded habitats, real engine, six simulated minutes each, mid-run save/resume; no seeded social records).
 
 - [Genome Lab v0.37](prototypes/genome-lab-v037.html): import bounded schema-v2 genome JSON from Campaign/Infinity or other Labs, inspect the current procedural body, adopt as a parent and re-export. Export DNA in game downloads only genotype, not progression or save state.
+
+
+### Playable Lab trial (v0.37B2 dev)
+Export a genome JSON from the current Genome Lab or a live body, open DNA World and choose **Lab trial**. Paste/import JSON, select seed and region, start. The trial uses the exact imported genome and real gameplay; no trial progress is saved. Exit returns to the previous expedition. Trial setup allows replay or replacement without altering Campaign/Infinity. Engine regression: `node tests/lab-trial.test.cjs`.
