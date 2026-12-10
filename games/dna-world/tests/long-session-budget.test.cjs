@@ -4,7 +4,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','play.html'),'utf8');
 const modules=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
 const context=vm.createContext({document:{createElement:()=>({getContext:()=>({})})},performance,console});
 const markers=['global.DNAVisual={meshData,','function makeOrganCompiler(','function makeMatterDNA(','function makeWorldDNA(','function makeEcologyDNA(','function makeMemoryDNA(','function makeEngine('];
-for(const marker of markers){const matches=modules.filter(s=>s.includes(marker));assert.equal(matches.length,1,marker);vm.runInContext(matches[0],context);}
+for(const marker of markers){const matches=modules.filter(s=>s.includes(marker)&&!s.trimStart().startsWith('(function journey(){'));assert.equal(matches.length,1,marker);vm.runInContext(matches[0],context);}
 const E=context.makeDNAEngine(context.DNAVisual),C=context.DNAEcology;
 const report=[];
 for(const [seed,frame,region] of [[73201,0,'lumen'],[42,1,'glasswater'],[4294967295,4,'stilldunes']]){
