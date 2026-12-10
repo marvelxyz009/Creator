@@ -94,3 +94,7 @@ Parent: 64918ffbc278212892668388ff66500e9ebcb217. A2 CI 48511506667 completed su
 
 ## v0.37B2 playable Lab trial (development)
 Parent: caa2a043c3312f60d67e5b4d9e9b0ba5ac14553a. B1 CI 48521952209 succeeded. Isolated temporary trial accepts bounded genome JSON/file, exact imported genome without origin stat bonus, selectable seed/region, existing movement/combat/ecology, replay/exit, no writes to campaign/Infinity while trial active; original world is restored in memory. Source, modular shell, standalone and Lab synchronized. Actual source isolate: 79 engine and controlled UI/storage assertions; embedded script syntax checked. Engine and Creature Studios unchanged. Native browser exchange, direct visual/audio/hardware FPS and full playthrough remain pending. Next: persist UI isolation regression and real Chromium exchange QA, then DW-17. No merge/release.
+
+
+## v0.37B2 QA (development)
+Parent: 3a23713d159f5f9d4f2566a05a369427ffb5cb22. Persisted source-level UI/storage regression (including invalid import, mutation guard, no prior expedition and failed save), 84 Lab trial engine and UI isolation checks passed. Added native Chromium test for real download/import/recombination and isolated trial in 2D/WebGL2, movement, autosave, exit/reload and screenshots. CI workflow now triggers on Lab-only changes. Browser script syntax checked, native run not yet verified. Next: review B2 QA CI, then DW-17 input/accessibility and performance gates. No merge/release.
