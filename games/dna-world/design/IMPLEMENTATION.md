@@ -98,3 +98,7 @@ Parent: caa2a043c3312f60d67e5b4d9e9b0ba5ac14553a. B1 CI 48521952209 succeeded. I
 
 ## v0.37B2 QA (development)
 Parent: 3a23713d159f5f9d4f2566a05a369427ffb5cb22. Persisted source-level UI/storage regression (including invalid import, mutation guard, no prior expedition and failed save), 84 Lab trial engine and UI isolation checks passed. Added native Chromium test for real download/import/recombination and isolated trial in 2D/WebGL2, movement, autosave, exit/reload and screenshots. CI workflow now triggers on Lab-only changes. Browser script syntax checked, native run not yet verified. Next: review B2 QA CI, then DW-17 input/accessibility and performance gates. No merge/release.
+
+
+## v0.37B2 CI smoke repair (development)
+Parent: 0efa346c8014f7c06822b4bccd309cddf7c034d9. CI 48532571385 failed at ui-smoke standalone/module equality because the new genome-exchange script made the previous hardcoded 11-module expectation obsolete. Updated actual smoke harness to load the exchange module and compare the entire source list, not a fixed count. Re-ran full UI smoke on exact fetched modules and standalone: [{"uiChecks":193,"simulatedFrames":481,"errors":[]}]. Native Chromium still pending. Next: verify replacement CI (all deterministic and nine browser groups), then DW-17. No merge/release.
