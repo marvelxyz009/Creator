@@ -65,5 +65,39 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
  if(evo.active!=='disturbance'||evo.history<3||!['Grazer','Hunter','Symbiont'].every(s=>evo.groups.includes(s))||evo.gl!==0)throw Error('evolution HUD '+JSON.stringify(evo));
  await ep.screenshot({path:path.join(out,'evolution-disturbance.png')});await ep.evaluate(()=>document.getElementById('save').click());await ep.reload();await ep.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing'&&dnaWorldDiagnostics.evolution()?.active?.kind==='disturbance',{},{timeout:45000});report.evolution={...evo,persisted:true};await ecoCtx.close();
 
+
+ // DW-15: actual final sanctuary input, reflection choice controls, save/reload.
+ report.legacy=[];
+ for(const trial of [{id:'restoration',kind:'mixed'},{id:'transformation',kind:'mixed'},{id:null,kind:'partial'}]){
+  // Pass the fixture function as source-independent browser evaluation via an explicit local callback.
+  let raw=await init.evaluate(({kind})=>{
+   function legacyFixture(E,kind){
+ function prepare(w){for(let r of w.relays)r.active=false;for(let k of w.region.required)w.matter.evidence[k]={confirmed:true,count:2,observed:true};w.p.x=w.region.sanctuary.x;w.p.y=w.region.sanctuary.y;w.p.altitude=0;w.p.energy=100;for(let [i,a] of w.enemies.entries()){a.x=55;a.y=60+(i%14)*45;a.altitude=0;a.cd=a.skillCD=a.organCD=a.masteryCD=99;}return w;}
+ let w=E.create(73201,0,'adaptive',kind==='partial'?'stilldunes':'lumen');
+ if(kind!=='partial'){prepare(w);if(!E.interact(w))throw Error('first victory fixture');w=E.advance(w);prepare(w);let boss=w.enemies.find(a=>a.boss);boss.defense=null;boss.braceFactor=1;boss.shield=0;E.hit(w,boss,1000000,false,'impact');if(w.status!=='victory'||w.outcome!=='conquered')throw Error('second victory fixture');w=E.advance(w);}
+ prepare(w);let raw=E.serialize(w);if(!E.restore(raw))throw Error('invalid final sanctuary fixture');return raw;
+}
+   return legacyFixture(dnaWorldDiagnostics.engine,kind);
+  },trial);
+  let lc=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1}),lp=await lc.newPage();watch(lp);
+  await lp.addInitScript(save=>{if(!localStorage.getItem('dna-world-journal-v04'))localStorage.setItem('dna-world-journal-v04',save);},raw);
+  await lp.goto(url);await lp.waitForFunction(()=>window.dnaWorldDiagnostics?.mode()==='playing'&&dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats()?.models>0,{},{timeout:45000});
+  await lp.keyboard.press('e');await lp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='victory'&&document.getElementById('dialog')?.textContent.includes('Journey / final legacy'),{},{timeout:15000});
+  let pre=await lp.evaluate(()=>{let D=dnaWorldDiagnostics;return {legacy:D.legacy(),history:D.state().history,gl:D.glError(),buttons:[...document.querySelectorAll('[id^="legacy-"]')].map(b=>({id:b.id,disabled:b.disabled}))};});
+  if(pre.gl!==0||pre.legacy.selected!==null||pre.legacy.closed!==!!trial.id)throw Error('legacy initial '+JSON.stringify(pre));
+  if(trial.id){
+   if(pre.buttons.filter(b=>!b.disabled).map(b=>b.id).join(',')!=='legacy-restoration,legacy-transformation'||!pre.buttons.find(b=>b.id==='legacy-symbiosis')?.disabled)throw Error('wrong legacy eligibility');
+   await lp.screenshot({path:path.join(out,'legacy-'+trial.id+'-choices.png')});
+   await lp.locator('#legacy-'+trial.id).click();
+   await lp.waitForFunction(id=>dnaWorldDiagnostics.legacy().selected===id&&!document.getElementById('legacy-'+id),trial.id);
+   let selected=await lp.evaluate(()=>{let D=dnaWorldDiagnostics,raw=localStorage.getItem('dna-world-journal-v04');return {choice:D.legacy().selected,stored:JSON.parse(raw).legacyChoice,valid:!!D.engine.restore(raw),history:D.state().history};});
+   if(selected.choice!==trial.id||selected.stored!==trial.id||!selected.valid||JSON.stringify(selected.history)!==JSON.stringify(pre.history))throw Error('legacy save/outcome changed '+JSON.stringify(selected));
+   await lp.screenshot({path:path.join(out,'legacy-'+trial.id+'-selected.png')});
+   await lp.reload();await lp.waitForFunction(id=>dnaWorldDiagnostics.mode()==='victory'&&dnaWorldDiagnostics.legacy().selected===id,trial.id);
+   if(await lp.locator('[id^="legacy-"]').count())throw Error('ending can be rewritten after reload');
+  }else if(pre.buttons.length)throw Error('partial run exposed final selection');
+  report.legacy.push({kind:trial.kind,choice:trial.id,closed:pre.legacy.closed,regionalRoutes:pre.history.map(r=>r.route),persisted:!!trial.id});await lc.close();
+ }
+
  await init.close();if(report.errors.length)throw Error(JSON.stringify(report.errors));report.passed=true;console.log(JSON.stringify(report));
  }catch(e){report.passed=false;report.failure=String(e);process.exitCode=1;console.error(e);}finally{fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));}})();
