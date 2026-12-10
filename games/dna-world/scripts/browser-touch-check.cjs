@@ -30,14 +30,24 @@ let browser,server;const report={renderers:[],errors:[]};
   await page.waitForFunction(p=>Math.hypot(dnaWorldDiagnostics.state().p.x-p.x,dnaWorldDiagnostics.state().p.y-p.y)>3,initial.p,{timeout:15000});
   await send("touchCancel",[]);await page.waitForFunction(()=>{let i=dnaWorldDiagnostics.touchInput();return !i.held.length&&!i.edges.length&&i.vector.x===0&&i.vector.y===0;});
   let moved=await state();
-  await page.locator("#touch-Digit3").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.state().p.equipped===2);
+  await page.locator("#touch-Digit3").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.state().p.equipped===2&&document.getElementById("touch-Digit3").getAttribute("aria-pressed")==="true");
   let canvas=await box("world");let aim=await page.evaluate(r=>{for(let y=Math.max(5,r.y+90);y<Math.min(innerHeight-5,r.y+r.height*.55);y+=15)for(let x=r.x+r.width*.35;x<r.x+r.width*.95;x+=20)if(document.elementFromPoint(x,y)?.id==="world")return {x,y};return null;},canvas);
   if(!aim)throw Error("no exposed aim surface");await send("touchStart",[{...aim,id:3}]);let aimed=await state();if(aimed.input.mouseAttack||aimed.input.held.length)throw Error("aim generated attack");await send("touchEnd",[]);
   await page.locator("#touchPause").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="paused"&&!dnaWorldDiagnostics.touchInput().held.length);if(await layer.isVisible())throw Error("touch controls leaked into overlay");
   await page.locator("#resume").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");await layer.scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(out,"touch-"+renderer+".png")});
   let gl=await page.evaluate(()=>dnaWorldDiagnostics.glError());if(renderer==="webgl2"&&gl!==0)throw Error("GL error "+gl);
-  report.renderers.push({renderer,viewport,geometry,movement:Math.hypot(moved.p.x-initial.p.x,moved.p.y-initial.p.y),multitouch:true,cancel:true,aimOnly:true,weaponSwitch:true,pauseResume:true});await ctx.close();
+  // Rotate the same active expedition; no restart or renderer swap is allowed.
+  await page.setViewportSize({width:viewport.height,height:viewport.width});
+  await page.locator("#stage").evaluate(el=>el.scrollIntoView({block:"start"}));
+  await page.waitForFunction(()=>{let r=document.getElementById("stage").getBoundingClientRect();return Math.abs(r.top)<3&&r.width>innerWidth*.9&&r.height<=innerHeight+1;});
+  const landscape=await page.evaluate(()=>{let r=document.getElementById("stage").getBoundingClientRect(),buttons=[...document.querySelectorAll("#touchControls button:not([hidden])")].map(e=>e.getBoundingClientRect());return {stage:{width:r.width,height:r.height},inside:buttons.every(b=>b.left>=0&&b.right<=innerWidth+1&&b.top>=0&&b.bottom<=innerHeight+1),minWidth:Math.min(...buttons.map(b=>b.width)),minHeight:Math.min(...buttons.map(b=>b.height)),scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};});
+  if(!landscape.inside||landscape.minWidth<43||landscape.minHeight<43||landscape.scrollWidth>landscape.viewportWidth+1)throw Error("landscape controls "+JSON.stringify(landscape));
+  await page.locator("#touchPause").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="paused");
+  const pausedHeight=await page.locator("#stage").evaluate(e=>e.getBoundingClientRect().height);if(Math.abs(pausedHeight-landscape.stage.height)>2)throw Error("landscape pause resized stage");
+  await page.locator("#resume").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
+  await page.locator("#stage").evaluate(el=>el.scrollIntoView({block:"start"}));await page.screenshot({path:path.join(out,"landscape-"+renderer+".png")});
+  report.renderers.push({renderer,viewport,geometry,landscape,movement:Math.hypot(moved.p.x-initial.p.x,moved.p.y-initial.p.y),multitouch:true,cancel:true,aimOnly:true,weaponSwitch:true,pauseResume:true});await ctx.close();
  }
  if(report.errors.length)throw Error(report.errors.join("; "));
  }catch(e){report.failure=String(e);process.exitCode=1;}finally{fs.writeFileSync(path.join(out,"report.json"),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

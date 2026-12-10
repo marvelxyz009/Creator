@@ -21,14 +21,15 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
  function resetTouch(){touchStick=null;touchVector={x:0,y:0};touchHeld.clear();touchPressed.clear();let knob=$("touchKnob");if(knob)knob.style.transform="translate(0px,0px)";}
  function clearInput(){keys.clear();clearEdges();resetTouch();pointer.down=false;orbitDrag=null;}
  function movementInput(){let x=Number(held("KeyD")||held("ArrowRight"))-Number(held("KeyA")||held("ArrowLeft"))+touchVector.x,y=Number(held("KeyS")||held("ArrowDown"))-Number(held("KeyW")||held("ArrowUp"))+touchVector.y;let d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d};}
- function syncTouch(){let live=touchLive();$("touchControls").hidden=!live;$("touchToggle").textContent=touchEnabled?"Touch on":"Touch off";$("touchToggle").setAttribute?.("aria-pressed",String(touchEnabled));$("stage").classList.toggle("touch-active",live);for(let a of touchActions)$("touch-"+a.code).hidden=mode==="source-field"&&!a.source;for(let i=1;i<=4;i++)$("touch-Digit"+i).hidden=false;$("touchPause").textContent=mode==="source-field"?"Exit field":"Pause";if(!live)resetTouch();}
+ function syncTouch(){let live=touchLive();$("touchControls").hidden=!live;$("touchToggle").textContent=touchEnabled?"Touch on":"Touch off";$("touchToggle").setAttribute?.("aria-pressed",String(touchEnabled));$("stage").classList.toggle("touch-active",live);$("stage").classList.toggle("touch-layout",touchEnabled);for(let a of touchActions)$("touch-"+a.code).hidden=mode==="source-field"&&!a.source;for(let i=1;i<=4;i++)$("touch-Digit"+i).hidden=false;$("touchPause").textContent=mode==="source-field"?"Exit field":"Pause";if(!live)resetTouch();}
  
- function syncTouchHud(){if(!touchLive())return;let field=mode==="source-field",v=$("touchVitals");v.hidden=field;if(field){let s=E.sourceFieldStatus(sourceField);if(!s)return;for(let i=1;i<=4;i++)$("touch-Digit"+i).classList.toggle("equipped",s.weapon===i-1);$("touch-status-KeyJ").textContent="";return;}if(!w)return;
+ function syncTouchWeapons(equipped){for(let i=1;i<=4;i++){let el=$("touch-Digit"+i),active=equipped===i-1;el.classList.toggle("equipped",active);el.setAttribute("aria-pressed",String(active));}}
+ function syncTouchHud(){if(!touchLive())return;let field=mode==="source-field",v=$("touchVitals");v.hidden=field;if(field){let s=E.sourceFieldStatus(sourceField);if(!s)return;syncTouchWeapons(s.weapon);$("touch-status-KeyJ").textContent="";return;}if(!w)return;
    $("touchHP").textContent="HP "+$("hpText").textContent;$("touchEnergy").textContent="EN "+Math.floor(w.p.energy);
-   for(let [code,id] of [["KeyJ","strikeStatus"],["KeyQ","qStatus"],["KeyR","rStatus"],["KeyX","xStatus"],["KeyV","defenseStatus"],["KeyH","maneuverStatus"],["KeyY","masteryStatus"],["ShiftLeft","traverseStatus"],["KeyB","flightStatus"],["KeyZ","swimStatus"]]){let value=$(id).textContent||"",short=value.split(" · ")[0];$("touch-status-"+code).textContent=short.length>18?short.slice(0,16)+"…":short;$("touch-"+code).title=value;}
+   for(let [code,id] of [["KeyJ","strikeStatus"],["KeyQ","qStatus"],["KeyR","rStatus"],["KeyX","xStatus"],["KeyV","defenseStatus"],["KeyH","maneuverStatus"],["KeyY","masteryStatus"],["ShiftLeft","traverseStatus"],["KeyB","flightStatus"],["KeyZ","swimStatus"]]){let value=$(id).textContent||"";$("touch-status-"+code).textContent=value;$("touch-"+code).title=value;}
    // Read displayed cooldowns, never duplicate the combat formulas.
-   for(let code of ["KeyQ","KeyR","KeyX","KeyV","KeyH","KeyY"]){let status=$("touch-status-"+code).textContent;$("touch-"+code).classList.toggle("cool",/^[0-9.]+s$|Casting|Not ready|Injured|unavailable/i.test(status));}
-   for(let i=1;i<=4;i++)$("touch-Digit"+i).classList.toggle("equipped",w.p.equipped===i-1);
+   for(let code of ["KeyQ","KeyR","KeyX","KeyV","KeyH","KeyY"]){let status=$("touch-status-"+code).textContent.split(" · ")[0];$("touch-"+code).classList.toggle("cool",/^[0-9.]+s$|Casting|Not ready|Injured|unavailable/i.test(status));}
+   syncTouchWeapons(w.p.equipped);
  }
  function bindTouch(){
    let pad=$("touchStick"),knob=$("touchKnob");
