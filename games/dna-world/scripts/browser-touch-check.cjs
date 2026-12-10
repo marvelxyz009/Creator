@@ -17,6 +17,15 @@ let browser,server,page,phase="startup";const report={renderers:[],errors:[]};
   if(await page.evaluate(()=>dnaWorldDiagnostics.renderer())!==renderer)await page.evaluate(()=>document.getElementById("viewBtn").click());
   await page.waitForFunction(r=>dnaWorldDiagnostics.renderer()===r,renderer,{timeout:45000});
   phase=renderer+":touch enabled";await page.waitForFunction(()=>dnaWorldDiagnostics.touchInput().enabled);
+  // Starting at the top of the page, portrait must not require scrolling to fight.
+  const portraitFit=async()=>{
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const v=await page.evaluate(()=>{const stage=document.querySelector("#stage").getBoundingClientRect(),buttons=[...document.querySelectorAll("#touchControls button:not([hidden])")].map(e=>e.getBoundingClientRect()),rail=document.querySelector(".top-actions"),view=document.querySelector(".view-controls");const reachable=el=>{const before=el.scrollLeft;el.scrollLeft=el.scrollWidth;const ok=el.lastElementChild.getBoundingClientRect().right<=el.getBoundingClientRect().right+1;el.scrollLeft=before;return ok;};return {stageTop:stage.top,stageBottom:stage.bottom,viewport:innerHeight,allVisible:buttons.every(b=>b.left>=0&&b.right<=innerWidth+1&&b.top>=0&&b.bottom<=innerHeight+1),minWidth:Math.min(...buttons.map(b=>b.width)),minHeight:Math.min(...buttons.map(b=>b.height)),menuReach:reachable(rail),viewReach:reachable(view),perfHidden:getComputedStyle(document.querySelector("#perfReadout")).display==="none",overflow:document.documentElement.scrollWidth>innerWidth+1};});
+   if(v.stageTop<0||v.stageBottom>v.viewport+1||!v.allVisible||v.minWidth<44||v.minHeight<44||!v.menuReach||!v.viewReach||!v.perfHidden||v.overflow)throw Error("portrait fit "+JSON.stringify(v));
+   return v;
+  };
+  phase=renderer+":initial portrait fit";const fit=await portraitFit();
+  phase=renderer+":small portrait fit";await page.setViewportSize({width:320,height:568});const smallFit=await portraitFit();await page.setViewportSize(viewport);
   phase=renderer+":geometry";const layer=page.locator("#touchControls");await page.locator("#stage").evaluate(el=>el.scrollIntoView({block:"start"}));await layer.waitFor({state:"visible"});
   let geometry=await page.evaluate(()=>{const nodes=[...document.querySelectorAll("#touchControls button:not([hidden])")],r=nodes.map(el=>el.getBoundingClientRect());return {width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,narrow:nodes.filter((_,i)=>r[i].width<44).map(n=>({id:n.id,width:n.getBoundingClientRect().width})),minWidth:Math.min(...r.map(x=>x.width)),minHeight:Math.min(...r.map(x=>x.height)),count:nodes.length,inside:r.every(x=>x.left>=-1&&x.right<=innerWidth+1)};});
   if(geometry.minWidth<44||geometry.minHeight<44||!geometry.inside||geometry.scrollWidth>geometry.width+1)throw Error("touch target geometry "+JSON.stringify(geometry));
@@ -55,7 +64,7 @@ let browser,server,page,phase="startup";const report={renderers:[],errors:[]};
   const pausedHeight=await page.locator("#stage").evaluate(e=>e.getBoundingClientRect().height);if(Math.abs(pausedHeight-landscape.stage.height)>2)throw Error("landscape pause resized stage");
   await page.locator("#resume").tap();await page.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
   await page.locator("#stage").evaluate(el=>el.scrollIntoView({block:"start"}));await page.screenshot({path:path.join(out,"landscape-"+renderer+".png")});
-  report.renderers.push({renderer,viewport,geometry,landscape,portraitCanvas,landscapeCanvas,movement:Math.hypot(moved.p.x-initial.p.x,moved.p.y-initial.p.y),multitouch:true,cancel:true,aimOnly:true,weaponSwitch:true,pauseResume:true});await ctx.close();
+  report.renderers.push({renderer,viewport,fit,smallFit,geometry,landscape,portraitCanvas,landscapeCanvas,movement:Math.hypot(moved.p.x-initial.p.x,moved.p.y-initial.p.y),multitouch:true,cancel:true,aimOnly:true,weaponSwitch:true,pauseResume:true});await ctx.close();
  }
  if(report.errors.length)throw Error(report.errors.join("; "));
  }catch(e){report.failure=String(e);report.phase=phase;report.stack=e.stack;try{report.snapshot=await page.evaluate(()=>({mode:window.dnaWorldDiagnostics?.mode(),input:window.dnaWorldDiagnostics?.touchInput(),trace:window.__touchTrace,scroll:[scrollX,scrollY],viewport:[innerWidth,innerHeight],active:document.activeElement?.id,weaponReady:window.dnaWorldDiagnostics?.weaponSwitchReady(),action:window.dnaWorldDiagnostics?.actionState(),equipped:window.dnaWorldDiagnostics?.state()?.p?.equipped}));await page.screenshot({path:path.join(out,"failure.png")});}catch{}process.exitCode=1;}finally{fs.writeFileSync(path.join(out,"report.json"),JSON.stringify(report,null,2));if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));console.log(JSON.stringify(report));}})();

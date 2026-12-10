@@ -53,6 +53,29 @@
 @media(max-width:720px) and (orientation:portrait){
  .stage.touch-layout{min-height:500px;height:72vh;height:72dvh}
 }
+
+/* Portrait touch: keep the arena and all controls in the first viewport. The
+   full header remains reachable via its horizontally scrollable action rail. */
+@media(max-width:720px) and (orientation:portrait){
+ body:has(.stage.touch-layout) header{height:104px;min-height:104px;max-height:104px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:38px 48px;align-content:center;gap:4px;padding:4px 8px}
+ body:has(.stage.touch-layout) .brand{gap:8px;min-width:0}
+ body:has(.stage.touch-layout) .brand .mark{width:28px;height:34px;flex:none}
+ body:has(.stage.touch-layout) .brand h1{font-size:16px}
+ body:has(.stage.touch-layout) .top-actions{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;align-items:center;gap:6px}
+ body:has(.stage.touch-layout) .top-actions>*{flex:none;white-space:nowrap}
+ body:has(.stage.touch-layout) .top-actions button,body:has(.stage.touch-layout) .top-actions a{min-height:44px;display:inline-flex;align-items:center;padding:4px 8px}
+ body:has(.stage.touch-layout) .top-actions .pill{font-size:10px}
+ .stage.touch-layout{min-height:420px;max-height:none;height:calc(100vh - 116px);height:calc(100dvh - 116px)}
+}
+/* Developer timing is available when paused or touch controls are off. */
+.stage.touch-active .perf-readout{display:none}
+@media(max-width:720px) and (orientation:portrait){
+ body:has(.stage.touch-layout) .brand::after{content:"Swipe menu →";margin-left:auto;color:var(--muted);font-size:10px;white-space:nowrap}
+}
+@media(max-width:380px) and (orientation:portrait){
+ .touch-layout .view-controls{flex-wrap:nowrap;max-width:calc(100vw - 32px);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ .touch-layout .view-controls button{flex:none;min-height:44px}
+}
 </style></head><body>
 <header><div class="brand"><svg class="mark" viewBox="0 0 40 48" fill="none"><path d="M20 2L36 12V36L20 46L4 36V12L20 2Z" stroke="currentColor"/><path d="M10 9C35 19 5 29 30 39M30 9C5 19 35 29 10 39M14 15H26M11 24H29M14 33H26" stroke="currentColor" stroke-width="1.6"/></svg><div><div class="eyebrow">World of living laws</div><h1>DNA WORLD</h1></div></div><div class="top-actions"><span class="pill">LIVING WORLD 0.38A DEV</span><button id="sound" title="Optional synthesized effects">Sound off</button><button id="save">Save</button><button id="new">New life</button><button id="infinityMenu">Infinity</button><button id="campaignMode">Campaign</button><button id="labTrialMenu">Lab trial</button><button id="exportGenome" title="Download current body as a data-only genome JSON">Export DNA</button><a href="https://github.com/marvelxyz009/Creator/blob/dna-world-v029-movement/games/dna-world/prototypes/genome-lab-v037.html">Genome Lab ↗</a><a href="https://github.com/marvelxyz009/Creator/blob/main/games/dna-world/prototypes/motion-v06.html">Motion Lab ↗</a><a href="https://github.com/marvelxyz009/Creator/blob/main/games/dna-world/prototypes/vfx-lab-v028.html">Creature Studio ↗</a><a href="https://github.com/marvelxyz009/Creator/blob/dna-world-v029-movement/games/dna-world/prototypes/mastery-lab-v030.html">Mastery Studio ↗</a><a href="https://github.com/marvelxyz009/Creator/blob/dna-world-v029-movement/games/dna-world/prototypes/adaptive-lab-v030.html">Combat AI Studio ↗</a><a href="https://github.com/marvelxyz009/Creator/blob/dna-world-v029-movement/games/dna-world/prototypes/living-lab-v031.html">Living Combat ↗</a></div></header>
 <div class="shell">
