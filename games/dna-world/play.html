@@ -2650,6 +2650,14 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
    for(let code of ["KeyQ","KeyR","KeyX","KeyV","KeyH","KeyY"]){let status=$("touch-status-"+code).textContent.split(" · ")[0];$("touch-"+code).classList.toggle("cool",/^[0-9.]+s$|Casting|Not ready|Injured|unavailable/i.test(status));}
    syncTouchWeapons(w.p.equipped);
  }
+ // Discrete weapon selection uses the same engine command as desktop.
+ function selectTouchWeapon(code){
+   if(!touchLive()||!weaponSwitchReady())return false;
+   let world=mode==="source-field"?sourceField:w;
+   const selected=E.switchWeapon(world,Number(code.slice(5))-1);
+   if(selected)syncTouchWeaponReadout();
+   return selected;
+ }
  function bindTouch(){
    let pad=$("touchStick"),knob=$("touchKnob");
    function move(e){if(e.pointerId!==touchStick)return;let r=pad.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.38),dx=(e.clientX-r.left-r.width/2)/radius,dy=(e.clientY-r.top-r.height/2)/radius,d=Math.hypot(dx,dy),mag=Math.max(0,Math.min(1,(d-.10)/.90));touchVector=d>0?{x:dx/d*mag,y:dy/d*mag}:{x:0,y:0};knob.style.transform="translate("+touchVector.x*radius+"px,"+touchVector.y*radius+"px)";}
@@ -2658,11 +2666,11 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
    function end(e){if(touchStick!==e.pointerId)return;touchStick=null;touchVector={x:0,y:0};knob.style.transform="translate(0px,0px)";}
    for(let event of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(event,end);
    for(let a of [...touchActions,...[1,2,3,4].map(i=>({code:"Digit"+i,hold:false,source:true}))]){
-     let el=$("touch-"+a.code),allowed=()=>touchLive()&&(mode!=="source-field"||a.source);
-     el.addEventListener("pointerdown",e=>{if(!allowed()||e.button!==0||touchHeld.has(e.pointerId))return;e.preventDefault();el.setPointerCapture?.(e.pointerId);if(![...touchHeld.values()].includes(a.code))touchPressed.add(a.code);touchHeld.set(e.pointerId,a.code);});
-     const endAction=(e,cancel)=>{if(touchHeld.get(e.pointerId)!==a.code)return;touchHeld.delete(e.pointerId);if(cancel&&![...touchHeld.values()].includes(a.code))touchPressed.delete(a.code);};
+     let el=$("touch-"+a.code),allowed=()=>touchLive()&&(mode!=="source-field"||a.source),weapon=a.code.startsWith("Digit");
+     el.addEventListener("pointerdown",e=>{if(!allowed()||e.button!==0||touchHeld.has(e.pointerId))return;e.preventDefault();el.setPointerCapture?.(e.pointerId);if(!weapon&&![...touchHeld.values()].includes(a.code))touchPressed.add(a.code);touchHeld.set(e.pointerId,a.code);});
+     const endAction=(e,cancel)=>{if(touchHeld.get(e.pointerId)!==a.code)return;touchHeld.delete(e.pointerId);if(weapon){if(!cancel&&allowed())selectTouchWeapon(a.code);}else if(cancel&&![...touchHeld.values()].includes(a.code))touchPressed.delete(a.code);};
      el.addEventListener("pointerup",e=>endAction(e,false));el.addEventListener("pointercancel",e=>endAction(e,true));el.addEventListener("lostpointercapture",e=>endAction(e,true));
-     el.addEventListener("click",e=>{if(e.detail===0&&allowed())touchPressed.add(a.code);});
+     el.addEventListener("click",e=>{if(e.detail===0&&allowed()){if(weapon)selectTouchWeapon(a.code);else touchPressed.add(a.code);}});
    }
    $("touchToggle").onclick=()=>{touchEnabled=!touchEnabled;resetTouch();syncTouch();syncTouchHud();};
    $("touchPause").onclick=()=>{if(mode==="source-field")leaveSourceField();else if(mode==="playing")pause();};
