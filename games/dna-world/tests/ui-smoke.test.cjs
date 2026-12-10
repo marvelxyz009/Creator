@@ -19,10 +19,10 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
  for(let src of [skill,matter,world,eco,memory,audio,art,engine,gpu,exchange])new Function("globalThis","module","performance",src)(glob,undefined,performance);
  const localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
- let layoutCallback=null;const Observer=observeLayout?class{constructor(cb){layoutCallback=cb}observe(){} }:undefined;
+ const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallback?.();else if(via==="window")events.resize?.();},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -187,6 +187,17 @@ function runUI(sources,standalone){
  let fallback=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),false,false),fc=fallback.el("world");
  fallback.tick(1);fallback.resizeCanvas(420,320,"none");fallback.tick(1);
  ok(fc.width===420&&fc.height===320&&fallback.errors.length===0,"canvas resize without observer fallback");
+ // GPU sizing has its own observer; backing size still follows DPR/quality without layout reads.
+ let gpuLayout=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),true,true),gc=gpuLayout.el("world3d");
+ gpuLayout.tick(2);let gpuReads=gc.rectReads;
+ ok(gpuReads>0&&gc.width===900&&gc.height===600,"initial GPU canvas size");
+ gpuLayout.tick(60);ok(gc.rectReads===gpuReads,"GPU stable layout avoids 60 rect reads");
+ gpuLayout.resizeGPU(390,520);gpuLayout.tick(1);ok(gc.width===390&&gc.height===520&&gc.rectReads===gpuReads+1,"GPU observer changes CSS size");
+ gpuLayout.setDPR(2);gpuLayout.tick(1);ok(gc.width===585&&gc.height===780&&gc.rectReads===gpuReads+1,"GPU DPR change without layout read");
+ gpuLayout.el("qualityBtn").onclick();gpuLayout.el("qualityBtn").onclick();gpuLayout.tick(1);ok(gc.width===293&&gc.height===390,"GPU performance profile changes backing size");
+ gpuLayout.resizeGPU(844,360,false);gpuLayout.el("viewBtn").onclick();gpuLayout.el("viewBtn").onclick();gpuLayout.tick(1);ok(gc.width===633&&gc.height===270,"GPU view toggle invalidates CSS size");
+ ok(gpuLayout.errors.length===0,"GPU resize no runtime errors");
+ let gpuFallback=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),true,false),gfc=gpuFallback.el("world3d");gpuFallback.tick(1);gpuFallback.resizeGPU(420,320,false);gpuFallback.tick(1);ok(gfc.width===420&&gfc.height===320&&gpuFallback.errors.length===0,"GPU resize without observer fallback");
  let scripts=[...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].trim());ok(scripts.length===sources.length&&scripts.every((x,i)=>x===sources[i].trim()),"standalone equals modules");ok([...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors].length===0,"no simulated UI errors");return {uiChecks:n,simulatedFrames:a.count()+b.count()+c.count()+d.count()+e.count()+f.count()+g.count()+j.count()+k.count()+glUI.count()+rh1.count()+rh2.count()+rh3.count()+evoUI.count()+evoReload.count()+stUI.count()+sfUI.count()+srUI.count()+speciesUI.count()+reloadSpecies.count()+lineUI.count(),errors:[...a.errors,...b.errors,...c.errors,...d.errors,...e.errors,...f.errors,...g.errors,...j.errors,...k.errors,...glUI.errors]};
 }
 const root=path.resolve(__dirname,'..');const sources=['visual-genesis.js','skill-dna.js','matter-dna.js','world-dna.js','ecology-dna.js','memory-dna.js','audio-dna.js','weapon-art.js','engine.js','gpu-scene.js','genome-exchange.js','journey.js'].map(f=>fs.readFileSync(path.join(root,'src',f),'utf8'));console.log(runUI(sources,fs.readFileSync(path.join(root,'play.html'),'utf8')));
