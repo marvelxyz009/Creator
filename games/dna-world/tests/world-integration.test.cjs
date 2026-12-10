@@ -110,3 +110,25 @@ ok(E.closeSourceField(field)&&!E.sourceFieldStep(field,{attack:true})&&!E.create
  return n;
 }
 console.log(testWorld(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/engine.js'))+' world integration checks passed');
+
+ // DW-16 A2: full ecology/memory stage matrix, independent of renderer.
+ function infinityMatrix(V,S,M,W,EC,MEM,mk){
+  const E=mk(V,S,M,W,EC,MEM),signatures=new Set();let cases=0;
+  for(const base of [0,1,73201,0xffffffff])for(const stage of [1,2,127,0xffffffff])for(const family of [0,1,4,11])for(const origin of ["adaptive","hunter","guardian"]){
+   const label=[base,stage,family,origin].join("/");
+   const w=E.createInfinity(base,stage,family,origin);
+   if(!w||!W.validate(w.region)||W.solveMaterial(M,w.region,w.p.genome).length!==2||!w.ecology||!w.memory)throw Error("Infinity generated stage "+label);
+   const expected=(base+Math.imul(stage-1,0x9e3779b9))>>>0;
+   if(w.seed!==expected||w.region.required.length!==2||new Set(w.region.required).size!==2)throw Error("Infinity seed/objectives "+label);
+   const before=JSON.stringify(w.region.required);
+   for(let k=0;k<2;k++)E.step(w,{},1/60);
+   const restored=E.restore(E.serialize(w));
+   if(!restored||JSON.stringify(restored.infinity)!==JSON.stringify(w.infinity)||JSON.stringify(restored.region.required)!==before||restored.seed!==expected||!restored.ecology||!restored.memory||restored.clock!==w.clock)throw Error("Infinity full save "+label);
+   if(E.advance(restored)||E.nextInfinity(restored)||E.nextInfinity(restored,true))throw Error("Infinity early advance "+label);
+   signatures.add(w.region.id+":"+w.region.required.slice().sort().join(","));
+   cases++;
+  }
+  if(cases!==192||signatures.size<4)throw Error("Incomplete Infinity coverage");
+  return {cases,signatures:signatures.size};
+ }
+ console.log(JSON.stringify(infinityMatrix(scope.DNAVisual,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')(),require('../src/engine.js')))+" Infinity matrix passed");

@@ -82,3 +82,7 @@ Parent: 4f08ff805a646ed07887e576f48b6c8bcc76a3b2. C2B CI 48494063234 passed dete
 
 ## v0.37A2 Infinity player integration (development)
 Separate campaign and Infinity save slots, active-mode reload, menu/start/resume/replay/next, return to campaign, explicit terminal screens and stage HUD. Source journey, modular shell and standalone bundle synchronized; Creature Studios unchanged because no engine or studio-specific code changed. Browser regression authored for independent slots and actual navigation in both renderer configurations; native CI pending. Next: confirm CI (including terminal victory/retry and storage isolation), add generated-stage matrix to regression, then Lab genome exchange. No merge or release.
+
+
+## v0.37A2 generated stage QA (development)
+Added the 192-case full ecology/memory regression matrix for four base seeds (including uint32 endpoints), four stages (including maximum), four representative morphologies, three origins. Actual engine step, two solver-validated unique rules, exact stage identity and full save/restore, early-advance rejection. Local JS source isolate: 353 world integration checks passed; {"cases":192,"signatures":14} Infinity matrix passed. Not a substitute for browser or physical-device tests. Next: native A2 UI CI, then genome exchange with Lab.
