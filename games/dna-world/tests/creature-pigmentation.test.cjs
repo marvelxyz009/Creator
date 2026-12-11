@@ -78,8 +78,8 @@ console.log('Creature pigmentation',counts);
   const g=V.pure(73201,0);g.genes[5]=relation;g.genes[6]=memory;g.genes[1]=relation;g.genes[3]=memory;const m=V.meshData(g,lod);
   // Inlay meshes are unpigmented, indexed as sequential independent triangles.
   const seams=m.parts.filter((p,i)=>i>=11&&p.group===0&&!p.pigment&&p.indices.length>0&&p.vertices.length/6===p.indices.length&&p.indices.every((x,j)=>x===j));
-  // Three crown inlays are always present on pure Vesper.
-  assert.equal(seams.length,7+(relation>30?6:0)+(memory>33?4:0)+(relation>52?2:0));
+  // Three crown and two jaw inlays are always present on pure Vesper.
+  assert.equal(seams.length,9+(relation>30?6:0)+(memory>33?4:0)+(relation>52?2:0));
   const parents=m.parts.filter(p=>p.group===0&&p.pigment).map(p=>{const ts=[];for(let j=0;j<p.indices.length;j+=3){let t=[0,1,2].map(k=>v(p.vertices,p.indices[j+k]*6));ts.push({t,min:[0,1,2].map(k=>Math.min(...t.map(q=>q[k]))),max:[0,1,2].map(k=>Math.max(...t.map(q=>q[k])))});}return ts;});
   function near(p,ts){let best=Infinity;for(let {t,min,max} of ts){if(p.some((x,k)=>x<min[k]-2e-6||x>max[k]+2e-6))continue;best=Math.min(best,triangle(p,...t));if(best<1e-7)break;}return best;}
   for(let p of seams){const points=[];for(let j=0;j<p.vertices.length;j+=6)points.push(sub(v(p.vertices,j),mul(v(p.vertices,j+3),.002)));assert(parents.some(ts=>near(points[0],ts)<2e-6&&points.every(q=>near(q,ts)<2e-6)));for(let j=0;j<p.indices.length;j+=3){let ids=[0,1,2].map(k=>p.indices[j+k]*6),[a,b,c]=ids.map(k=>v(p.vertices,k)),n=ids.map(k=>v(p.vertices,k+3)).reduce(add),z=cross(sub(b,a),sub(c,a));assert(len(z)>1e-10);assert(dot(z,n)>0);}checked++;}
