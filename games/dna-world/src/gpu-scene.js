@@ -54,6 +54,18 @@ function sampleAction(actor,weaponId=null,choreography=false){
 // The three angles are local to the appendage hinge, in radians.
 // Idle and active swimming share phase: motionTime accumulates only during resolved movement.
 // Ground gait uses accumulated movement; hover has a continuous idle component.
+// Terrain bounds include negative elevations (basin plants) and all raised geometry.
+function terrainPartBounds(part){
+ let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],v=part.vertices;
+ for(let i=0;i<v.length;i+=6)for(let a=0;a<3;a++){min[a]=Math.min(min[a],v[i+a]);max[a]=Math.max(max[a],v[i+a]);}
+ return {min,max};
+}
+function terrainChunkBounds(parts){
+ let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(const p of parts){let b=terrainPartBounds(p);for(let a=0;a<3;a++){min[a]=Math.min(min[a],b.min[a]);max[a]=Math.max(max[a],b.max[a]);}}
+ if(!min.every(Number.isFinite)||!max.every(Number.isFinite))return {center:[0,0,0],radius:0};
+ return {center:min.map((v,a)=>(v+max[a])*.5),radius:Math.hypot(...min.map((v,a)=>(max[a]-v)*.5))};
+}
 function locomotionPhase(actor,time,rate,hover=false){
  const elapsed=Number.isFinite(time)?time:0,motion=Math.max(0,Number.isFinite(actor.motionTime)?actor.motionTime:0);
  return rate*(hover?.76*elapsed+.24*motion:motion);
@@ -309,7 +321,7 @@ function framebufferOK(){let status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);re
   if(isForest){let h=Math.min(3.5,R*1.65),base=[x,.18,z],mid=[x-.13,h*.62,z+.11],top=[x+.16,h,z-.11];rod(parts,base,mid,R*.22,R*.15,shade,8);rod(parts,mid,top,R*.15,.035,stone,7);for(let j=0;j<6;j++){let a=j*2.399,dx=Math.cos(a),dz=Math.sin(a),a0=[x,h*(.36+j*.07),z],b0=[x+dx*R*.54,h*(.62+j*.035),z+dz*R*.54],c0=[x+dx*R*.82,h*(.73+j*.025),z+dz*R*.82];rod(parts,a0,b0,R*.075,.045,stone,5);rod(parts,b0,c0,.045,.012,shade,5);for(let k=0;k<5;k++){let ang=a+k*.85,tip=[c0[0]+Math.cos(ang)*.42,c0[1]+.22+r()*.2,c0[2]+Math.sin(ang)*.42];leaf(parts,b0,tip,.14,k%3?moss:accent);}}for(let j=0;j<5;j++){let a=j*1.256;rod(parts,[x,0,z],[x+Math.cos(a)*R*.85,.04,z+Math.sin(a)*R*.85],R*.11,.022,shade,6);}}
   else if(isGlass){for(let j=0;j<5;j++){let a=j*2.4,rr=R*.48;gem(parts,x+Math.cos(a)*rr,.12,z+Math.sin(a)*rr,R*(.19+r()*.12),R*(.65+r()*.8),j===0?accent:stone,5,(r()-.5)*.25);}}
   else{for(let j=0;j<4;j++){let a=j*2.4;rock(parts,x+Math.cos(a)*R*.35,R*.26,z+Math.sin(a)*R*.35,R*.35,R*(.4+r()*.5),j%2?moss:stone,r);}}
-  let coverParts=parts.splice(startPart);landChunks.push({cover:o,gpu:upload(coverParts),center:[x,R*.65,z],radius:R*2.6});
+  let coverParts=parts.splice(startPart);landChunks.push({cover:o,gpu:upload(coverParts),...terrainChunkBounds(coverParts)});
  }
  // Low flora and mineral debris: visual variation without changing navigation.
  for(let i=0;i<260;i++){let x=1+r()*49,z=1+r()*31;if(basin&&Math.hypot(x*U-basin.x,z*U-basin.y)<basin.radius+12||w.region.obstacles.some(o=>Math.hypot(o.x/U-x,o.y/U-z)<o.r/U+.3)||w.matter.nodes.some(n=>Math.hypot(n.x/U-x,n.y/U-z)<1.25)||[w.region.spawn,...w.relays,w.region.sanctuary].some(n=>Math.hypot(n.x/U-x,n.y/U-z)<1.9))continue;let size=.10+r()*.28;
@@ -322,14 +334,14 @@ function framebufferOK(){let status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);re
  // Non-navigable distant silhouettes: raised relief outside the logical map only.
  let scenic=0;for(let side=0;side<4;side++)for(let j=0;j<4;j++){let horizon=[],a=(j+.5)/4,x=side===0?-3.8:side===1?1440/U+3.8:a*1440/U,z=side===2?-3.8:side===3?920/U+3.8:a*920/U,rad=2.3+r()*.75,h=1.4+r()*2.8;
   rock(horizon,x,-.07,z,rad,h,shade,r);for(let k=0;k<3;k++){let ang=k*2.399+r(),xx=x+Math.cos(ang)*rad*.5,zz=z+Math.sin(ang)*rad*.5;if(isGlass)gem(horizon,xx,h*.15,zz,.42+r()*.45,h*(.68+r()*.45),k===0?accent:stone,5,(r()-.5)*.32);else if(isForest){let top=[xx+.15,h+1.0+r(),zz+.1];rod(horizon,[xx,h*.23,zz],top,.26,.04,stone,6);for(let a0=0;a0<4;a0++){let t=a0*PI*.5;leaf(horizon,[xx,h+.25,zz],[top[0]+Math.cos(t)*.85,top[1],top[2]+Math.sin(t)*.85],.32,moss);}}else rock(horizon,xx,.1,zz,rad*.54,h*(.45+r()*.4),k%2?moss:stone,r);}
-  landChunks.push({scenery:true,gpu:upload(horizon),center:[x,h*.7,z],radius:rad*2.2+h*.7});scenic++;
+  landChunks.push({scenery:true,gpu:upload(horizon),...terrainChunkBounds(horizon)});scenic++;
  }
  // Low stonework at public landmarks; no obstacle is invented in a walkable area.
  for(let q of E.expeditionPoints?.(w)||[]){if(q.kind==="cache")continue;let x=q.x/U,z=q.y/U,c=q.kind==="shelter"?moss:pale;rod(parts,[x,-.045,z],[x,.085,z],1.16,1.12,shade,12);rod(parts,[x,.085,z],[x,.115,z],1.10,1.08,c,12);
   for(let i=0;i<(q.kind==="vista"?5:8);i++){let a=i*PI*2/(q.kind==="vista"?5:8),xx=x+Math.cos(a)*.89,zz=z+Math.sin(a)*.89;rod(parts,[xx,.11,zz],[xx,.20,zz],.19,.14,stone,5);if(i%2===0)gem(parts,xx,.20,zz,.055,.16,accent,4);}
  }
- const cell=14,grid=new Map(),globalParts=[];for(let part of parts){let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,maxY=0;for(let i=0;i<part.vertices.length;i+=6){let x=part.vertices[i],y=part.vertices[i+1],z=part.vertices[i+2];minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);maxY=Math.max(maxY,y);}if(maxX-minX>cell*.8||maxZ-minZ>cell*.8){globalParts.push(part);continue;}let x=(minX+maxX)/2,z=(minZ+maxZ)/2,key=Math.floor(x/cell)+":"+Math.floor(z/cell),bucket=grid.get(key)||{parts:[],minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,maxY:0};bucket.parts.push(part);bucket.minX=Math.min(bucket.minX,minX);bucket.maxX=Math.max(bucket.maxX,maxX);bucket.minZ=Math.min(bucket.minZ,minZ);bucket.maxZ=Math.max(bucket.maxZ,maxZ);bucket.maxY=Math.max(bucket.maxY,maxY);grid.set(key,bucket);}
- land=upload(globalParts);for(let b of grid.values()){let x=(b.minX+b.maxX)*.5,z=(b.minZ+b.maxZ)*.5,y=b.maxY*.5;landChunks.push({gpu:upload(b.parts),center:[x,y,z],radius:Math.hypot((b.maxX-b.minX)*.5,y,(b.maxZ-b.minZ)*.5)});}
+ const cell=14,grid=new Map(),globalParts=[];for(let part of parts){let {min,max}=terrainPartBounds(part);if(max[0]-min[0]>cell*.8||max[2]-min[2]>cell*.8){globalParts.push(part);continue;}let x=(min[0]+max[0])*.5,z=(min[2]+max[2])*.5,key=Math.floor(x/cell)+":"+Math.floor(z/cell),bucket=grid.get(key)||[];bucket.push(part);grid.set(key,bucket);}
+ land=upload(globalParts);for(let b of grid.values())landChunks.push({gpu:upload(b),...terrainChunkBounds(b)});
  }
  function sphereVisible(p,r){let d=sub(p,eye),z=dot(d,forward),x=Math.abs(dot(d,right)),y=Math.abs(dot(d,up)),v=Math.max(.1,z)*Math.tan(fov*.5);return z+r>.1&&z-r<105&&x<v*aspect+r*1.35&&y<v+r*1.35;}
  function actorLOD(e,w,d){if(e.dead&&e!==w.p)return .48;if(e===w.p){return profile===0&&mode!==0&&dist>=9?.72:1;}if(e.boss&&d<220)return profile===0?.72:1;let old=lodCache.get(e),cut=profile===0?125:180,near=old===.72?d<cut+24:d<cut-12,level=near?.72:d>cut+145?.34:.48;if(profile===0&&d>cut)level=d>cut+90?.34:.48;lodCache.set(e,level);return level;}
@@ -505,5 +517,5 @@ function effects(w,time,actors,E){opaqueFX.length=0;addFX.length=0;let basin=E.w
  workerBusy=null;readyMesh=null;pending.clear();visibleKeys.clear();actorSockets.clear();projected.length=0;playerBodyRect=null;weaponTrail.length=0;opaqueFX.length=0;addFX.length=0;worldRef=null;bowRig=null;
  for(let o of models.values())dispose(o.gpu);models.clear();dispose(land);land=null;for(let c of landChunks)dispose(c.gpu);landChunks=[];dispose(weaponMesh);weaponMesh=null;if(gpuQuery)gl.deleteQuery(gpuQuery);gpuQuery=null;freePost();freeShadow();if(dummyShadow)gl.deleteTexture(dummyShadow);dummyShadow=null;gl.deleteVertexArray(fullVAO);gl.deleteVertexArray(fxVAO);gl.deleteBuffer(fxBuf);gl.deleteTexture(surfaceTex);for(let p of [main,fast,fxprog,shadowProg,blurProg,compositeProg])gl.deleteProgram(p);}};
 }
-createGPUScene.markerReadability=markerReadability;createGPUScene.portraitCameraDistance=portraitCameraDistance;createGPUScene.resolveSwimCamera=resolveSwimCamera;createGPUScene.cameraClearance=cameraClearance;createGPUScene.resolveCameraArm=resolveCameraArm;createGPUScene.solarDirection=solarDirection;createGPUScene.gaitTransition=gaitTransition;createGPUScene.defensePose=defensePose;createGPUScene.solveLimb=solveLimb;createGPUScene.makeSurfaceAtlas=makeSurfaceAtlas;createGPUScene.sampleAction=sampleAction;createGPUScene.reactionPose=reactionPose;createGPUScene.aimPitch=aimPitch;createGPUScene.masteryPose=masteryPose;createGPUScene.softJointAngles=softJointAngles;createGPUScene.swimStrokePhase=swimStrokePhase;createGPUScene.locomotionPhase=locomotionPhase;createGPUScene.appendagePhase=appendagePhase;createGPUScene.spineAngles=spineAngles;createGPUScene.confirmedPoints=confirmedPoints;createGPUScene.choreographyT=choreographyT;createGPUScene.boundedContactDirection=boundedContactDirection;createGPUScene.gaitFoot=gaitFoot;createGPUScene.inversePosePoint=inversePosePoint;createGPUScene.plantFoot=plantFoot;createGPUScene.weightPose=weightPose;createGPUScene.poseCadence=poseCadence;createGPUScene.blendPoseMatrix=blendPoseMatrix;createGPUScene.selectEmitter=selectEmitter;
+createGPUScene.markerReadability=markerReadability;createGPUScene.portraitCameraDistance=portraitCameraDistance;createGPUScene.resolveSwimCamera=resolveSwimCamera;createGPUScene.cameraClearance=cameraClearance;createGPUScene.resolveCameraArm=resolveCameraArm;createGPUScene.solarDirection=solarDirection;createGPUScene.gaitTransition=gaitTransition;createGPUScene.defensePose=defensePose;createGPUScene.solveLimb=solveLimb;createGPUScene.makeSurfaceAtlas=makeSurfaceAtlas;createGPUScene.sampleAction=sampleAction;createGPUScene.reactionPose=reactionPose;createGPUScene.aimPitch=aimPitch;createGPUScene.masteryPose=masteryPose;createGPUScene.softJointAngles=softJointAngles;createGPUScene.swimStrokePhase=swimStrokePhase;createGPUScene.locomotionPhase=locomotionPhase;createGPUScene.terrainChunkBounds=terrainChunkBounds;createGPUScene.appendagePhase=appendagePhase;createGPUScene.spineAngles=spineAngles;createGPUScene.confirmedPoints=confirmedPoints;createGPUScene.choreographyT=choreographyT;createGPUScene.boundedContactDirection=boundedContactDirection;createGPUScene.gaitFoot=gaitFoot;createGPUScene.inversePosePoint=inversePosePoint;createGPUScene.plantFoot=plantFoot;createGPUScene.weightPose=weightPose;createGPUScene.poseCadence=poseCadence;createGPUScene.blendPoseMatrix=blendPoseMatrix;createGPUScene.selectEmitter=selectEmitter;
 if(typeof module==='object'&&module.exports)module.exports=createGPUScene;else globalThis.createDNAGPUScene=createGPUScene;

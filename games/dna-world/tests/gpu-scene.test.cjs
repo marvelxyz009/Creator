@@ -66,6 +66,18 @@ function checkGPU(V,E,create){
   }
  }
  ok(create.locomotionPhase({motionTime:NaN},NaN,4)===0&&create.appendagePhase({motionTime:NaN},NaN)===0,"invalid locomotion clocks");
+
+ // Culling envelopes must contain every actual vertex, including below-water scenery.
+ for(const offset of [-8,-1,0,3]){
+  const points=[[-2,offset-4,-3],[4,offset-2,1],[.5,offset+1,6],[-8,offset-.5,1],[2,offset+3,-4]];
+  const parts=[points.slice(0,3),points.slice(3)].map(q=>({vertices:new Float32Array(q.flatMap(v=>[...v,0,1,0]))}));
+  const b=create.terrainChunkBounds(parts);
+  ok(b.center.every(Number.isFinite)&&Number.isFinite(b.radius),"finite three-dimensional terrain bounds");
+  ok(Math.abs(b.center[1]-(offset-.5))<1e-6,"terrain center uses both min and max Y");
+  for(const p of points)ok(Math.hypot(...p.map((v,i)=>v-b.center[i]))<=b.radius+1e-6,"terrain culling sphere contains every vertex");
+ }
+ const emptyBounds=create.terrainChunkBounds([]);
+ ok(emptyBounds.radius===0&&emptyBounds.center.every(v=>v===0),"empty terrain bounds fallback");
  let totals={high:0,medium:0,low:0,maxGroups:0,grip:0,harness:0};
  for(let i=0;i<12;i++){let g=V.pure(73201+i,i,i%6),h=V.meshData(g,1),m=V.meshData(g,.72),l=V.meshData(g,.48);ok(l.triangles<m.triangles&&m.triangles<h.triangles,"LOD reduction");ok(h.groups.length<=48&&h.parts.every(p=>p.vertices.every(Number.isFinite)&&p.indices.every(n=>n<p.vertices.length/6)),"geometry bounds");ok(h.parts.every(p=>{for(let j=0;j<p.vertices.length;j+=6)if(Math.abs(Math.hypot(p.vertices[j+3],p.vertices[j+4],p.vertices[j+5])-1)>.02)return false;return true;}),"normalized anatomy normals");ok(h.socket.group>=0&&h.socket.group<h.groups.length&&h.socket.point.every(Number.isFinite),"attachment");totals.high+=h.triangles;totals.medium+=m.triangles;totals.low+=l.triangles;totals.maxGroups=Math.max(totals.maxGroups,h.groups.length);totals[h.socket.kind]++;}
  for(let i=0;i<24;i++){let a=V.pure(i*31+1,i%12,i%6),b=V.pure(i*47+7,(i+5)%12,(i+2)%6),g=V.combine(a,b,.44),d=V.meshData(g,.48);ok(d.groups.length<=48&&d.triangles>0&&d.socket.point.every(Number.isFinite)&&d.parts.every(p=>p.vertices.every(Number.isFinite)),"hybrid GPU mesh");}
