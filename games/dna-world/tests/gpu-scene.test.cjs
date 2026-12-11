@@ -10,6 +10,23 @@ function checkGPU(V,E,create){
  const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),unit=a=>Math.abs(Math.hypot(...a)-1)<1e-6;let prev=null;
  for(let i=-40;i<=40;i++){let t=i*.01,q=V.sweepBasis([Math.sin(t),0,Math.cos(t)],[0,0,1],prev?.a,prev?.tangent);ok(unit(q.a)&&unit(q.b)&&Math.abs(dot(q.a,q.b))<1e-6&&Math.abs(dot(q.a,q.tangent))<1e-6&&(!prev||dot(prev.a,q.a)>.98),"continuous orthonormal sweep ring");prev=q;}
  for(let [v,ref] of [[[0,1,0],[0,1,0]],[[0,0,0],[1,0,0]],[[0,0,1],[0,0,1]]]){let q=V.sweepBasis(v,ref);ok(unit(q.a)&&unit(q.b)&&Math.abs(dot(q.a,q.tangent))<1e-6,"parallel or zero tangent fallback");}
+ // Surface ornaments must follow the actual tessellated skin, including the seam and LOD.
+ for(let i=0;i<12;i++)for(let detail of [1,.72]){
+  let g=V.pure(73201+i,i,i%6),mesh=V.meshData(g,detail),vertices=mesh.parts[0].vertices;
+  let rawSeg=i===0?78:i===1?96:i===2?64:65,rawSides=i<3?32:30;
+  let seg=Math.max(8,Math.round(rawSeg*.72)),sides=Math.max(8,Math.round(rawSides*.82));
+  if(detail<1){seg=Math.max(5,Math.round(seg*detail));sides=Math.max(5,Math.round(sides*Math.sqrt(detail)));}
+  ok(vertices.length===(seg+1)*sides*6,"torso ring layout");
+  let surface={vertices,seg,sides},j=Math.floor(seg*.43),k=sides-1,a=(j*sides+k)*6,b=j*sides*6,c=((j+1)*sides+k)*6,d=((j+1)*sides)*6;
+  for(let [u,v] of [[0,0],[.25,.25],[.75,.75],[.9,.1]]){
+   let ids=u+v<=1?[a,b,c]:[b,d,c],weights=u+v<=1?[1-u-v,u,v]:[1-v,u+v-1,1-u];
+   let expected=[0,1,2].map(axis=>ids.reduce((sum,id,index)=>sum+vertices[id+axis]*weights[index],0));
+   let t=(j+v)/seg,angle=(k+u)/sides*2*Math.PI,p=V.sampleTorsoSurface(surface,t,angle),raised=V.sampleTorsoSurface(surface,t,angle,.019);
+   ok(Math.hypot(...p.map((x,k)=>x-expected[k]))<1e-6,"exact torso triangle interpolation");
+   ok(Math.abs(Math.hypot(...raised.map((x,k)=>x-p[k]))-.019)<1e-6,"surface normal offset");
+   ok(Math.hypot(...V.sampleTorsoSurface(surface,t,angle-2*Math.PI).map((x,k)=>x-p[k]))<1e-6,"surface seam wrap");
+  }
+ }
  let totals={high:0,medium:0,low:0,maxGroups:0,grip:0,harness:0};
  for(let i=0;i<12;i++){let g=V.pure(73201+i,i,i%6),h=V.meshData(g,1),m=V.meshData(g,.72),l=V.meshData(g,.48);ok(l.triangles<m.triangles&&m.triangles<h.triangles,"LOD reduction");ok(h.groups.length<=48&&h.parts.every(p=>p.vertices.every(Number.isFinite)&&p.indices.every(n=>n<p.vertices.length/6)),"geometry bounds");ok(h.parts.every(p=>{for(let j=0;j<p.vertices.length;j+=6)if(Math.abs(Math.hypot(p.vertices[j+3],p.vertices[j+4],p.vertices[j+5])-1)>.02)return false;return true;}),"normalized anatomy normals");ok(h.socket.group>=0&&h.socket.group<h.groups.length&&h.socket.point.every(Number.isFinite),"attachment");totals.high+=h.triangles;totals.medium+=m.triangles;totals.low+=l.triangles;totals.maxGroups=Math.max(totals.maxGroups,h.groups.length);totals[h.socket.kind]++;}
  for(let i=0;i<24;i++){let a=V.pure(i*31+1,i%12,i%6),b=V.pure(i*47+7,(i+5)%12,(i+2)%6),g=V.combine(a,b,.44),d=V.meshData(g,.48);ok(d.groups.length<=48&&d.triangles>0&&d.socket.point.every(Number.isFinite)&&d.parts.every(p=>p.vertices.every(Number.isFinite)),"hybrid GPU mesh");}

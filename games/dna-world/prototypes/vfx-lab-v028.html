@@ -101,7 +101,7 @@ function clearScene(){if(!soft)for(let o of scene){gl.deleteVertexArray(o.vao);g
 function cat(a,b,c,d,t){return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)}
 function sample(P,t){let x=clamp(t,0,1)*(P.length-1),i=Math.min(P.length-2,Math.floor(x)),f=x-i;return P[i].map((v,k)=>cat(P[Math.max(0,i-1)][k],v,P[i+1][k],P[Math.min(P.length-1,i+2)][k],f))}
 // Continuous swept surfaces, smooth vertex normals, controlled cross-section ridge.
-let meshLOD=1;
+let meshLOD=1,torsoSurface=null;
 // Stabilize ring correspondence when a curved organ crosses its reference axis.
 function sweepBasis(tangent,ref,prevA=null,prevT=null){
  if(len(tangent)<.5)tangent=prevT||[1,0,0];
@@ -110,7 +110,7 @@ function sweepBasis(tangent,ref,prevA=null,prevT=null){
  if(!a||len(a)<.5){let fallback=Math.abs(tangent[1])<.8?[0,1,0]:[1,0,0];a=norm(cross(tangent,fallback));}
  return {a,b:norm(cross(tangent,a)),tangent};
 }
-function tube(P,M='skin',group='body',opts={}){let seg=opts.seg||Math.min(64,Math.max(14,(P.length-1)*8)),sides=opts.sides||20;if(soft){seg=Math.max(8,Math.round(seg*.72));sides=Math.max(8,Math.round(sides*.82));}if(meshLOD<1){seg=Math.max(5,Math.round(seg*meshLOD));sides=Math.max(5,Math.round(sides*Math.sqrt(meshLOD)));}let ref=opts.ref||[0,0,1],ridge=opts.ridge||0,verts=[],ind=[],points=[],prevA=null,prevT=null;for(let j=0;j<=seg;j++){let t=j/seg,p=sample(P,t),tangent=norm(sub(sample(P,Math.min(1,t+.002)).slice(0,3),sample(P,Math.max(0,t-.002)).slice(0,3)));let frame=sweepBasis(tangent,ref,prevA,prevT),a=frame.a,b=frame.b;prevA=a;prevT=frame.tangent;let r1=Math.max(.001,p[3]),r2=Math.max(.001,p[4]);for(let k=0;k<sides;k++){let th=k/sides*2*pi,r=1+ridge*Math.cos(3*th)*Math.sin(pi*t);let q=add(p.slice(0,3),add(mul(a,Math.cos(th)*r1*r),mul(b,Math.sin(th)*r2*r)));points.push(q)}}for(let j=0;j<=seg;j++)for(let k=0;k<sides;k++){let i=j*sides+k,du=sub(points[j*sides+(k+1)%sides],points[j*sides+(k+sides-1)%sides]),dv=sub(points[Math.min(seg,j+1)*sides+k],points[Math.max(0,j-1)*sides+k]),n=norm(cross(du,dv));verts.push(...points[i],...n);if(j<seg){let a=i,b=j*sides+(k+1)%sides,c=(j+1)*sides+k,d=(j+1)*sides+(k+1)%sides;ind.push(a,b,c,b,d,c)}}return mesh(verts,ind,typeof M==='string'?mat[M]:M,group)}
+function tube(P,M='skin',group='body',opts={}){let seg=opts.seg||Math.min(64,Math.max(14,(P.length-1)*8)),sides=opts.sides||20;if(soft){seg=Math.max(8,Math.round(seg*.72));sides=Math.max(8,Math.round(sides*.82));}if(meshLOD<1){seg=Math.max(5,Math.round(seg*meshLOD));sides=Math.max(5,Math.round(sides*Math.sqrt(meshLOD)));}let ref=opts.ref||[0,0,1],ridge=opts.ridge||0,verts=[],ind=[],points=[],prevA=null,prevT=null;for(let j=0;j<=seg;j++){let t=j/seg,p=sample(P,t),tangent=norm(sub(sample(P,Math.min(1,t+.002)).slice(0,3),sample(P,Math.max(0,t-.002)).slice(0,3)));let frame=sweepBasis(tangent,ref,prevA,prevT),a=frame.a,b=frame.b;prevA=a;prevT=frame.tangent;let r1=Math.max(.001,p[3]),r2=Math.max(.001,p[4]);for(let k=0;k<sides;k++){let th=k/sides*2*pi,r=1+ridge*Math.cos(3*th)*Math.sin(pi*t);let q=add(p.slice(0,3),add(mul(a,Math.cos(th)*r1*r),mul(b,Math.sin(th)*r2*r)));points.push(q)}}for(let j=0;j<=seg;j++)for(let k=0;k<sides;k++){let i=j*sides+k,du=sub(points[j*sides+(k+1)%sides],points[j*sides+(k+sides-1)%sides]),dv=sub(points[Math.min(seg,j+1)*sides+k],points[Math.max(0,j-1)*sides+k]),n=norm(cross(du,dv));verts.push(...points[i],...n);if(j<seg){let a=i,b=j*sides+(k+1)%sides,c=(j+1)*sides+k,d=(j+1)*sides+(k+1)%sides;ind.push(a,b,c,b,d,c)}}let result=mesh(verts,ind,typeof M==='string'?mat[M]:M,group);if(P===bodyPath&&M==='skin'&&group==='body')torsoSurface={vertices:result.vertices,seg,sides};return result}
 const P=(x,y,z,a,b=a)=>[x,y,z,a,b];function line(points,r,M='light',group='body'){return tube(points.map((p,i)=>P(...p,r*(i===0||i===points.length-1?.18:1))),M,group,{sides:8,seg:Math.max(10,points.length*5)})}
 function oval(x,y,z,rx0,ry0,rz0,M='shell',group='body'){return tube([P(x-rx0,y,z,.001),P(x-rx0*.72,y,z,rz0*.69,ry0*.69),P(x,y,z,rz0,ry0),P(x+rx0*.72,y,z,rz0*.69,ry0*.69),P(x+rx0,y,z,.001)],M,group,{sides:24,seg:20})}
 // A shaped, tapered carapace leaf, not a scaled sphere.
@@ -184,7 +184,7 @@ function compileOrgans(){if(!isHybrid())return;let m=expression();growCarapace(m
 // organism changes proportions coherently, including plates, eyes, organs and their pivots.
 function shapeTransform(){if(!isHybrid())return [1,1,1];let m=expression(),a=archetypes[family];return [clamp(1+(m.elongation-a.elongation)*.48+(m.jaw-a.jaw)*.09,.79,1.36),clamp(1+(m.legs-a.legs)*.034-(m.bend-a.bend)*.14,.77,1.26),clamp(1+(m.spread-a.spread)*.44+(m.shell-a.shell)*.12,.77,1.33)];}
 
-function build(){clearScene();rng=prng(seed);mat=materials();bodyPath=null;anatomy=null;if(family<3){[buildVesper,buildNacre,buildAegis][family]();compileOrgans();if(isHybrid())extraOrgans(expression(),'ground');}else buildExtended(); // deterministic micro-details: bounded ornamental growths, not arbitrary limbs
+function build(){clearScene();rng=prng(seed);mat=materials();bodyPath=null;anatomy=null;torsoSurface=null;if(family<3){[buildVesper,buildNacre,buildAegis][family]();compileOrgans();if(isHybrid())extraOrgans(expression(),'ground');}else buildExtended(); // deterministic micro-details: bounded ornamental growths, not arbitrary limbs
 if(!previewing){$('meshInfo').textContent=`${Math.round(triangles/1000)}K TRI · ${scene.length} MESH`;updateUI();}dirty=false;}
 let floor=mesh([-20,-.005,-20,0,1,0,20,-.005,-20,0,1,0,20,-.005,20,0,1,0,-20,-.005,20,0,1,0],[0,2,1,0,3,2],{c:[0,0,0],rough:1,metal:0},'floor',true);
 // Arc burst geometry, rendered only for strike and pulse with a separate emissive material.
@@ -223,10 +223,23 @@ function bake(g,dir=0,pose=0,res=240){res=res===720?720:240;const k=key(g,dir,po
 function pump(){if(!queue.length)return;let q=queue.shift();pending.delete(q.k);try{bake(q.g,q.dir,q.pose)}catch(e){console.error('Genesis sprite bake',e)}}
 // Expose the original procedural meshes and anatomical attachment points without CPU rasterization.
 function surfaceDetail(){let m=expression(),[lo,hi]=anatomy.dorsal;if(!bodyPath||hi-lo<.08)return;let n=genes[3]>65?4:3,metal=family===7||family===2||m.shell>.73;for(let j=0;j<n;j++){let t=mix(lo+.035,hi-.035,(j+.5)/n),p=sample(bodyPath,t);if(p[3]<.12||p[4]<.12)continue;let d=Math.min(.045,(hi-lo)/n*.29);for(let s of [-1,1]){let a=surface(t-d,s*.88,.34),b=surface(t,s*.98,.20),c=surface(t+d,s*.91,-.04);let material=metal?'edge':'dark';tube([P(...a,.001),P(...b,.012+genes[3]*.000045),P(...c,.001)],material,'body',{seg:7,sides:6});if(genes[5]>57&&j%2===0){let q=surface(t,s*.98,.29);tube([P(q[0]-.045,q[1],q[2],.001),P(...q,.016),P(q[0]+.045,q[1],q[2],.001)],'light','body',{seg:6,sides:6});}}}}
+// Sample the actual triangulated torso, including transported ring orientation and LOD.
+// Use the same diagonal as tube(): (a,b,c), (b,d,c).
+function sampleTorsoSurface(surface,t,angle,offset=0){
+ const {vertices,seg,sides}=surface;
+ const r=clamp(t,0,1)*seg,j=Math.min(seg-1,Math.floor(r)),v=r-j;
+ const turn=((angle/(2*pi))%1+1)%1*sides,k=Math.min(sides-1,Math.floor(turn)),u=turn-k,next=(k+1)%sides;
+ const a=(j*sides+k)*6,b=(j*sides+next)*6,c=((j+1)*sides+k)*6,d=((j+1)*sides+next)*6;
+ const ids=u+v<=1?[a,b,c]:[b,d,c],weights=u+v<=1?[1-u-v,u,v]:[1-v,u+v-1,1-u];
+ const p=[0,0,0],n=[0,0,0];
+ for(let i=0;i<3;i++)for(let axis=0;axis<3;axis++){p[axis]+=vertices[ids[i]+axis]*weights[i];n[axis]+=vertices[ids[i]+axis+3]*weights[i];}
+ return add(p,mul(norm(n),offset));
+}
 function fittedDetail(){
+ if(!torsoSurface)return;
  let m=expression(),mode=frameInfo[family].locomotion,lo=anatomy.dorsal[0],hi=anatomy.dorsal[1];
  // Use the swept torso's own cross-section basis, rather than an axis-aligned guess.
- function skinPoint(t,a,off=0){let p=sample(bodyPath,t),tangent=norm(sub(sample(bodyPath,Math.min(1,t+.002)).slice(0,3),sample(bodyPath,Math.max(0,t-.002)).slice(0,3))),u=norm(sub([0,0,1],mul(tangent,dot([0,0,1],tangent))));if(len(u)<.2)u=norm(cross(tangent,[0,1,0]));let v=norm(cross(tangent,u)),ridge=family<3?.055:mode==='amorphous'?.02:.08,r=1+ridge*Math.cos(3*a)*Math.sin(pi*t),q=add(p.slice(0,3),add(mul(u,Math.cos(a)*Math.max(.001,p[3])*r),mul(v,Math.sin(a)*Math.max(.001,p[4])*r))),normal=norm(add(mul(u,Math.cos(a)/Math.max(.04,p[3])),mul(v,Math.sin(a)/Math.max(.04,p[4]))));return add(q,mul(normal,off));}
+ function skinPoint(t,a,off=0){return sampleTorsoSurface(torsoSurface,t,a,off);}
  function rib(t,a,w,depth,material){let pts=[];for(let i=0;i<5;i++){let f=i/4,q=skinPoint(t+w*(f-.5),a+(f-.5)*.54,depth*Math.sin(pi*f)+.005);pts.push(P(...q,.003+Math.sin(pi*f)*(.014+m.shell*.013)));}tube(pts,material,'body',{seg:8,sides:6});}
  let n=3+Math.round(m.shell*3),angles=mode==='upright'||mode==='rooted'?[.36,pi-.36]:[.27,pi-.27];for(let i=0;i<n;i++){let t=mix(lo+.018,hi-.018,(i+.5)/n),w=Math.min(.085,(hi-lo)/n*.8);if(sample(bodyPath,t)[3]<.14)continue;for(let a of angles){rib(t,a,w,.012,'dark');if(m.shell>.30)rib(t,a+(a<pi/2?.21:-.21),w*.74,.019,'edge');}}
  if(m.jaw>.38&&mode!=='upright'&&mode!=='rooted'&&mode!=='radial'&&mode!=='amorphous'&&mode!=='colonial'){let a=anatomy.head[0],b=anatomy.head[1];for(let s of [-1,1]){let ang=s===1?-.25:pi+.25,pts=[];for(let i=0;i<5;i++){let t=mix(a+.025,b-.045,i/4),q=skinPoint(t,ang-.10*Math.sin(pi*i/4),.013);pts.push(P(...q,.005+Math.sin(pi*i/4)*.008));}tube(pts,'dark','body',{seg:10,sides:6});}}
@@ -295,7 +308,7 @@ function packGPU(parts){
  for(let n of p.indices)idx[j++]=offset+n;offset+=raw.length/6;
  }return {v,idx};
 }
-global.DNAVisual={meshData,sweepBasis,packGPU,spineWeights,pure:genomeFor,combine:(a,b,w=.35)=>compact(compose(a,b,'auto',w,'blend')),compact,request,bake,pump,morph:genomeMorph,colors:genomeColors,frames:frameInfo,migrate:migrated,motionPose,diagnose(g){assign(g);previewing=true;motion='idle';root=I();build();last=null;return {triangles,meshes:scene.length,finite:scene.every(o=>o.vertices.every(Number.isFinite)),bounds:scene.reduce((b,o)=>{for(let i=0;i<o.vertices.length;i+=6){let v=transform(modelFor(o.group,0),o.vertices[i],o.vertices[i+1],o.vertices[i+2]);for(let k=0;k<3;k++){b.min[k]=Math.min(b.min[k],v[k]);b.max[k]=Math.max(b.max[k],v[k]);}}return b},{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]})};}};})(globalThis);
+global.DNAVisual={meshData,sweepBasis,sampleTorsoSurface,packGPU,spineWeights,pure:genomeFor,combine:(a,b,w=.35)=>compact(compose(a,b,'auto',w,'blend')),compact,request,bake,pump,morph:genomeMorph,colors:genomeColors,frames:frameInfo,migrate:migrated,motionPose,diagnose(g){assign(g);previewing=true;motion='idle';root=I();build();last=null;return {triangles,meshes:scene.length,finite:scene.every(o=>o.vertices.every(Number.isFinite)),bounds:scene.reduce((b,o)=>{for(let i=0;i<o.vertices.length;i+=6){let v=transform(modelFor(o.group,0),o.vertices[i],o.vertices[i+1],o.vertices[i+2]);for(let k=0;k<3;k++){b.min[k]=Math.min(b.min[k],v[k]);b.max[k]=Math.max(b.max[k],v[k]);}}return b},{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]})};}};})(globalThis);
 
 </script><script>
 /* Shared Skill DNA grammar. Deterministic, budgeted, no per-species ability recipes. */
