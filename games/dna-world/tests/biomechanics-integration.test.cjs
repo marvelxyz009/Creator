@@ -20,3 +20,22 @@ let a=G.plantFoot(feet,'foot',m(2,3),[3,0,4],true),b=G.plantFoot(feet,'foot',m(2
 for(let d of [20,160,220,400])for(let profile=0;profile<3;profile++){ok(G.poseCadence(d,true,profile)===0,'active actors full-rate');ok(G.poseCadence(d,false,profile)>=0&&G.poseCadence(d,false,profile)<=1/15,'bounded idle rate');}
 let light=G.weightPose(.7,.5,{pitch:.2,lift:.2,flare:1,reach:.2}),heavy=G.weightPose(2.2,.5,{pitch:.2,lift:.2,flare:1,reach:.2});ok(heavy.lift<light.lift&&heavy.recoil>light.recoil&&heavy.reach>light.reach,'weighted follow-through');
 console.log({assertions,contacts:864,travel:Math.round(sum),part:impact.part,footSamples:300});
+
+
+ // Protect soft takeoff and touchdown without sacrificing mid-swing clearance.
+ {
+  let samples=0;
+  for(const stride of [.08,.28,.52])for(const lift of [.05,.16,.3])for(let i=0;i<=2000;i++){
+   const phase=i/1000,u=((phase%1)+1)%1,stance=u<.58,s=stance?u/.58:(u-.58)/.42,smooth=s*s*(3-2*s),prior=stance?0:lift*Math.sin(Math.PI*s),q=G.gaitFoot(phase,stride,lift);
+   ok(q.stance===stance&&q.forward===(stance?stride*(1-2*s):stride*(-1+2*smooth)),'stance timing and horizontal stride preserved');
+   ok(q.lift>=0&&q.lift<=lift+1e-12&&q.lift<=prior+1e-12,'bounded eased clearance');
+   if(stance||s>=.15&&s<=.85)ok(Math.abs(q.lift-prior)<1e-12,'stance and middle clearance preserved');
+   samples++;
+  }
+  for(const edge of [.58,1])for(const h of [1e-4,1e-5,1e-6]){
+   const x=edge===.58?edge+h:edge-h;
+   ok(G.gaitFoot(x).lift/h<.012,'near-zero vertical contact velocity');
+  }
+  ok(Math.abs(G.gaitFoot(.79).lift-.16)<1e-12,'peak foot clearance unchanged');
+  console.log('Eased swing contact',{samples});
+ }
