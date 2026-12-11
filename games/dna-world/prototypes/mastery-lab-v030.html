@@ -2433,7 +2433,7 @@ function gaitFoot(phase,stride=.28,lift=.16){
 }
 function inversePosePoint(m,p){let x=p[0]-m[12],y=p[1]-m[13],z=p[2]-m[14],a=m[0],b=m[4],c=m[8],d=m[1],e=m[5],f=m[9],g=m[2],h=m[6],i=m[10],A=e*i-f*h,B=c*h-b*i,C=b*f-c*e,D=f*g-d*i,E=a*i-c*g,F=c*d-a*f,G=d*h-e*g,H=b*g-a*h,I=a*e-b*d,det=a*A+b*D+c*G;if(!Number.isFinite(det)||Math.abs(det)<1e-8)return null;return [(A*x+B*y+C*z)/det,(D*x+E*y+F*z)/det,(G*x+H*y+I*z)/det];}
 function plantFoot(cache,key,world,nominal,stance,reset=false,maxDrift=.38){let old=cache.get(key),dx=old?Math.hypot(old.point[0]-nominal[0],old.point[2]-nominal[2]):Infinity;
- if(reset||!stance||!old||!old.stance||dx>maxDrift){old={point:nominal.slice(),stance};cache.set(key,old);}else old.stance=true;
+ if(reset||!stance||!old||!old.stance){old={point:nominal.slice(),stance};cache.set(key,old);}else if(dx>maxDrift){let shift=1-maxDrift/dx;old.point=old.point.map((v,i)=>v+(nominal[i]-v)*shift);}
  let p=inversePosePoint(world,old.point);return p&&p.every(Number.isFinite)?p:null;
 }
 // Body-mass follow-through is presentation only. Timing boundaries still use the committed simulation action.

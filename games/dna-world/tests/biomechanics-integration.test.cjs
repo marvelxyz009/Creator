@@ -16,7 +16,17 @@ let pose={hit:.09,injury:{}},neutral=G.spineAngles('Head',pose,0,null,0,'ground'
 for(let i=0;i<300;i++){let phase=i/100,q=G.gaitFoot(phase);ok(Number.isFinite(q.forward)&&q.lift>=0&&Math.abs(q.forward)<=.281,'foot path');if(q.stance)ok(q.lift===0,'stance flat');}
 ok(near(G.gaitFoot(.58-1e-7).forward,G.gaitFoot(.58+1e-7).forward,1e-5),'stance-swing continuity');
 let feet=new Map(),m=(x,z)=>Float32Array.from([0,0,-1,0,0,1,0,0,1,0,0,0,x,0,z,1]);
-let a=G.plantFoot(feet,'foot',m(2,3),[3,0,4],true),b=G.plantFoot(feet,'foot',m(2.1,3),[3.1,0,4],true);ok(near(a[0],-1)&&near(a[2],1)&&near(b[2],.9),'world foot lock through translation and rotation');G.plantFoot(feet,'foot',m(2.1,3),[4,0,4],true);ok(near(feet.get('foot').point[0],4),'reach reset');
+let a=G.plantFoot(feet,'foot',m(2,3),[3,0,4],true),b=G.plantFoot(feet,'foot',m(2.1,3),[3.1,0,4],true);ok(near(a[0],-1)&&near(a[2],1)&&near(b[2],.9),'world foot lock through translation and rotation');G.plantFoot(feet,'foot',m(2.1,3),[4,0,4],true);ok(near(feet.get('foot').point[0],3.62),'reach limit slides only excess drift');
+G.plantFoot(feet,'foot',m(2.1,3),[4,0,4],true,true);ok(near(feet.get('foot').point[0],4),'explicit reset rebases anchor');
+for(const angle of [0,.4,1.1,2.8,-2.1])for(const radius of [.1,.38,.381,.7,2]){
+ const cache=new Map(),start=[3,0,4],end=[3+Math.cos(angle)*radius,.12,4+Math.sin(angle)*radius];
+ G.plantFoot(cache,'f',m(2,3),start,true);G.plantFoot(cache,'f',m(2,3),end,true);
+ const p=cache.get('f').point,expected=Math.max(0,radius-.38);
+ ok(near(Math.hypot(p[0]-start[0],p[2]-start[2]),expected),'minimum planar correction');
+ ok(Math.hypot(p[0]-end[0],p[2]-end[2])<=.38+1e-9,'bounded anchor drift');
+ G.plantFoot(cache,'f',m(2,3),end,true);ok(cache.get('f').point.every((v,i)=>near(v,p[i])),'stationary correction idempotent');
+ G.plantFoot(cache,'f',m(2,3),end,false);ok(cache.get('f').point.every((v,i)=>near(v,end[i])),'swing releases anchor');
+}
 for(let d of [20,160,220,400])for(let profile=0;profile<3;profile++){ok(G.poseCadence(d,true,profile)===0,'active actors full-rate');ok(G.poseCadence(d,false,profile)>=0&&G.poseCadence(d,false,profile)<=1/15,'bounded idle rate');}
 let light=G.weightPose(.7,.5,{pitch:.2,lift:.2,flare:1,reach:.2}),heavy=G.weightPose(2.2,.5,{pitch:.2,lift:.2,flare:1,reach:.2});ok(heavy.lift<light.lift&&heavy.recoil>light.recoil&&heavy.reach>light.reach,'weighted follow-through');
 console.log({assertions,contacts:864,travel:Math.round(sum),part:impact.part,footSamples:300});

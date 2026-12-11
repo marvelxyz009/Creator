@@ -326,6 +326,20 @@ function checkGPU(V,E,create){
   for(let i=1;i<=30;i++){scene.render(world,1+(59+i)/60,E,1+(29+i)/60);resumed=Math.max(resumed,delta(initial,sockets()));}
   ok(resumed>.1,"heading resumes with simulation time");scene.stop();
  }
+ // A sharp live turn must not snap a planted foot to its nominal target.
+ for(const frame of [0,7])for(const turn of [-2.7,2.7]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,frame);
+  world.reviewHideWeapon=true;world.enemies=[];
+  Object.assign(world.p,{altitude:0,waterborne:false,moving:true,motionTime:2,dir:0});
+  for(let i=0;i<30;i++)scene.render(world,1+i/60,E,1+i/60);
+  const feet=()=>scene.emitterDiagnostics().find(x=>x.id===-1).feet;
+  let prev=feet(),peak=0;world.p.dir=turn;
+  for(let i=1;i<=60;i++){let t=1+(29+i)/60;scene.render(world,t,E,t);let next=feet();
+   ok(next.length>0&&next.length===prev.length&&next.every(q=>q.p.every(Number.isFinite)),"turn feet finite");
+   peak=Math.max(peak,...next.map((q,j)=>Math.hypot(...q.p.map((v,k)=>v-prev[j].p[k]))));prev=next;
+  }
+  ok(peak<(frame===0?.48:.36),"bounded live turn foot displacement");scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
