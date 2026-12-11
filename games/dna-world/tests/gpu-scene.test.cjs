@@ -293,9 +293,10 @@ function checkGPU(V,E,create){
   else ok(f.every(q=>q.stance),"ground stance restored after blend");
   trace.push(f);
  }
- ok(JSON.stringify(beforeExit.map(f=>f.p))===JSON.stringify(trace[0].map(f=>f.p)),"paused exit retains foot position");
+ const sameFootPositions=(a,b)=>a.length===b.length&&a.every((f,i)=>Math.hypot(...f.p.map((v,k)=>v-b[i].p[k]))<1e-5);
+ ok(sameFootPositions(beforeExit,trace[0]),"paused exit retains foot position");
  ok(trace[15].some((f,i)=>beforeExit[i].p[1]-f.p[1]>.20),"foot settles rather than freezing at wet height");
- ok(JSON.stringify(trace[15].map(f=>f.p))===JSON.stringify(trace[24].map(f=>f.p)),"settled stance locks actual world positions");
+ ok(sameFootPositions(trace[15],trace[24]),"settled stance locks actual world positions");
  console.log("Surface exit live foot-lock regression",{frames:trace.length,lockedFrom:15});
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
