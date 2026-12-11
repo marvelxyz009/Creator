@@ -135,3 +135,23 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Vesper fitted muzzle cap',{caps,faces});
 }
+
+// Pure Mycel thigh sweep and Vesper ankle/forefoot skin must remain finite and
+// consistently wound at every shipping LOD without changing the articulated rig.
+{
+ let fixtures=0,parts=0,faces=0;
+ for(let f of [0,6])for(let seed of [73201,24491,99991])for(let lod of [.34,.48,.72,1])for(let form of [0,50,100])for(let stability of [0,50,100]){
+  const g=V.pure(seed,f);g.genes[1]=form;g.genes[3]=stability;const m=V.meshData(g,lod);
+  const legs=m.parts.filter(p=>m.groups[p.group].startsWith('leg')&&p.pigment?.kind==='skin');
+  assert.equal(legs.length,f===0?4:2);
+  for(let p of legs){assert(p.vertices.every(Number.isFinite));assert(p.joints?.length===3);
+   const v=p.vertices;for(let i=0;i<p.indices.length;i+=3){
+    const a=p.indices[i]*6,b=p.indices[i+1]*6,c=p.indices[i+2]*6;assert([a,b,c].every(k=>k>=0&&k+5<v.length));
+    const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2],u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2];
+    const nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;assert(Math.hypot(nx,ny,nz)>1e-10);
+    assert(nx*(v[a+3]+v[b+3]+v[c+3])+ny*(v[a+4]+v[b+4]+v[c+4])+nz*(v[a+5]+v[b+5]+v[c+5])>0);faces++;
+   }parts++;
+  }fixtures++;
+ }
+ console.log('Pure Mycel and Vesper limb sweep winding',{fixtures,parts,faces});
+}
