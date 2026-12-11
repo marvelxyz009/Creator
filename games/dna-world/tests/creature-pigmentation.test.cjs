@@ -27,3 +27,24 @@ for(let i=0;i<12;i++){let g=V.pure(99991+i,i,i%6);g.genes=g.genes.map((_,j)=>(i+
 const p={vertices:new Float32Array([0,0,0,0,1,0,1,0,0,0,1,0,0,0,1,0,1,0]),indices:new Uint32Array([0,1,2]),mat:{c:[.2,.4,.6],rough:.5,metal:0},group:0};
 const q=V.packGPU([p]);for(let i=0;i<3;i++)assert.deepEqual(Array.from(q.v.slice(i*17+6,i*17+9)),Array.from(new Float32Array(p.mat.c)));
 console.log('Creature pigmentation',counts);
+
+ // Nacre's surface-conforming dorsal armour: preserve a closed, nondegenerate
+ // manifold and consistent face/vertex normals at every supported detail level.
+ let scutesChecked=0,scuteFaces=0;
+ for(let lod of [.55,.8,1])for(let seed of [73201,99991]){
+  const g=V.pure(seed,1,1);if(seed===99991)g.genes=g.genes.map((_,i)=>i%2?100:0);
+  const m=V.meshData(g,lod),rows=Math.max(5,Math.round(12*lod)),cols=Math.max(4,Math.round(8*Math.sqrt(lod))),count=2*(rows+1)*(cols+1);
+  for(let p of m.parts.slice(1,10)){
+   assert.equal(p.vertices.length,count*6);assert.equal(p.indices.length,3*(4*rows*cols+4*(rows+cols)));assert.equal(p.group,0);assert.equal(p.pigment.kind,'shell');assert(p.vertices.every(Number.isFinite));
+   const edges=new Map();
+   for(let i=0;i<p.indices.length;i+=3){
+    const ids=Array.from(p.indices.slice(i,i+3));assert(ids.every(id=>id<count));assert.equal(new Set(ids).size,3);
+    for(let j=0;j<3;j++){let a=ids[j],b=ids[(j+1)%3],key=Math.min(a,b)+':'+Math.max(a,b),old=edges.get(key)||[0,0];old[0]++;old[1]+=a<b?1:-1;edges.set(key,old);}
+    let [a,b,c]=ids.map(id=>Array.from(p.vertices.slice(id*6,id*6+3))),u=b.map((x,j)=>x-a[j]),v=c.map((x,j)=>x-a[j]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    assert(Math.hypot(...n)>1e-10);scuteFaces++;
+    if(i<rows*cols*4*3){let avg=[0,0,0];for(let id of ids)for(let j=0;j<3;j++)avg[j]+=p.vertices[id*6+3+j];assert(n.reduce((s,x,j)=>s+x*avg[j],0)>=-1e-9);}
+   }
+   for(let [degree,winding] of edges.values()){assert.equal(degree,2);assert.equal(winding,0);}scutesChecked++;
+  }
+ }
+ console.log('Nacre dorsal scute topology',{scutesChecked,scuteFaces});
