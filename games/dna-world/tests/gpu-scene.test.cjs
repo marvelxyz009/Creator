@@ -50,6 +50,25 @@ function checkGPU(V,E,create){
  const distJaw=m=>Math.hypot(...m.jaw.map((v,i)=>v-m.head[i]));ok(open?.jaw?.every(Number.isFinite)&&Math.abs(distJaw(open)-distJaw(start))>.02,"bite changes jaw relative to head");
  E.step(biteWorld,{},Math.max(.02,qBite.wait+.01));ok(!biteWorld.p.castQueue,"real bite release");
  G.render(biteWorld,5.1,E,.1);let released=G.emitterDiagnostics().find(x=>x.id===-1);ok(released?.jaw?.every(Number.isFinite),"release socket finite");
+ // Ground stance must not leak into aquatic or airborne leg animation.
+ const gaitWorld=E.create(73201,0);gaitWorld.reviewStudio=true;gaitWorld.reviewHideWeapon=true;gaitWorld.enemies=[];
+ let contacts={ground:0,swim:0,flight:0},swimY=[],flightY=[];
+ for(let [mode,alt,water] of [["ground",0,false],["swim",-12,true],["flight",60,false]]){
+  Object.assign(gaitWorld.p,{altitude:alt,waterborne:water,moving:true,flightActive:mode==="flight"});
+  for(let i=0;i<36;i++){
+   const time=6+i/60+(mode==="ground"?0:mode==="swim"?1:2);
+   gaitWorld.p.motionTime=time;G.render(gaitWorld,time,E,time);
+   const feet=G.emitterDiagnostics().find(x=>x.id===-1)?.feet;
+   ok(feet?.length===4&&feet.every(f=>f.p.every(Number.isFinite)),"actual "+mode+" articulated feet");
+   contacts[mode]+=feet.filter(f=>f.stance).length;
+   if(mode!=="ground")ok(feet.every(f=>!f.stance),"no terrestrial stance in "+mode);
+   if(mode==="swim")swimY.push(feet[0].p[1]-alt/28);
+   if(mode==="flight")flightY.push(feet[0].p[1]-alt/28);
+  }
+ }
+ ok(contacts.ground>0&&contacts.swim===0&&contacts.flight===0,"only ground legs report stance");
+ ok(Math.max(...swimY)-Math.min(...swimY)>.03,"aquatic paddle is articulated");
+ ok(flightY.every(y=>Number.isFinite(y)),"airborne folded legs finite");
  G.stop();ok(!G.available(),"dispose");return {assertions:n,totals,first,after,draws,uploads};
 }
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')());console.log(checkGPU(V,E,require('../src/gpu-scene.js')));
