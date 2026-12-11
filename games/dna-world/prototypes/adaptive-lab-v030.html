@@ -295,7 +295,7 @@ function meshData(g,detail=1){
  const groups=['body',...Object.keys(rig).filter(k=>k!=='body')];for(let g of Object.keys(rig))if(rig[g].joints)groups.push(g+'$lower');
  const mode=frameInfo[family].locomotion,m=expression();let spine;meshLOD=detail;try{spine=compileSpine(groups,mode,m);}finally{meshLOD=1;}
  for(let key of Object.keys(rig)){let r=rig[key];if(r.softJoints&&!r.joints&&groups.length<48){r.joints=r.softJoints;groups.push(key+'$lower');}if(spine)r.spineBind=spineWeights(spine,r.pivot);}
- const parts=scene.map(o=>({vertices:o.vertices,indices:o.indices,group:Math.max(0,groups.indexOf(o.group)),mat:gpuMaterial(o.mat),...(o.group==='body'&&spine?{spine}:{}),...(rig[o.group]?.joints?{group2:groups.indexOf(o.group+'$lower'),joints:rig[o.group].joints}:{})}));
+ const parts=scene.map(o=>({vertices:o.vertices,indices:o.indices,group:Math.max(0,groups.indexOf(o.group)),mat:gpuMaterial(o.mat),...((o.mat===mat.skin||o.mat===mat.shell)?{pigment:{kind:o.mat===mat.shell?'shell':'skin',origin:rig[o.group]?.pivot||[0,0,0],accent:o.mat===mat.shell?mat.edge.c:mat.dark.c,phase:(seed%997)*.0063,strength:.45+genes[6]*.005}}:{}),...(o.group==='body'&&spine?{spine}:{}),...(rig[o.group]?.joints?{group2:groups.indexOf(o.group+'$lower'),joints:rig[o.group].joints}:{})}));
  const bodyScale=family===1?[1.10+(genes[1]-50)*.0015,.94,1]:[1,1,1],shape=shapeTransform(),factors=bodyScale.map((x,i)=>x*shape[i]);
  let socket;if(rig.arm1){socket={group:groups.indexOf('arm1$lower'),point:[...rig.arm1.joints[2]],kind:'grip'};}else{let q=sample(bodyPath,.43);socket={group:0,point:[q[0],q[1]+q[4]*.46,q[2]+q[3]*.98],kind:'harness'};}
  const bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};for(let o of scene){let p=rig[o.group]?.pivot||[0,0,0];for(let i=0;i<o.vertices.length;i+=6)for(let j=0;j<3;j++){let v=(o.vertices[i+j]+p[j])*factors[j];bounds.min[j]=Math.min(bounds.min[j],v);bounds.max[j]=Math.max(bounds.max[j],v);}}
@@ -303,10 +303,17 @@ function meshData(g,detail=1){
  return {parts,groups,rig:clone(rig),spine,factors,mode,hover:hovering(),socket:bindSpine(spine,socket),emitters,bounds,triangles,genes:[...genes],frameId:frameIds[family]};
 }
 
+// Low-frequency inherited pigmentation in rest coordinates. The local rig pivot
+// keeps markings continuous across adjacent meshes. Baked once per generated mesh;
+// smooth periodic polynomials avoid per-vertex allocations and trigonometry.
+function pigmentBand(x,y,z,phase){
+ let f=(z*.49-x*.22)%1;if(f<0)f+=1;let t=f<.5?f*2:(1-f)*2;
+ f=(x*.54+y*.25+z*.35+phase*.159+.09*t*t*(3-2*t))%1;if(f<0)f+=1;t=f<.5?f*2:(1-f)*2;return t*t*(3-2*t);
+}
 function packGPU(parts){
  const nv=parts.reduce((s,p)=>s+p.vertices.length/6,0),ni=parts.reduce((s,p)=>s+p.indices.length,0),v=new Float32Array(nv*17),idx=new Uint32Array(ni);let offset=0,j=0;
- for(let p of parts){const m=p.mat,c=m.c,em=m.emit||[0,0,0],glow=m.glow||0,joint=p.joints,raw=p.vertices,g1=p.group||0,g2=p.group2??g1;let ax=0,ay=0,az=0,bx=0,by=0,bz=0;if(joint){ax=joint[2][0]-joint[0][0];ay=joint[2][1]-joint[0][1];az=joint[2][2]-joint[0][2];let d=Math.hypot(ax,ay,az)||1;ax/=d;ay/=d;az/=d;[bx,by,bz]=joint[1];}
- for(let k=0;k<raw.length;k+=6){let z=(offset+k/6)*17;v[z]=raw[k];v[z+1]=raw[k+1];v[z+2]=raw[k+2];v[z+3]=raw[k+3];v[z+4]=raw[k+4];v[z+5]=raw[k+5];v[z+6]=c[0];v[z+7]=c[1];v[z+8]=c[2];v[z+9]=em[0]*glow;v[z+10]=em[1]*glow;v[z+11]=em[2]*glow;v[z+12]=m.rough??.5;v[z+13]=m.metal||0;if(p.spine){let [a,b,w]=spineWeights(p.spine,[raw[k],raw[k+1],raw[k+2]]);v[z+14]=a;v[z+15]=b;v[z+16]=w;}else{v[z+14]=g1;v[z+15]=g2;let weight=joint?Math.max(0,Math.min(1,.5+((raw[k]-bx)*ax+(raw[k+1]-by)*ay+(raw[k+2]-bz)*az)/.18)):0;v[z+16]=weight*weight*(3-2*weight);}}
+ for(let p of parts){const m=p.mat,c=m.c,em=m.emit||[0,0,0],glow=m.glow||0,joint=p.joints,raw=p.vertices,g1=p.group||0,g2=p.group2??g1,pig=p.pigment,origin=pig?.origin,accent=pig?.accent,shell=pig?.kind==='shell',strength=pig?.strength;let ax=0,ay=0,az=0,bx=0,by=0,bz=0;if(joint){ax=joint[2][0]-joint[0][0];ay=joint[2][1]-joint[0][1];az=joint[2][2]-joint[0][2];let d=Math.hypot(ax,ay,az)||1;ax/=d;ay/=d;az/=d;[bx,by,bz]=joint[1];}
+ for(let k=0;k<raw.length;k+=6){let z=(offset+k/6)*17;v[z]=raw[k];v[z+1]=raw[k+1];v[z+2]=raw[k+2];v[z+3]=raw[k+3];v[z+4]=raw[k+4];v[z+5]=raw[k+5];if(pig){let band=pigmentBand(raw[k]+origin[0],raw[k+1]+origin[1],raw[k+2]+origin[2],pig.phase),amount=strength*(shell?.10+.24*band:.06+.16*band),tone=1-(shell?.16:.09)*strength*band;v[z+6]=(c[0]+(accent[0]-c[0])*amount)*tone;v[z+7]=(c[1]+(accent[1]-c[1])*amount)*tone;v[z+8]=(c[2]+(accent[2]-c[2])*amount)*tone;}else{v[z+6]=c[0];v[z+7]=c[1];v[z+8]=c[2];}v[z+9]=em[0]*glow;v[z+10]=em[1]*glow;v[z+11]=em[2]*glow;v[z+12]=m.rough??.5;v[z+13]=m.metal||0;if(p.spine){let [a,b,w]=spineWeights(p.spine,[raw[k],raw[k+1],raw[k+2]]);v[z+14]=a;v[z+15]=b;v[z+16]=w;}else{v[z+14]=g1;v[z+15]=g2;let weight=joint?Math.max(0,Math.min(1,.5+((raw[k]-bx)*ax+(raw[k+1]-by)*ay+(raw[k+2]-bz)*az)/.18)):0;v[z+16]=weight*weight*(3-2*weight);}}
  for(let n of p.indices)idx[j++]=offset+n;offset+=raw.length/6;
  }return {v,idx};
 }
