@@ -48,3 +48,21 @@ console.log('Creature pigmentation',counts);
   }
  }
  console.log('Nacre dorsal scute topology',{scutesChecked,scuteFaces});
+
+ // Vesper inlay: each decorated vertex must sit on its actual plate face
+ // after removing the intentional 0.002 normal offset.
+ {
+ const v=(a,k)=>Array.from(a.slice(k,k+3)),sub=(a,b)=>a.map((x,i)=>x-b[i]),add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a);
+ function segment(p,a,b){let d=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),d)/(dot(d,d)||1)));return len(sub(p,add(a,mul(d,t))));}
+ function triangle(p,a,b,c){let u=sub(b,a),w=sub(c,a),q=sub(p,a),uu=dot(u,u),uw=dot(u,w),ww=dot(w,w),qu=dot(q,u),qw=dot(q,w),den=uu*ww-uw*uw;if(den>1e-18){let x=(ww*qu-uw*qw)/den,y=(uu*qw-uw*qu)/den;if(x>=0&&y>=0&&x+y<=1)return len(sub(q,add(mul(u,x),mul(w,y))));}return Math.min(segment(p,a,b),segment(p,b,c),segment(p,c,a));}
+ let inlays=0,faces=0,vertices=0;
+ for(let lod of [.34,.48,.72,1])for(let form of [0,50,100])for(let stability of [0,50,100]){
+  const g=V.pure(73201,0);g.genes[1]=form;g.genes[3]=stability;const m=V.meshData(g,lod);
+  for(let i of [2,4,6,8,10]){const plate=m.parts[i-1],seam=m.parts[i];assert(seam.indices.length>0);assert.equal(seam.group,plate.group);assert.deepEqual(seam.spine,plate.spine);const ts=[];
+   for(let j=0;j<plate.indices.length;j+=3)ts.push([0,1,2].map(k=>v(plate.vertices,plate.indices[j+k]*6)));
+   for(let j=0;j<seam.vertices.length;j+=6){let p=sub(v(seam.vertices,j),mul(v(seam.vertices,j+3),.002)),best=Infinity;for(let t of ts){if(t.some(q=>Math.abs(q[0]-p[0])>.3))continue;best=Math.min(best,triangle(p,...t));if(best<1e-7)break;}assert(best<2e-6);vertices++;}
+   for(let j=0;j<seam.indices.length;j+=3){let ids=[0,1,2].map(k=>seam.indices[j+k]*6),[a,b,c]=ids.map(k=>v(seam.vertices,k)),n=ids.map(k=>v(seam.vertices,k+3)).reduce(add),z=cross(sub(b,a),sub(c,a));assert(len(z)>1e-10);assert(dot(z,n)>0);faces++;}inlays++;
+  }
+ }
+ console.log('Vesper fitted dorsal inlay',{inlays,faces,vertices});
+ }
