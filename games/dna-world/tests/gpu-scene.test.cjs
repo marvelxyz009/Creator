@@ -16,6 +16,21 @@ function checkGPU(V,E,create){
  ok(vertices.every((v,i)=>i%7===6||Object.is(v,original[i])),"marker positions and color unchanged");
  const unprojected=original.slice();create.fadeMarkerVertices(unprojected,7,null,()=>{throw Error("no projection without rect")});
  ok(unprojected.every((v,i)=>Object.is(v,original[i])),"studio/no-body path skips projection");
+ // Conservative perspective projection of both bones influencing each actual packed vertex.
+ for(let frame=0;frame<12;frame++){
+  const d=V.meshData(V.pure(73201+frame,frame,frame%6),.72),packed=V.packGPU(d.parts).v,bounds=create.boneMarkerBounds(packed,d.groups.length);
+  const shift=(i,p)=>[p[0]+Math.sin(i)*.8,p[1]+Math.cos(i)*.6,p[2]+(i%3)*.1];
+  const perspective=p=>({x:p[0]/(12+p[2]),y:p[1]/(12+p[2])});
+  const b=create.projectMarkerBounds(bounds,(i,p)=>perspective(shift(i,p)));
+  ok(b&&[b.left,b.right,b.top,b.bottom].every(Number.isFinite),"finite articulated marker bounds");
+  let enclosed=true;for(let i=0;i<packed.length;i+=17){
+   const p=Array.from(packed.subarray(i,i+3)),a=shift(Math.round(packed[i+14]),p),w=packed[i+16],c=shift(Math.round(packed[i+15]),p);
+   const q=perspective(w>.0001?a.map((x,k)=>x*(1-w)+c[k]*w):a);
+   if(q.x<b.left-1e-6||q.x>b.right+1e-6||q.y<b.top-1e-6||q.y>b.bottom+1e-6){enclosed=false;break;}
+  }
+  ok(enclosed,"articulated bounds enclose all weighted mesh vertices for frame "+frame);
+ }
+ ok(create.projectMarkerBounds([],()=>null)===null&&create.projectMarkerBounds([{min:[0,0,0],max:[1,1,1]}],()=>null)===null,"empty/near-plane bounds fallback");
  const atlas=create.makeSurfaceAtlas;
  for(const size of [64,128,256]){let a=atlas(size),b=atlas(size);ok(a instanceof Uint8Array&&a.length===size*size*4,"surface atlas dimensions");ok(a.every((v,i)=>v===b[i]),"surface atlas deterministic");for(let c=0;c<4;c++){let min=255,max=0,total=0,edge=0,inner=0,count=0;for(let y=0;y<size;y++)for(let x=0;x<size;x++){let k=(y*size+x)*4+c,z=a[k];min=Math.min(min,z);max=Math.max(max,z);total+=z;if(x<size-1){inner+=Math.abs(z-a[k+4]);count++;}else edge+=Math.abs(z-a[y*size*4+c]);if(y<size-1){inner+=Math.abs(z-a[k+size*4]);count++;}else edge+=Math.abs(z-a[x*4+c]);}ok(min>0&&max<255&&max-min>70&&total/size**2>125&&total/size**2<180,"surface channel range and exposure");if(c===1||c===3)ok(edge/(2*size)<=inner/count*1.15,"shell and soil tile boundary");}}
  // A reference-parallel bend must not flip the sweep ring by 180 degrees.
@@ -173,6 +188,7 @@ function checkGPU(V,E,create){
  let workerCalls=0,worker={postMessage(task){workerCalls++;let data=V.meshData(task.g,task.detail);data.packed=V.packGPU(data.parts);delete data.parts;this.onmessage({data:{key:task.key,data,ms:12}});},terminate(){}};
  const G=create(canvas,V,{adaptive:false,workerFactory:()=>worker}),w=E.create(73201,3);
  ok(G&&G.mode()==="Action","default camera");for(let i=0;i<40;i++)G.render(w,i/60+1,E);let first=G.stats();ok(first.models>0&&first.pending===0&&first.worker&&workerCalls===first.builds,"worker upload path");ok(first.draws>0&&shaderCount===12&&first.bloom&&first.shadows,"render passes");ok(first.shadowRenders===20&&first.terrainChunks>0&&first.sceneryChunks===16&&first.terrainDrawn<=first.terrainChunks+1&&first.sampleCount===40,"culling and half-rate shadows");
+ const animatedRect=G.bodyRect();ok(animatedRect&&animatedRect.right>animatedRect.left&&animatedRect.bottom>animatedRect.top,"actual renderer articulated body rectangle");
  let a=G.aim(480,320),q=G.project([a.x/28,0,a.y/28]);ok(q&&Math.abs(q.x-480)<1&&Math.abs(q.y-320)<1,"camera ray roundtrip");
  let vec=G.moveVector(1,0);ok(Math.abs(Math.hypot(vec.x,vec.y)-1)<.001,"camera-relative movement");ok(G.changeCamera()==="Tactical"&&G.changeCamera()==="Close"&&G.changeCamera()==="Action","camera modes");G.orbit(60,-12);G.zoom(-100);
  for(let i=0;i<4;i++){E.switchWeapon(w,i);w.p.attack=0;E.strike(w,w.p.x+100,w.p.y);G.render(w,2+i/60,E);}ok(G.stats().draws>0,"four weapon draw paths");G.setQualityProfile(0);G.render(w,2.1,E);ok(!G.stats().bloom&&!G.stats().shadows&&G.stats().shader==="vertex-lit","performance bypass and fast shader");G.setQualityProfile(2);G.render(w,2.2,E);ok(G.stats().bloom&&G.stats().shadows&&G.stats().profile==="High","high pass restore");
