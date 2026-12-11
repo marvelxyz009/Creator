@@ -189,3 +189,17 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Extended branch leaf winding',{fixtures,leaves,faces});
 }
+
+// Pure upright lower torso armor: closed, surface-aligned scutes with paired inlays.
+{
+ let fixtures=0,plates=0,seams=0,faces=0;
+ function check(p,limit){const v=p.vertices;assert(v.every(Number.isFinite));assert(p.indices.length>0);for(let i=0;i<p.indices.length;i+=3){const a=p.indices[i]*6,b=p.indices[i+1]*6,c=p.indices[i+2]*6;assert([a,b,c].every(k=>k>=0&&k+5<v.length));const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2],u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2],nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;assert(Math.hypot(nx,ny,nz)>1e-10);if(i/3<limit)assert(nx*(v[a+3]+v[b+3]+v[c+3])+ny*(v[a+4]+v[b+4]+v[c+4])+nz*(v[a+5]+v[b+5]+v[c+5])>0);faces++;}}
+ for(let f of [3,7])for(let seed of [73201,24491,99991])for(let lod of [.34,.48,.72,1])for(let form of [0,50,100])for(let st of [0,50,100]){
+  const g=V.pure(seed,f);g.genes[1]=form;g.genes[3]=st;g.genes[5]=st===0?42:43;const m=V.meshData(g,lod),shell=Math.max(0,Math.min(1,V.morph(g).shell+(st-50)*.003)),n=Math.round(6+(3-6)*shell),rows=lod<.4?3:Math.max(5,Math.round(12*lod)),cols=lod<.4?4:Math.max(4,Math.round(8*Math.sqrt(lod)));let found=0;
+  for(let j=0;j<m.parts.length;j++){const p=m.parts[j];if(p.group!==0||p.pigment?.kind!=='shell'||p.vertices.length/6!==2*(rows+1)*(cols+1)||p.indices.length/3!==4*rows*cols+4*(rows+cols))continue;
+   check(p,4*rows*cols);const edges=new Map();for(let i=0;i<p.indices.length;i+=3)for(let k=0;k<3;k++){const a=p.indices[i+k],b=p.indices[i+(k+1)%3],id=Math.min(a,b)+':'+Math.max(a,b),e=edges.get(id)||[0,0];e[0]++;e[1]+=a<b?1:-1;edges.set(id,e);}assert([...edges.values()].every(([n,s])=>n===2&&s===0));
+   for(let k=1;k<=(g.genes[5]>42?2:1);k++){const q=m.parts[j+k];assert.equal(q.group,0);assert(!q.pigment);check(q,Infinity);seams++;}found++;plates++;
+  }assert.equal(found,2*Math.max(0,n-2));fixtures++;
+ }
+ console.log('Upright lower scute and fitted seam winding',{fixtures,plates,seams,faces});
+}
