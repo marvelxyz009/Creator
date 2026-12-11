@@ -189,6 +189,15 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   await ip.goto(url);await ip.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
   await ip.locator("#begin").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
   if(renderer==="2d"&&await ip.evaluate(()=>dnaWorldDiagnostics.renderer())!=="2d")await ip.locator("#viewBtn").click();
+  // Autosave runs during play; normal feedback must not move adjacent actions.
+  const stableRail=await ip.evaluate(()=>{
+    const save=document.getElementById("save"),target=document.getElementById("infinityMenu"),previous=save.textContent;
+    try{
+      const sample=text=>{save.textContent=text;const r=target.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,saveWidth:save.getBoundingClientRect().width};};
+      return {normal:sample("Save"),saved:sample("Saved")};
+    }finally{save.textContent=previous;}
+  });
+  if(JSON.stringify(stableRail.normal)!==JSON.stringify(stableRail.saved))throw Error("autosave moves action rail "+JSON.stringify(stableRail));
   await ip.locator("#infinityMenu").click();
   await ip.locator("#infinitySeed").fill("4294967295");await ip.locator("#infinityBegin").click();
   await ip.waitForFunction(()=>dnaWorldDiagnostics.state()?.infinity?.stage===1&&dnaWorldDiagnostics.mode()==="playing");
