@@ -4,6 +4,18 @@ new Function('document','performance','globalThis',fs.readFileSync(path.join(__d
 function checkGPU(V,E,create){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++};const marker=create.markerReadability;
  for(const span of [2,4,6,9]){let last=0;for(const d of [0,10,25,50,100,200,400]){const value=marker(d,span);ok(value>=last&&value>=.28&&value<=1&&marker(d,span,true)>=value,"ambient marker visibility monotonic");last=value;}ok(marker(0,span,true)===.62&&marker(400,span)===1,"objective minimum contrast and distant restoration");}
+ const rect={left:100,right:200,top:50,bottom:150},screen=create.markerScreenWeight;
+ ok(screen(rect,{x:150,y:100})===.45&&screen(rect,{x:100,y:50})===.45,"marker fades over player body");
+ ok(screen(rect,{x:215,y:100})===1&&screen(rect,{x:500,y:500})===1,"marker recovers outside margin");
+ ok(screen(null,{x:150,y:100})===1&&screen(rect,null)===1&&screen({...rect,right:100},{x:150,y:100})===1,"missing or invalid projection leaves marker readable");
+ let screenLast=0;for(let d=0;d<=20;d++){const v=screen(rect,{x:200+d,y:100});ok(v>=screenLast&&v>=.45&&v<=1,"continuous screen marker fade");screenLast=v;}
+ const vertices=[150,100,1,1,.2,.3,.8,150,100,1,1,.2,.3,.8,215,100,1,1,.2,.3,.8,NaN,100,1,1,.2,.3,.8],original=vertices.slice();
+ create.fadeMarkerVertices(vertices,7,rect,([x,y])=>({x,y}));
+ ok(vertices.slice(0,7).every((v,i)=>Object.is(v,original[i])),"combat prefix remains unchanged");
+ ok(Math.abs(vertices[13]-.36)<1e-10&&vertices[20]===.8&&vertices[27]===.8,"only overlapping decorative vertex alpha changes");
+ ok(vertices.every((v,i)=>i%7===6||Object.is(v,original[i])),"marker positions and color unchanged");
+ const unprojected=original.slice();create.fadeMarkerVertices(unprojected,7,null,()=>{throw Error("no projection without rect")});
+ ok(unprojected.every((v,i)=>Object.is(v,original[i])),"studio/no-body path skips projection");
  const atlas=create.makeSurfaceAtlas;
  for(const size of [64,128,256]){let a=atlas(size),b=atlas(size);ok(a instanceof Uint8Array&&a.length===size*size*4,"surface atlas dimensions");ok(a.every((v,i)=>v===b[i]),"surface atlas deterministic");for(let c=0;c<4;c++){let min=255,max=0,total=0,edge=0,inner=0,count=0;for(let y=0;y<size;y++)for(let x=0;x<size;x++){let k=(y*size+x)*4+c,z=a[k];min=Math.min(min,z);max=Math.max(max,z);total+=z;if(x<size-1){inner+=Math.abs(z-a[k+4]);count++;}else edge+=Math.abs(z-a[y*size*4+c]);if(y<size-1){inner+=Math.abs(z-a[k+size*4]);count++;}else edge+=Math.abs(z-a[x*4+c]);}ok(min>0&&max<255&&max-min>70&&total/size**2>125&&total/size**2<180,"surface channel range and exposure");if(c===1||c===3)ok(edge/(2*size)<=inner/count*1.15,"shell and soil tile boundary");}}
  // A reference-parallel bend must not flip the sweep ring by 180 degrees.
