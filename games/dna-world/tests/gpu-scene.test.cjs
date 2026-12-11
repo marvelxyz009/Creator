@@ -357,6 +357,29 @@ function checkGPU(V,E,create){
   for(let i=1;i<=12;i++){scene.render(world,t+i/60,E,t);ok(sameFootPositions(reentry,feet()),"fresh anchor stable on paused reentry");}
   scene.stop();
  }
+ // Accepting a mutation on the same actor must discard anchors of the old anatomy.
+ for(const [frame,donor] of [[7,0],[7,7],[0,0],[0,7]]){
+  const scene=create(canvas,V,{adaptive:false}),reference=create(canvas,V,{adaptive:false}),world=E.create(73201,frame),refWorld=E.create(73201,donor);
+  for(const w of [world,refWorld]){w.reviewHideWeapon=true;w.enemies=[];Object.assign(w.p,{altitude:0,waterborne:false,moving:true,motionTime:2,dir:0});}
+  world.p.genome=V.pure(73201,frame,0);
+  refWorld.p.genome=V.combine(world.p.genome,V.pure(73202,donor,2),.36);
+  for(let i=0;i<180;i++){let t=1+i/60;scene.render(world,t,E,t);reference.render(refWorld,t,E,t);}
+  world.pending={id:12345,genome:refWorld.p.genome};
+  ok(E.decide(world,true),"accept actual mutation on existing actor");
+  refWorld.p.injury={...world.p.injury};
+  const t=1+179/60;
+  for(let i=0;i<5;i++)scene.render(world,1+(180+i)/60,E,t);
+  refWorld.reviewStudio=true;reference.render(refWorld,4.1,E,t);
+  const feet=()=>scene.emitterDiagnostics().find(x=>x.id===-1).feet;
+  const expected=reference.emitterDiagnostics().find(x=>x.id===-1).feet;
+  ok(expected.length>0&&sameFootPositions(feet(),expected),"new morphology uses its own nominal foot anchors");
+  const initial=feet();
+  world.p.genome=JSON.parse(JSON.stringify(world.p.genome));
+  scene.render(world,4.2,E,t);
+  ok(sameFootPositions(initial,feet()),"equivalent genome preserves anchors");
+  for(let i=0;i<5;i++){scene.render(world,4.3+i/60,E,t);ok(sameFootPositions(initial,feet()),"mutation anchors stable during pause");}
+  scene.stop();reference.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
