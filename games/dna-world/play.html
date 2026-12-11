@@ -234,26 +234,31 @@ function dorsalScute(surface,t0,t1,width,height,keel=.58){
 }
 // Vesper's dorsal inlay follows the actual plate triangles, including at low LOD.
 // Clip each triangle in ring coordinates rather than interpolating a floating tube.
-function dorsalInlay(surface){
- const {vertices,seg,sides}=surface,first=Math.max(1,Math.round(seg*.20)),last=Math.min(seg-1,Math.round(seg*.80));
- const center=((dorsalAngle(surface,.5)/(2*pi))%1+1)%1*sides,half=.11*sides/(2*pi),out=[],idx=[];
+function sideSurfaceAngle(surface,t,direction){
+ const {vertices,seg,sides}=surface,r=clamp(t,0,1)*seg,k=Math.min(seg-1,Math.floor(r)),v=r-k;let x=0,y=0;
+ for(let j=0;j<sides;j++){let a=2*pi*j/sides,p=(k*sides+j)*6,q=((k+1)*sides+j)*6,h=0;for(let axis=0;axis<3;axis++)h+=mix(vertices[p+axis],vertices[q+axis],v)*direction[axis];x+=h*Math.cos(a);y+=h*Math.sin(a);}
+ return Math.hypot(x,y)>1e-7?Math.atan2(y,x):dorsalAngle(surface,t);
+}
+function dorsalInlay(surface,options={}){
+ const {vertices,seg,sides}=surface,start=options.start??.20,end=options.end??.80,first=Math.max(1,Math.min(seg-2,Math.round(seg*start))),last=Math.max(first+1,Math.min(seg-1,Math.round(seg*end)));
+ const angle=options.direction?sideSurfaceAngle(surface,(start+end)*.5,options.direction)+(options.bias||0):dorsalAngle(surface,.5),center=((angle/(2*pi))%1+1)%1*sides,half=(options.half??.11)*sides/(2*pi),out=[],idx=[];
  function clip(poly,bound,greater){const result=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=greater?a.u>=bound:a.u<=bound,ib=greater?b.u>=bound:b.u<=bound;if(ia)result.push(a);if(ia!==ib){let t=(bound-a.u)/(b.u-a.u);result.push({u:bound,v:a.v.map((x,k)=>mix(x,b.v[k],t))});}}return result;}
  function point(row,side,u){const k=(row*sides+((side%sides)+sides)%sides)*6;return {u,v:Array.from(vertices.subarray(k,k+6))};}
- function emit(tri){const poly=clip(clip(tri,center-half,true),center+half,false);if(poly.length<3)return;const a=poly[0];for(let i=1;i+1<poly.length;i++){const b=poly[i],c=poly[i+1];if(len(cross(sub(b.v.slice(0,3),a.v.slice(0,3)),sub(c.v.slice(0,3),a.v.slice(0,3))))<1e-10)continue;for(const p of [a,b,c]){const n=norm(p.v.slice(3,6)),q=add(p.v.slice(0,3),mul(n,.002));idx.push(out.length/6);out.push(...q,...n);}}}
+ function emit(tri){const poly=clip(clip(tri,center-half,true),center+half,false);if(poly.length<3)return;const a=poly[0];for(let i=1;i+1<poly.length;i++){const b=poly[i],c=poly[i+1];if(len(cross(sub(b.v.slice(0,3),a.v.slice(0,3)),sub(c.v.slice(0,3),a.v.slice(0,3))))<1e-10)continue;const vertices=[a,b,c].map(p=>{const n=norm(p.v.slice(3,6)),q=add(p.v.slice(0,3),mul(n,.002));return {q,n};});const face=cross(sub(vertices[1].q,vertices[0].q),sub(vertices[2].q,vertices[0].q));if(len(face)<1e-10)continue;if(dot(face,add(add(vertices[0].n,vertices[1].n),vertices[2].n))<0)[vertices[1],vertices[2]]=[vertices[2],vertices[1]];for(const {q,n} of vertices){idx.push(out.length/6);out.push(...q,...n);}}}
  for(let j=first;j<last;j++)for(let k=Math.floor(center-half);k<Math.ceil(center+half);k++){const a=point(j,k,k),b=point(j,k+1,k+1),c=point(j+1,k,k),d=point(j+1,k+1,k+1);emit([a,b,c]);emit([b,d,c]);}
- return mesh(out,idx,mat.edge,'body');
+ return mesh(out,idx,mat[options.material||'edge'],'body');
 }
 function buildVesper(){let f=(genes[1]-50)/100,st=genes[3]/100,mu=genes[4]/100,re=genes[5]/100,me=genes[6]/100;let h=.04+f*.19,w=.9+st*.18;
 // Continuous torso, neck and head silhouette.
 bodyPath=[P(-1.28,1.18+h,0,.02),P(-1.01,1.25+h,0,.23*w,.28),P(-.61,1.35+h,0,.34*w,.32),P(-.13,1.34+h,0,.32*w,.29),P(.36,1.45+h,0,.43*w,.39),P(.72,1.60+h,0,.34*w,.40),P(.99,1.86+h,0,.22,.26),P(1.29,1.96+h,0,.25,.25),P(1.58,1.89+h,0,.19,.17),P(1.92,1.80+h,0,.13,.12),P(2.02,1.80+h,0,.025)];anatomy={hip:[.12,.48],dorsal:[.13,.59],head:[.64,.98],tailPivot:[-1.10,1.27+h,0],tailIncluded:false};tube(bodyPath,'skin','body',{sides:32,seg:78,ridge:.045});
 // Overlapping fitted dorsal armour, rib-shaped underside and central crown.
 for(let j=0;j<(isHybrid()?0:5);j++){let x=-.95+j*.31,y=1.52+h+.05*j,ww=(.25+.035*j)*w;let dorsal=plate([x-.28,y-.09,0],[x-.05,y+.10+st*.07,0],[x+.10,y+.12+st*.07,0],[x+.31,y-.03,0],ww,.10+st*.07,'shell','body',[0,0,1],true);dorsalInlay(dorsal.surface)}
-for(let s of [-1,1]){for(let j=0;j<3;j++){let x=-.65+j*.38,z=s*(.30+.033*j)*w;plate([x-.22,1.46+h,z*.82],[x,1.40+h,z],[x+.07,1.22+h,z*1.07],[x-.11,1.06+h,z*.68],.095+st*.03,.085,'shell','body',[1,0,0]);if(re>.30)line([[x-.20,1.49+h,z*.89],[x-.03,1.42+h,z*1.18],[x-.05,1.20+h,z*1.12]],.010+re*.01,'light')}
-plate([.23,1.53+h,s*.26],[.48,1.69+h,s*.35],[.69,1.48+h,s*.42],[.48,1.16+h,s*.38],.22+st*.05,.10,'shell','body',[1,0,0]);line([[.21,1.49+h,s*.39],[.43,1.54+h,s*.48],[.60,1.40+h,s*.49]],.018,'light');
+for(let s of [-1,1]){const pure=!isHybrid(),ribSurfaces=[];for(let j=0;j<3;j++){let x=-.65+j*.38,z=s*(.30+.033*j)*w,rib=plate([x-.22,1.46+h,z*.82],[x,1.40+h,z],[x+.07,1.22+h,z*1.07],[x-.11,1.06+h,z*.68],.095+st*.03,.085,'shell','body',[1,0,0],pure);if(pure)ribSurfaces.push(rib.surface);if(re>.30){if(pure)dorsalInlay(rib.surface,{direction:[0,0,s],bias:s*.24,half:.065+re*.025,material:'light'});else line([[x-.20,1.49+h,z*.89],[x-.03,1.42+h,z*1.18],[x-.05,1.20+h,z*1.12]],.010+re*.01,'light')}}
+const shoulder=plate([.23,1.53+h,s*.26],[.48,1.69+h,s*.35],[.69,1.48+h,s*.42],[.48,1.16+h,s*.38],.22+st*.05,.10,'shell','body',[1,0,0],pure);if(pure)dorsalInlay(shoulder.surface,{direction:[0,0,s],bias:s*.30,half:.085,material:'light'});else line([[.21,1.49+h,s*.39],[.43,1.54+h,s*.48],[.60,1.40+h,s*.49]],.018,'light');
 plate([.79,1.61+h,s*.12],[1.05,1.82+h,s*.22],[1.20,1.99+h,s*.22],[1.39,2.08+h,s*.12],.12,.085,'shell','body',[0,0,1]);
 // Fine seam accent and a second smaller organic ridge on the shoulder plate.
-line([[.24,1.55+h,s*.39],[.43,1.66+h,s*.48],[.57,1.55+h,s*.51],[.53,1.32+h,s*.47]],.009,'edge');
-if(me>.33){for(let k=0;k<2;k++){let x=-.53+k*.35;line([[x-.12,1.49+h,s*(.35+k*.035)*w],[x-.04,1.45+h,s*(.40+k*.04)*w],[x+.01,1.38+h,s*(.41+k*.04)*w]],.008,'edge');}}
+if(pure)dorsalInlay(shoulder.surface,{direction:[0,0,s],bias:-s*.30,half:.055});else line([[.24,1.55+h,s*.39],[.43,1.66+h,s*.48],[.57,1.55+h,s*.51],[.53,1.32+h,s*.47]],.009,'edge');
+if(me>.33){for(let k=0;k<2;k++){let x=-.53+k*.35;if(pure)dorsalInlay(ribSurfaces[k],{direction:[0,0,s],bias:-s*.26,half:.055});else line([[x-.12,1.49+h,s*(.35+k*.035)*w],[x-.04,1.45+h,s*(.40+k*.04)*w],[x+.01,1.38+h,s*(.41+k*.04)*w]],.008,'edge');}}
 // facial cheek blade / brow / jawline.
 plate([1.04,1.96+h,s*.17],[1.27,2.05+h,s*.25],[1.51,1.95+h,s*.23],[1.78,1.86+h,s*.15],.075,.10,'shell');eye(1.49,1.99+h,s*.294,.88);line([[1.39,1.81+h,s*.23],[1.65,1.76+h,s*.19],[1.87,1.78+h,s*.12]],.014,'edge');
 horn([[1.19,2.10+h,s*.16],[1.07,2.30+h,s*.25],[.76,2.46+h+mu*.22,s*(.32+mu*.17)],[.44-mu*.19,2.50+h+mu*.25,s*(.41+mu*.17)]],.115);if(mu>.45)horn([[.95,2.33+h,s*.28],[.98,2.49+h,s*.40],[.85,2.64+h,s*.48]],.058);horn([[1.07,1.91+h,s*.24],[.88,2.02+h,s*.39],[.69,2.12+h,s*.47]],.068);
@@ -267,7 +272,7 @@ for(let k=-1;k<=1;k++){let zz=s*.10+k*.068;plate([.04,-y+.14,zz],[.14,-y+.10,zz]
 // Tapered tail with matching plates and a light blade tip.
 if(!isHybrid()){rig.tail={pivot:[-1.10,1.27+h,0]};let tl=1.02+f*.40+mu*.23;rig.tail.softJoints=[[.10,0,0],[-.65,-.17,.12],[-tl-.44,.32,.50]];tube([P(.10,0,0,.15),P(-.27,-.04,.06,.13),P(-.65,-.17,.12,.10),P(-tl,-.05,.26,.068),P(-tl-.31,.20,.43,.040),P(-tl-.44,.32,.50,.003)],'skin','tail',{seg:48});for(let i=0;i<4;i++){let x=-.2-i*.25;plate([x+.13,.10-i*.02,.04+i*.045],[x,.11-i*.02,.06+i*.045],[x-.08,.06-i*.025,.08+i*.04],[x-.21,-.04-i*.01,.10+i*.045],.095-i*.014,.045,'shell','tail')}
 plate([-tl+.10,-.04,.26],[-tl-.10,.16,.37],[-tl-.28,.31,.49],[-tl-.46,.44,.58],.10+mu*.08,.037,'shell','tail');line([[-tl,-.01,.27],[-tl-.12,.13,.38],[-tl-.40,.36,.54]],.012,'light','tail');}
-if(re>.52){for(let s of [-1,1])line([[.12,1.58+h,s*.41],[-.30,1.72+h,s*.38],[-.62,1.50+h,s*.30]],.013,'light')}
+if(re>.52){for(let s of [-1,1]){if(!isHybrid())dorsalInlay(torsoSurface,{direction:[0,.8,s],start:.22,end:.42,half:.055,material:'light'});else line([[.12,1.58+h,s*.41],[-.30,1.72+h,s*.38],[-.62,1.50+h,s*.30]],.013,'light')}}
 }
 function buildNacre(){let f=(genes[1]-50)/100,st=genes[3]/100,mu=genes[4]/100,re=genes[5]/100;let Pts=[P(-2.38-f*.4,.58,-.67,.002),P(-2.05,.58,-.77,.055,.07),P(-1.62,.73,-.56,.13,.13),P(-1.15,1.00,-.21,.22,.23),P(-.68,1.28,.13,.28,.27),P(-.15,1.57,.27,.32,.31),P(.35,1.70,.15,.29,.32),P(.68,1.98,.03,.23,.27),P(1.10,2.10,0,.30,.29),P(1.46,2.04,0,.23,.22),P(1.80,1.95,0,.11,.105),P(1.95,1.95,0,.015)];bodyPath=Pts;anatomy={hip:[.37,.63],dorsal:[.18,.64],head:[.73,.98],tailPivot:null,tailIncluded:true};tube(Pts,'skin','body',{sides:32,seg:96,ridge:.06});
 for(let i=1;i<(isHybrid()?1:10);i++){dorsalScute(torsoSurface,Math.max(.10,(i-.45)/12),(i+.95)/12,.72+st*.18,.065+st*.045,.38);}
