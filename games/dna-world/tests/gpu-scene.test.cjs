@@ -78,6 +78,20 @@ function checkGPU(V,E,create){
  }
  const emptyBounds=create.terrainChunkBounds([]);
  ok(emptyBounds.radius===0&&emptyBounds.center.every(v=>v===0),"empty terrain bounds fallback");
+ // Seeded cover silhouettes vary without touching placement or simulation.
+ const forms=[];
+ for(const seed of [0,42,73201,4294967295])for(let i=0;i<12;i++){
+  const x=1.25+i*2.1,z=2.25+(i%5)*3.4,f=create.terrainForm(seed,x,z);
+  ok(JSON.stringify(f)===JSON.stringify(create.terrainForm(seed,x,z)),"terrain form repeatable");
+  ok(f.turn>=0&&f.turn<Math.PI*2&&f.aspect>=.64&&f.aspect<=1&&f.height>=.84&&f.height<=1.16&&f.lean>=.08&&f.lean<=.35&&f.spread>=.8&&f.spread<=1&&Math.abs(f.twist)<=.45,"terrain form bounds");
+  forms.push(JSON.stringify(f));
+ }
+ ok(new Set(forms).size===forms.length,"distinct terrain form samples");
+ const base=[1,.18,3],mid=[.9,1.8,2.8],top=[1.3,3,3.3];
+ for(const [t,p] of [[0,base],[.31,[.95,.99,2.9]],[.62,mid],[.81,[1.1,2.4,3.05]],[1,top]]){
+  const q=create.terrainTrunkPoint(base,mid,top,t);
+  ok(Math.hypot(...q.map((v,i)=>v-p[i]))<1e-8,"branch root on actual trunk segment");
+ }
  // A frozen death pose is exactly invariant, including IEEE signed zero.
  for(const kind of ["wing1","fin0_1","tail","tentacle2"])for(const side of [-1,1])for(const health of [0,50,100]){
   const actor={moving:true,dead:true,deathAge:1,altitude:30,flightActive:true,injury:{appendages:health,axial:health}};
@@ -126,6 +140,13 @@ function checkGPU(V,E,create){
  ok(contacts.ground>0&&contacts.swim===0&&contacts.flight===0,"only ground legs report stance");
  ok(Math.max(...swimY)-Math.min(...swimY)>.03,"aquatic paddle is articulated");
  ok(flightY.every(y=>Number.isFinite(y)),"airborne folded legs finite");
+ // Exercise all region terrain generators, not just the default Lumen.
+ for(const region of ["lumen","glasswater","stilldunes"]){
+  const world=E.create(73201,0,"adaptive",region);
+  G.render(world,10,E,0);
+  const stats=G.stats();
+  ok(world.region.id===region&&stats.terrainChunks>0&&stats.sceneryChunks===16&&stats.draws>0,"terrain scene "+region);
+ }
  G.stop();ok(!G.available(),"dispose");return {assertions:n,totals,first,after,draws,uploads};
 }
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')());console.log(checkGPU(V,E,require('../src/gpu-scene.js')));
