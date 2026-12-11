@@ -310,8 +310,8 @@ function meshData(g,detail=1){
 // keeps markings continuous across adjacent meshes. Baked once per generated mesh;
 // smooth periodic polynomials avoid per-vertex allocations and trigonometry.
 function pigmentBand(x,y,z,phase){
- let f=(z*.49-x*.22)%1;if(f<0)f+=1;let t=f<.5?f*2:(1-f)*2;
- f=(x*.54+y*.25+z*.35+phase*.159+.09*t*t*(3-2*t))%1;if(f<0)f+=1;t=f<.5?f*2:(1-f)*2;return t*t*(3-2*t);
+ let f=z*.49-x*.22;f-=Math.floor(f);let t=f<.5?f*2:(1-f)*2;
+ f=x*.54+y*.25+z*.35+phase*.159+.09*t*t*(3-2*t);f-=Math.floor(f);t=f<.5?f*2:(1-f)*2;return t*t*(3-2*t);
 }
 function packGPU(parts){
  const nv=parts.reduce((s,p)=>s+p.vertices.length/6,0),ni=parts.reduce((s,p)=>s+p.indices.length,0),v=new Float32Array(nv*17),idx=new Uint32Array(ni);let offset=0,j=0;
