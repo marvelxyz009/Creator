@@ -85,3 +85,21 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Vesper gene-gated flank inlays',{checked});
  }
+
+ // The shoulder centreline no longer doubles back into a broad swept ring.
+ // Check both shoulder plates at actual actor LODs and extreme shape genes.
+ {
+ let plates=0,faces=0;
+ for(const lod of [.34,.48,.72,1])for(const form of [0,50,100])for(const stability of [0,50,100])for(const relation of [0,100]){
+  const g=V.pure(73201,0);g.genes[1]=form;g.genes[3]=stability;g.genes[5]=relation;
+  const h=.04+(form-50)/100*.19,m=V.meshData(g,lod);
+  const shoulders=m.parts.filter(p=>p.group===0&&p.pigment?.kind==='shell'&&Math.abs(p.vertices[0]-.20)<.01&&Math.abs(p.vertices[1]-(1.70+h))<.01&&Math.abs(Math.abs(p.vertices[2])-.25)<.01);
+  assert.equal(shoulders.length,2);assert(shoulders.some(p=>p.vertices[2]>0)&&shoulders.some(p=>p.vertices[2]<0));
+  for(const p of shoulders){const v=p.vertices;assert(v.every(Number.isFinite));
+   for(let i=0;i<p.indices.length;i+=3){const [a,b,c]=Array.from(p.indices.slice(i,i+3),j=>j*6),u=[v[b]-v[a],v[b+1]-v[a+1],v[b+2]-v[a+2]],w=[v[c]-v[a],v[c+1]-v[a+1],v[c+2]-v[a+2]],n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+    assert(Math.hypot(...n)>1e-10);assert(n.reduce((s,x,j)=>s+x*(v[a+3+j]+v[b+3+j]+v[c+3+j]),0)>0);faces++;
+   }plates++;
+  }
+ }
+ console.log('Vesper shoulder winding',{plates,faces});
+ }
