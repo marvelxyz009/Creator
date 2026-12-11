@@ -380,6 +380,32 @@ function checkGPU(V,E,create){
   for(let i=0;i<5;i++){scene.render(world,4.3+i/60,E,t);ok(sameFootPositions(initial,feet()),"mutation anchors stable during pause");}
   scene.stop();reference.stop();
  }
+ // Unlike the fixed-travel turn fixtures, this exercises actual E.step motion telemetry.
+ // Guard all phases, so easing release cannot simply move a worse snap into mid-swing.
+ for(const frame of [0,7])for(const curved of [false,true]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,frame);
+  world.reviewHideWeapon=true;world.enemies=[];
+  Object.assign(world.p,{genome:V.pure(73201,frame,0),altitude:0,waterborne:false,moving:false,motionTime:2,dir:0});
+  let prev=null,release=0,land=0,peak=0,peakRelease=0,peakLanding=0;
+  for(let i=0;i<180;i++){
+   const angle=curved?Math.sin(i/24)*.8:0;
+   E.step(world,{x:Math.cos(angle),y:Math.sin(angle)},1/60);
+   scene.render(world,1+i/60,E,world.clock);
+   const f=scene.emitterDiagnostics().find(x=>x.id===-1)?.feet;
+   if(f?.length)ok(f.every(q=>q.p.every(Number.isFinite)),"live travel feet finite");
+   if(prev&&f?.length===prev.length&&E.motionState(world,world.p).speed>5)for(let j=0;j<f.length;j++){
+    const delta=Math.hypot(...f[j].p.map((v,k)=>v-prev[j].p[k]));peak=Math.max(peak,delta);
+    if(prev[j].stance&&!f[j].stance){release++;peakRelease=Math.max(peakRelease,delta);}
+    if(!prev[j].stance&&f[j].stance){land++;peakLanding=Math.max(peakLanding,delta);}
+   }
+   prev=f;
+  }
+  const travel=E.motionState(world,world.p).travel;
+  ok(travel>400&&release>20&&land>20,"actual travel and repeated gait transitions");
+  ok(peak<.48&&peakRelease<.48&&peakLanding<(frame===0?.30:.22),"bounded full-cycle foot displacement");
+  console.log("Live travel gait", {frame,curved,travel,release,land,peak,peakRelease,peakLanding});
+  scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
