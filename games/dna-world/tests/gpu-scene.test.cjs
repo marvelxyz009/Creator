@@ -277,6 +277,26 @@ function checkGPU(V,E,create){
  shore.p.waterborne=false;G.render(shore,11.8,E,11+7/60+.5);
  const exit=G.emitterDiagnostics().find(m=>m.id===-1);
  ok(JSON.stringify(socketPositions(wetPose))===JSON.stringify(socketPositions(exit)),"paused surface exit preserves actual pose");
+ // Exercise actual foot-lock cache outside Studio: a surface exit must not
+ // anchor paddling feet above ground while the wet pose is still blending out.
+ const actualShore=E.create(73201,0);actualShore.reviewHideWeapon=true;actualShore.enemies=[];
+ Object.assign(actualShore.p,{altitude:0,waterborne:true,moving:true,motionTime:2});
+ for(let i=0;i<30;i++)G.render(actualShore,12+i/60,E,12+i/60);
+ const beforeExit=G.emitterDiagnostics().find(x=>x.id===-1).feet;
+ actualShore.p.waterborne=false;
+ let trace=[];
+ for(let i=0;i<=24;i++){
+  let t=12+29/60+i/60;G.render(actualShore,t,E,t);
+  let f=G.emitterDiagnostics().find(x=>x.id===-1).feet;
+  ok(f.length===4&&f.every(q=>q.p.every(Number.isFinite)),"actual transition feet finite");
+  if(i<15)ok(f.every(q=>!q.stance),"wet blend must not lock airborne paddling feet");
+  else ok(f.every(q=>q.stance),"ground stance restored after blend");
+  trace.push(f);
+ }
+ ok(JSON.stringify(beforeExit.map(f=>f.p))===JSON.stringify(trace[0].map(f=>f.p)),"paused exit retains foot position");
+ ok(trace[15].some((f,i)=>beforeExit[i].p[1]-f.p[1]>.20),"foot settles rather than freezing at wet height");
+ ok(JSON.stringify(trace[15].map(f=>f.p))===JSON.stringify(trace[24].map(f=>f.p)),"settled stance locks actual world positions");
+ console.log("Surface exit live foot-lock regression",{frames:trace.length,lockedFrom:15});
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
