@@ -28,7 +28,19 @@ function choreographyT(kind,phase,t){
  if(phase==="release")return peak+(1-peak)*cl((t-.36)/.64,0,1);
  return 1;
 }
-function boundedContactDirection(current,desired,limit=.20){let norm=v=>{let n=Math.hypot(...v);return n>1e-8?v.map(x=>x/n):null;},a=norm(current),b=norm(desired);if(!a||!b)return a||[1,0,0];let dot=Math.max(-1,Math.min(1,a.reduce((n,v,i)=>n+v*b[i],0))),angle=Math.acos(dot);if(angle<1e-7||angle<=limit)return b;if(Math.abs(Math.sin(angle))<1e-6)return a;let t=limit/angle,s=Math.sin(angle);return norm(a.map((x,i)=>x*Math.sin((1-t)*angle)/s+b[i]*Math.sin(t*angle)/s))||a;}
+function boundedContactDirection(current,desired,limit=.20){
+ const norm=v=>{let n=Math.hypot(...v);return Number.isFinite(n)&&n>1e-8?v.map(x=>x/n):null;},a=norm(current),b=norm(desired);
+ if(!a||!b)return a||[1,0,0];
+ const cap=Number.isFinite(limit)?Math.max(0,Math.min(Math.PI,limit)):0;
+ if(cap===0)return a;
+ const dot=Math.max(-1,Math.min(1,a.reduce((n,v,i)=>n+v*b[i],0))),angle=Math.acos(dot);
+ if(angle<=cap)return b;
+ // Project onto the turn plane; avoid cancellation of the two slerp terms near pi.
+ let tangent=norm(b.map((v,i)=>v-dot*a[i]));
+ if(!tangent){let k=0;for(let i=1;i<3;i++)if(Math.abs(a[i])<Math.abs(a[k]))k=i;tangent=norm(a.map((v,i)=>Number(i===k)-a[k]*v));}
+ if(!tangent)return a;
+ return norm(a.map((v,i)=>v*Math.cos(cap)+tangent[i]*Math.sin(cap)))||a;
+}
 function sampleAction(actor,weaponId=null,choreography=false){
  const zero=[0,0,0,0,0,0,0,0,0,0],cl=(v,a,b)=>Math.max(a,Math.min(b,v)),curves={
  blade:[[-.07,-.07,-.23,.08,-.17,.23,-.95,.38,.3,0],[.17,.03,.19,-.10,.23,.09,.78,-.12,1,0],[.08,-.015,.11,-.04,.12,.05,1.03,-.06,.5,0]],

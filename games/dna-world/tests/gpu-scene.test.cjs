@@ -301,3 +301,17 @@ function checkGPU(V,E,create){
  return {assertions:n,totals,first,after,draws,uploads};
 }
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')());console.log(checkGPU(V,E,require('../src/gpu-scene.js')));
+
+
+ // The release-contact correction must stay bounded even at an antipodal target.
+ {
+  const assert=require('node:assert/strict'),turnDirection=require('../src/gpu-scene.js').boundedContactDirection;
+  const unit=v=>v.map(x=>x/Math.hypot(...v)),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(unit(a),unit(b)))));
+  let fixtures=0;
+  for(const a of [[1,0,0],[0,1,0],[0,0,1],[1,2,3],[-2,1,-4]])for(const eps of [0,1e-9,1e-7,1e-5,.001,.1,1,2])for(const cap of [0,.02,.2,.8,Math.PI]){
+   const b=unit(a.map((x,i)=>-x+(i===0?eps:i===1?eps*.37:0))),u=unit(a),v=turnDirection(a,b,cap),target=angle(u,b);
+   assert(v.every(Number.isFinite));assert(Math.abs(Math.hypot(...v)-1)<1e-12);assert(Math.abs(angle(u,v)-Math.min(cap,target))<1e-6);assert(angle(v,b)<=target+1e-7);assert(Math.abs(angle(v,b)-Math.max(0,target-cap))<1e-6);fixtures++;
+  }
+  assert.equal(fixtures,200);assert.deepEqual(turnDirection([0,0,0],[1,0,0],.2),[1,0,0]);assert.deepEqual(turnDirection([1,0,0],[0,0,0],.2),[1,0,0]);assert.deepEqual(turnDirection([1,0,0],[-1,0,0],0),[1,0,0]);
+  console.log('Bounded release contact turn',{fixtures});
+ }
