@@ -107,6 +107,19 @@ function checkGPU(V,E,create){
    ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-9),"distal flap flag no instantaneous pose jump");
   }
  }
+ // Shore entry/exit blends the dry and aquatic angles rather than their phases.
+ for(const time of [0,1.37,37.19,600.87,10000.25]){
+  const a={altitude:0,waterborne:false,motionTime:time*.42,moving:true},b={...a,waterborne:true};
+  for(const kind of ["wing1","fin0_1","tail","tentacle2","Rear","Tail","Neck","Head","Jaw"]){
+   let angles=(actor,weight)=>["Rear","Tail","Neck","Head","Jaw"].includes(kind)?create.spineAngles(kind,actor,time,null,.65,"swimmer",null,weight):create.softJointAngles(kind,actor,time,1,2,null,.65,0,weight);
+   for(const weight of [0,.25,.5,.75,1]){
+    const x=angles(a,weight),y=angles(b,weight);
+    ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-9),"shore flag does not snap shared blend angles");
+   }
+   const dry=angles(a,0),wet=angles(b,1);
+   ok(dry.every(Number.isFinite)&&wet.every(Number.isFinite),"finite shore endpoints");
+  }
+ }
  // Seeded cover silhouettes vary without touching placement or simulation.
  const forms=[];
  for(const seed of [0,42,73201,4294967295])for(let i=0;i<12;i++){
@@ -181,6 +194,21 @@ function checkGPU(V,E,create){
  for(let i=1;i<=30;i++)G.render(flyer,9.2+i/60,E,9+7/60+i/60);
  const glide=G.emitterDiagnostics().find(x=>x.id===-1);
  ok(glide&&glide.limbs.every(l=>l.p.every(Number.isFinite))&&JSON.stringify(glide)!==JSON.stringify(afterFlap),"actual glide pose evolves");
+ // Surface water entry/exit on the real renderer: immediate contact semantics, continuous sockets.
+ const shore=E.create(73201,0);shore.reviewStudio=true;shore.reviewHideWeapon=true;shore.enemies=[];
+ Object.assign(shore.p,{altitude:0,waterborne:false,moving:true,motionTime:2});
+ for(let i=0;i<8;i++)G.render(shore,11+i/60,E,11+i/60);
+ const socketPositions=m=>[m.head,m.core,m.jaw,...m.limbs.map(l=>l.p),...m.feet.map(f=>f.p)];
+ const dryPose=G.emitterDiagnostics().find(m=>m.id===-1);shore.p.waterborne=true;G.render(shore,11.2,E,11+7/60);
+ const entry=G.emitterDiagnostics().find(m=>m.id===-1);
+ ok(JSON.stringify(socketPositions(dryPose))===JSON.stringify(socketPositions(entry)),"paused surface entry preserves actual pose");
+ ok(entry.feet.every(f=>!f.stance),"water entry disables stance immediately");
+ for(let i=1;i<=30;i++)G.render(shore,11.2+i/60,E,11+7/60+i/60);
+ const wetPose=G.emitterDiagnostics().find(m=>m.id===-1);
+ ok(wetPose.feet.every(f=>!f.stance)&&JSON.stringify(socketPositions(wetPose))!==JSON.stringify(socketPositions(entry)),"aquatic pose evolves after entry");
+ shore.p.waterborne=false;G.render(shore,11.8,E,11+7/60+.5);
+ const exit=G.emitterDiagnostics().find(m=>m.id===-1);
+ ok(JSON.stringify(socketPositions(wetPose))===JSON.stringify(socketPositions(exit)),"paused surface exit preserves actual pose");
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
