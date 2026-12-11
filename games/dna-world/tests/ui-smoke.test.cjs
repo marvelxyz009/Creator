@@ -250,6 +250,16 @@ function runUI(sources,standalone){
  gpuLayout.el("qualityBtn").onclick();gpuLayout.el("qualityBtn").onclick();gpuLayout.tick(1);ok(gc.width===293&&gc.height===390,"GPU performance profile changes backing size");
  gpuLayout.resizeGPU(844,360,false);gpuLayout.el("viewBtn").onclick();gpuLayout.el("viewBtn").onclick();gpuLayout.tick(1);ok(gc.width===633&&gc.height===270,"GPU view toggle invalidates CSS size");
  ok(gpuLayout.errors.length===0,"GPU resize no runtime errors");
+ const layout=gpuLayout.diag().layoutWorldLabels,labels=[{key:"ore",priority:0,distance:10,x:100,y:100,width:42},{key:"relay",priority:5,distance:50,x:100,y:100,width:56},{key:"survey",priority:4,distance:20,x:100,y:100,width:52}],blocked=[{left:75,right:125,top:90,bottom:110}],out=layout(labels,blocked,300,300);
+ const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ ok(out.length===3&&out[0].key==="relay","world labels reserve objective first");
+ ok(out.every(a=>!blocked.some(b=>overlap(a.rect,b)))&&out.every((a,i)=>out.slice(i+1).every(b=>!overlap(a.rect,b.rect))),"world labels avoid body and one another");
+ ok(JSON.stringify(out)===JSON.stringify(layout(labels.slice().reverse(),blocked,300,300)),"world label order deterministic");
+ ok(layout(labels,[{left:0,right:300,top:0,bottom:300}],300,300).length===0,"world labels yield to fully blocked body");
+ const edgeLabel=layout([{key:"edge",priority:1,distance:1,x:3,y:40,width:48}],[],100,100)[0];
+ ok(edgeLabel.rect.left>=2&&edgeLabel.rect.right<=98,"world labels clamp at viewport edge");
+ const rect=gpuLayout.diag().playerBodyRect();
+ ok(rect&&rect.right>rect.left&&rect.bottom>rect.top&&Object.values(rect).every(Number.isFinite),"actual renderer projects player body bounds");
  let gpuFallback=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),true,false),gfc=gpuFallback.el("world3d");gpuFallback.tick(1);gpuFallback.resizeGPU(420,320,false);gpuFallback.tick(1);ok(gfc.width===420&&gfc.height===320&&gpuFallback.errors.length===0,"GPU resize without observer fallback");
  // Identical HUD labels must not be rewritten; touch status uses displayed source.
  let hudUI=makeHarness(sources,a.E.serialize(a.E.create(73201,0,"adaptive","stilldunes")),false);
