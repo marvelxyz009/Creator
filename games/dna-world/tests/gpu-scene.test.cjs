@@ -89,6 +89,24 @@ function checkGPU(V,E,create){
   let x=create.softJointAngles(kind,a,time,1,2,null,.65),y=create.softJointAngles(kind,b,time,1,2,null,.65);
   ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-8),"distal takeoff/landing angle continuity");
  }
+ // Flap and glide blend over simulation time, including paused and seeked poses.
+ const flapWeight=create.flightFlapWeight;
+ ok(flapWeight(undefined,true,0)===1&&flapWeight(undefined,false,0)===0,"first pose initializes");
+ ok(flapWeight(.4,true,0)===.4&&flapWeight(.4,false,0)===.4,"pause preserves flap weight");
+ ok(flapWeight(.4,true,-1)===1&&flapWeight(.4,false,.21)===0,"seek initializes pose");
+ for(const rate of [30,60,120]){
+  let p=0;for(let i=0;i<rate;i++){let n=flapWeight(p,true,1/rate);ok(n>=p&&n-p<=5/rate+1e-10&&n<=1,"bounded flap onset");p=n;}
+  ok(p===1,"full flap");
+  for(let i=0;i<rate;i++){let n=flapWeight(p,false,1/rate);ok(n<=p&&p-n<=4/rate+1e-10&&n>=0,"bounded glide onset");p=n;}
+  ok(p===0,"full glide");
+ }
+ for(const time of [1.37,37.19,10000.25])for(const kind of ["wing1","fin0_1","tail","tentacle2"]){
+  let a={altitude:60,flightActive:true,motionTime:time*.42},b={...a,flightActive:false};
+  for(const weight of [0,.25,.5,.75,1]){
+   let x=create.softJointAngles(kind,a,time,1,2,null,.65,weight),y=create.softJointAngles(kind,b,time,1,2,null,.65,weight);
+   ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-9),"distal flap flag no instantaneous pose jump");
+  }
+ }
  // Seeded cover silhouettes vary without touching placement or simulation.
  const forms=[];
  for(const seed of [0,42,73201,4294967295])for(let i=0;i<12;i++){
@@ -151,6 +169,18 @@ function checkGPU(V,E,create){
  ok(contacts.ground>0&&contacts.swim===0&&contacts.flight===0,"only ground legs report stance");
  ok(Math.max(...swimY)-Math.min(...swimY)>.03,"aquatic paddle is articulated");
  ok(flightY.every(y=>Number.isFinite(y)),"airborne folded legs finite");
+ // Actual live renderer at the same simulation time must not snap on flap toggle.
+ const flyer=E.create(73201,3);flyer.reviewStudio=true;flyer.reviewHideWeapon=true;flyer.enemies=[];
+ Object.assign(flyer.p,{altitude:60,waterborne:false,moving:false,flightActive:true,motionTime:3});
+ for(let i=0;i<8;i++)G.render(flyer,9+i/60,E,9+i/60);
+ const beforeFlap=G.emitterDiagnostics().find(x=>x.id===-1);
+ flyer.p.flightActive=false;G.render(flyer,9.2,E,9+7/60);
+ const afterFlap=G.emitterDiagnostics().find(x=>x.id===-1);
+ ok(beforeFlap&&afterFlap&&beforeFlap.limbs.length>0,"flap test visible articulated actor");
+ ok(JSON.stringify(beforeFlap)===JSON.stringify(afterFlap),"actual paused flap toggle preserves sockets");
+ for(let i=1;i<=30;i++)G.render(flyer,9.2+i/60,E,9+7/60+i/60);
+ const glide=G.emitterDiagnostics().find(x=>x.id===-1);
+ ok(glide&&glide.limbs.every(l=>l.p.every(Number.isFinite))&&JSON.stringify(glide)!==JSON.stringify(afterFlap),"actual glide pose evolves");
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
