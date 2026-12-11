@@ -298,6 +298,20 @@ function checkGPU(V,E,create){
  ok(trace[15].some((f,i)=>beforeExit[i].p[1]-f.p[1]>.20),"foot settles rather than freezing at wet height");
  ok(sameFootPositions(trace[15],trace[24]),"settled stance locks actual world positions");
  console.log("Surface exit live foot-lock regression",{frames:trace.length,lockedFrom:15});
+ // A fixed simulation timestamp must not consume a live gait transition.
+ for(const frame of [0,4,7])for(const moving of [true,false]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,frame);
+  world.reviewHideWeapon=true;world.enemies=[];
+  Object.assign(world.p,{altitude:0,waterborne:false,moving,motionTime:2,dir:0});
+  for(let i=0;i<30;i++)scene.render(world,1+i/60,E,1+i/60);
+  const sockets=()=>{let m=scene.emitterDiagnostics().find(x=>x.id===-1);return [m.head,m.core,m.jaw,...m.limbs.map(l=>l.p),...m.feet.map(f=>f.p)].filter(Boolean);};
+  const initial=sockets(),delta=(a,b)=>Math.max(...a.map((p,i)=>Math.hypot(...p.map((v,k)=>v-b[i][k]))));
+  world.p.moving=!moving;
+  for(let i=1;i<=30;i++){scene.render(world,1+(29+i)/60,E,1+29/60);ok(delta(initial,sockets())<1e-5,"paused gait retains actual sockets");}
+  let resumed=0;
+  for(let i=1;i<=30;i++){scene.render(world,1+(59+i)/60,E,1+(29+i)/60);resumed=Math.max(resumed,delta(initial,sockets()));}
+  ok(resumed>.01,"gait resumes with simulation time");scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
