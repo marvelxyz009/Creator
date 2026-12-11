@@ -223,7 +223,7 @@ function dorsalAngle(surface,t){
  return Math.hypot(x,y)>1e-7?Math.atan2(y,x):-pi/2;
 }
 function dorsalScute(surface,t0,t1,width,height,keel=.58){
- const rows=Math.max(5,Math.round(12*meshLOD)),cols=Math.max(4,Math.round(8*Math.sqrt(meshLOD))),stride=cols+1,count=(rows+1)*stride,points=[],vertices=[],indices=[];
+ const rows=meshLOD<.4?3:Math.max(5,Math.round(12*meshLOD)),cols=meshLOD<.4?4:Math.max(4,Math.round(8*Math.sqrt(meshLOD))),stride=cols+1,count=(rows+1)*stride,points=[],vertices=[],indices=[];
  for(let layer=0;layer<2;layer++)for(let i=0;i<=rows;i++){let u=i/rows,t=mix(t0,t1,u),shape=.38+.62*Math.sin(pi*u),top=dorsalAngle(surface,t);for(let j=0;j<=cols;j++){let v=2*j/cols-1,a=top+width*v*shape,edge=Math.sin(pi*u)*(1-v*v),ridge=(1-keel)+keel*(1-Math.abs(v));let lift=layer===0?-.004+height*edge*ridge:-.010;points.push(sampleTorsoSurface(surface,t,a,lift));}}
  for(let layer=0;layer<2;layer++)for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){let base=layer*count,k=base+i*stride+j,du=sub(points[base+i*stride+Math.min(cols,j+1)],points[base+i*stride+Math.max(0,j-1)]),dv=sub(points[base+Math.min(rows,i+1)*stride+j],points[base+Math.max(0,i-1)*stride+j]),n=norm(cross(du,dv));if(layer)n=mul(n,-1);vertices.push(...points[k],...n);if(i<rows&&j<cols){let a=k,b=k+1,c=k+stride,d=c+1;if(layer)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);}}
  // Close the four margins with opposite winding to their adjacent surface.

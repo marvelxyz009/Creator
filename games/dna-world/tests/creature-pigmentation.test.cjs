@@ -31,9 +31,9 @@ console.log('Creature pigmentation',counts);
  // Nacre's surface-conforming dorsal armour: preserve a closed, nondegenerate
  // manifold and consistent face/vertex normals at every supported detail level.
  let scutesChecked=0,scuteFaces=0;
- for(let lod of [.55,.8,1])for(let seed of [73201,99991]){
-  const g=V.pure(seed,1,1);if(seed===99991)g.genes=g.genes.map((_,i)=>i%2?100:0);
-  const m=V.meshData(g,lod),rows=Math.max(5,Math.round(12*lod)),cols=Math.max(4,Math.round(8*Math.sqrt(lod))),count=2*(rows+1)*(cols+1);
+ for(let lod of [.34,.48,.55,.72,.8,1])for(let form of [0,50,100])for(let stability of [0,50,100]){
+  const g=V.pure(73201,1,1);g.genes[1]=form;g.genes[3]=stability;
+  const m=V.meshData(g,lod),rows=lod<.4?3:Math.max(5,Math.round(12*lod)),cols=lod<.4?4:Math.max(4,Math.round(8*Math.sqrt(lod))),count=2*(rows+1)*(cols+1);
   for(let p of m.parts.slice(1,10)){
    assert.equal(p.vertices.length,count*6);assert.equal(p.indices.length,3*(4*rows*cols+4*(rows+cols)));assert.equal(p.group,0);assert.equal(p.pigment.kind,'shell');assert(p.vertices.every(Number.isFinite));
    const edges=new Map();
