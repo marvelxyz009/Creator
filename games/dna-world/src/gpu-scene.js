@@ -6,7 +6,21 @@ function solveLimb(rest,target,bend){
  let along=(L1*L1-L2*L2+d*d)/(2*d),height=Math.sqrt(Math.max(0,L1*L1-along*along)),J=add(A,add(mul(dir,along),mul(side,height))),end=add(A,mul(dir,d));
  return {start:A,joint:J,end,lengths:[L1,L2],clamped:Math.abs(d-len(d0))>.001};
 }
-function makeSurfaceAtlas(size=128){const out=new Uint8Array(size*size*4),clamp=v=>Math.max(0,Math.min(1,v)),p=Math.PI*2;function hash(x,y){let h=(Math.imul(x+193,374761393)^Math.imul(y+419,668265263))>>>0;h=Math.imul(h^(h>>>13),1274126177)>>>0;return (h^(h>>>16))>>>0;}for(let y=0;y<size;y++)for(let x=0;x<size;x++){let u=x/size,v=y/size,n=hash(x,y)/4294967295,n2=hash(x>>2,y>>2)/4294967295,row=Math.floor(v*16),sx=((u*16+(row%2)*.5)%1)-.5,sy=(v*16%1)-.5,scute=Math.sqrt(sx*sx+sy*sy*.64),skin=.64-.31*Math.max(0,Math.min(1,(scute-.31)*9))+.15*n+.06*Math.sin(p*u*5+p*v*4),shell=.58+.20*n+.10*n2-.20*Number(n<.045)+.09*Math.sin(p*(u*5+v*2)),metal=.57+.18*Math.sin(p*v*32)+.14*n+.08*Math.sin(p*(v*7+u)),soil=.53+.24*n+.16*n2+.08*Math.sin(p*(u*3+v*4));let i=(y*size+x)*4;out[i]=Math.round(clamp(skin)*255);out[i+1]=Math.round(clamp(shell)*255);out[i+2]=Math.round(clamp(metal)*255);out[i+3]=Math.round(clamp(soil)*255);}return out;}
+function makeSurfaceAtlas(size=128){
+ const out=new Uint8Array(size*size*4),clamp=v=>Math.max(0,Math.min(1,v)),tau=Math.PI*2,fract=v=>v-Math.floor(v),smooth=v=>v*v*(3-2*v),mix=(a,b,t)=>a+(b-a)*t;
+ function hash(x,y,salt=0){let h=(Math.imul(x+193,374761393)^Math.imul(y+419,668265263)^Math.imul(salt+11,1597334677))>>>0;h=Math.imul(h^(h>>>13),1274126177)>>>0;return ((h^(h>>>16))>>>0)/4294967295;}
+ // Periodic value noise: coarse mottling does not jump at tile or lattice boundaries.
+ function noise(u,v,cells,salt){let x=u*cells,y=v*cells,i=Math.floor(x),j=Math.floor(y),a=smooth(fract(x)),b=smooth(fract(y)),wrap=k=>((k%cells)+cells)%cells;return mix(mix(hash(wrap(i),wrap(j),salt),hash(wrap(i+1),wrap(j),salt),a),mix(hash(wrap(i),wrap(j+1),salt),hash(wrap(i+1),wrap(j+1),salt),a),b);}
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  let u=(x+.5)/size,v=(y+.5)/size,macro=noise(u,v,4,1),grain=noise(u,v,32,2),fine=hash(x,y,3),warpedU=u+.025*(noise(u,v,8,4)-.5),warpedV=v+.018*(noise(u,v,8,5)-.5);
+  let row=Math.floor(warpedV*16),scute=Infinity;for(let rr=row-1;rr<=row+1;rr++){let sx=fract(warpedU*16+(rr%2)*.5)-.5,sy=warpedV*16-(rr+.5);scute=Math.min(scute,Math.hypot(sx,sy*.84));}let seam=smooth(clamp((scute-.30)/.20));
+  let skin=.72-.33*seam+.15*(macro-.5)+.11*(grain-.5)+.045*(fine-.5);
+  let shell=.62+.23*(macro-.5)+.17*(grain-.5)+.10*Math.sin(tau*(u*5+v*2+.30*noise(u,v,8,6)))-.10*smooth(clamp((.18-grain)/.18))+.035*(fine-.5);
+  let metal=.58+.13*Math.sin(tau*(v*24+.22*noise(u,v,8,7)))+.12*(macro-.5)+.07*(fine-.5);
+  let soil=.56+.30*(macro-.5)+.23*(noise(u,v,16,8)-.5)+.12*(grain-.5)+.06*(fine-.5);
+  let i=(y*size+x)*4;out[i]=Math.round(clamp(skin)*255);out[i+1]=Math.round(clamp(shell)*255);out[i+2]=Math.round(clamp(metal)*255);out[i+3]=Math.round(clamp(soil)*255);
+ }return out;
+}
 // A contact pose is reached at the simulation release boundary, never by advancing game time.
 function choreographyT(kind,phase,t){
  let cl=(v,a,b)=>Math.max(a,Math.min(b,v)),peak={blade:.50,pike:.50,bow:.50,bite:.50,wing:.48,tail:.49,grasp:.47,arc:.49,beam:.46,focus:.46,chain:.45,radial:.44,self:.40,natural:.48}[kind]??.46;
