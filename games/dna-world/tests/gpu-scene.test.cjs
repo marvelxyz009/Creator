@@ -340,6 +340,23 @@ function checkGPU(V,E,create){
   }
   ok(peak<(frame===0?.48:.36),"bounded live turn foot displacement");scene.stop();
  }
+ // The near-foot IK optimization must not resurrect anchors from an earlier visit.
+ for(const turn of [-.3,.3]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,0),npc=world.enemies[0];
+  world.enemies=[npc];world.reviewHideWeapon=true;
+  Object.assign(world.p,{x:600,y:450,altitude:0,dir:0});
+  Object.assign(npc,{x:754,y:450,genome:V.pure(73201,0,0),altitude:0,waterborne:false,moving:true,motionTime:2,dir:0});
+  const feet=()=>scene.emitterDiagnostics().find(x=>x.id===npc.id)?.feet;
+  for(let i=0;i<30;i++)scene.render(world,1+i/60,E,1+i/60);
+  ok(feet()?.length===4&&feet().every(f=>f.stance),"near NPC has stance contacts");
+  world.p.x=598;npc.dir=turn;
+  for(let i=1;i<=30;i++){let t=1+(29+i)/60;scene.render(world,t,E,t);}
+  const far=feet();ok(far?.length===4&&far.every(f=>f.p.every(Number.isFinite)),"far NPC remains visible");
+  world.p.x=600;const t=1+59/60;scene.render(world,t,E,t);
+  const reentry=feet();ok(sameFootPositions(far,reentry),"distance reentry uses current nominal feet, not stale anchors");
+  for(let i=1;i<=12;i++){scene.render(world,t+i/60,E,t);ok(sameFootPositions(reentry,feet()),"fresh anchor stable on paused reentry");}
+  scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
