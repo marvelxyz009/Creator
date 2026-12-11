@@ -44,6 +44,28 @@ function checkGPU(V,E,create){
   }
  }
  ok(create.swimStrokePhase({motionTime:NaN},NaN)===0,"invalid phase fallback");
+
+ // Locomotion cannot jump phase on start/stop, sprint or flap state changes at late world ages.
+ for(const time of [0,1.37,37.19,600.87,10000.25]){
+  const a={moving:true,motionTime:time*.42,traversalActive:true,flightActive:true,altitude:40},b={...a,moving:false,traversalActive:false,flightActive:false},dt=1/60,rate=4.2;
+  for(const hover of [false,true]){
+   const p=create.locomotionPhase(a,time,rate,hover);
+   ok(p===create.locomotionPhase(b,time,rate,hover),"locomotion mode phase continuity");
+   ok(Math.abs(create.locomotionPhase(b,time+dt,rate,hover)-p-(hover?.76*rate*dt:0))<1e-8,"idle locomotion phase rate");
+   ok(Math.abs(create.locomotionPhase({...a,motionTime:a.motionTime+dt},time+dt,rate,hover)-p-rate*dt)<1e-8,"active locomotion phase rate");
+  }
+  for(const flight of [false,true]){
+   const p=create.appendagePhase(a,time,flight);
+   ok(p===create.appendagePhase(b,time,flight),"appendage phase preserved at stop");
+   ok(Math.abs(create.appendagePhase(b,time+dt,flight)-p-(flight?12:2.4)*dt)<1e-8,"idle appendage rate");
+   ok(Math.abs(create.appendagePhase({...a,motionTime:a.motionTime+dt},time+dt,flight)-p-(flight?12:6)*dt)<1e-8,"active appendage rate");
+  }
+  for(const kind of ["wing1","fin0_1","tail","tentacle2"]){
+   const x=create.softJointAngles(kind,{...a,altitude:0},time,1,2,null,.65),y=create.softJointAngles(kind,{...b,altitude:0},time,1,2,null,.65);
+   ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-9),"dry distal angles preserve phase");
+  }
+ }
+ ok(create.locomotionPhase({motionTime:NaN},NaN,4)===0&&create.appendagePhase({motionTime:NaN},NaN)===0,"invalid locomotion clocks");
  let totals={high:0,medium:0,low:0,maxGroups:0,grip:0,harness:0};
  for(let i=0;i<12;i++){let g=V.pure(73201+i,i,i%6),h=V.meshData(g,1),m=V.meshData(g,.72),l=V.meshData(g,.48);ok(l.triangles<m.triangles&&m.triangles<h.triangles,"LOD reduction");ok(h.groups.length<=48&&h.parts.every(p=>p.vertices.every(Number.isFinite)&&p.indices.every(n=>n<p.vertices.length/6)),"geometry bounds");ok(h.parts.every(p=>{for(let j=0;j<p.vertices.length;j+=6)if(Math.abs(Math.hypot(p.vertices[j+3],p.vertices[j+4],p.vertices[j+5])-1)>.02)return false;return true;}),"normalized anatomy normals");ok(h.socket.group>=0&&h.socket.group<h.groups.length&&h.socket.point.every(Number.isFinite),"attachment");totals.high+=h.triangles;totals.medium+=m.triangles;totals.low+=l.triangles;totals.maxGroups=Math.max(totals.maxGroups,h.groups.length);totals[h.socket.kind]++;}
  for(let i=0;i<24;i++){let a=V.pure(i*31+1,i%12,i%6),b=V.pure(i*47+7,(i+5)%12,(i+2)%6),g=V.combine(a,b,.44),d=V.meshData(g,.48);ok(d.groups.length<=48&&d.triangles>0&&d.socket.point.every(Number.isFinite)&&d.parts.every(p=>p.vertices.every(Number.isFinite)),"hybrid GPU mesh");}
