@@ -78,6 +78,17 @@ function checkGPU(V,E,create){
  }
  const emptyBounds=create.terrainChunkBounds([]);
  ok(emptyBounds.radius===0&&emptyBounds.center.every(v=>v===0),"empty terrain bounds fallback");
+ // Air pose weight is continuous at ground contact; distal angles remain continuous even at late world ages.
+ let prevAir=0;
+ for(const altitude of [-20,0,.00001,.1,1,3,6,12,18,23,24,48]){
+  const w=create.airPoseWeight(altitude);ok(w>=prevAir&&w<=1,"monotonic flight pose blend");prevAir=w;
+ }
+ ok(create.airPoseWeight(NaN)===0&&create.airPoseWeight(0)===0&&create.airPoseWeight(12)===.5&&create.airPoseWeight(24)===1,"flight blend endpoints");
+ for(const time of [0,1.37,37.19,600.87,10000.25])for(const kind of ["wing1","fin0_1","tail","tentacle2"])for(const flightActive of [false,true]){
+  const a={altitude:0,motionTime:time*.42,moving:true,flightActive},b={...a,altitude:.00001};
+  let x=create.softJointAngles(kind,a,time,1,2,null,.65),y=create.softJointAngles(kind,b,time,1,2,null,.65);
+  ok(x.every((v,i)=>Number.isFinite(v)&&Math.abs(v-y[i])<1e-8),"distal takeoff/landing angle continuity");
+ }
  // Seeded cover silhouettes vary without touching placement or simulation.
  const forms=[];
  for(const seed of [0,42,73201,4294967295])for(let i=0;i<12;i++){
