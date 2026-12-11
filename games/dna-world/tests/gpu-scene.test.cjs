@@ -312,6 +312,20 @@ function checkGPU(V,E,create){
   for(let i=1;i<=30;i++){scene.render(world,1+(59+i)/60,E,1+(29+i)/60);resumed=Math.max(resumed,delta(initial,sockets()));}
   ok(resumed>.01,"gait resumes with simulation time");scene.stop();
  }
+ // Ordinary heading smoothing shares the live simulation clock.
+ for(const frame of [0,4,7])for(const moving of [true,false]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,frame);
+  world.reviewHideWeapon=true;world.enemies=[];
+  Object.assign(world.p,{altitude:0,waterborne:false,moving,motionTime:2,dir:0});
+  for(let i=0;i<30;i++)scene.render(world,1+i/60,E,1+i/60);
+  const sockets=()=>{let m=scene.emitterDiagnostics().find(x=>x.id===-1);return [m.head,m.core,m.jaw,...m.limbs.map(l=>l.p),...m.feet.map(f=>f.p)].filter(Boolean);};
+  const initial=sockets(),delta=(a,b)=>Math.max(...a.map((p,i)=>Math.hypot(...p.map((v,k)=>v-b[i][k]))));
+  world.p.dir=moving?2.7:-2.7;
+  for(let i=1;i<=30;i++){scene.render(world,1+(29+i)/60,E,1+29/60);ok(delta(initial,sockets())<1e-5,"paused heading retains actual sockets");}
+  let resumed=0;
+  for(let i=1;i<=30;i++){scene.render(world,1+(59+i)/60,E,1+(29+i)/60);resumed=Math.max(resumed,delta(initial,sockets()));}
+  ok(resumed>.1,"heading resumes with simulation time");scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
