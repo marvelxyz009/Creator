@@ -177,3 +177,15 @@ console.log('Creature pigmentation',counts);
  for(let lod of [.34,1])for(let mu of [0,42,43,100])for(let re of [0,42,43,100]){let g=V.pure(73201,1);g.genes[4]=mu;g.genes[5]=re;verifyFlank(g,lod);}
  console.log('Nacre flank gill winding',{fixtures,plates,inlays,faces});
 }
+
+// Branch leaves are paired shell surfaces on the same inherited stalk.
+{
+ let fixtures=0,leaves=0,faces=0;
+ for(let f=3;f<12;f++)for(let lod of [.34,.48,.72,1])for(let seed of [73201,43]){
+  const g=V.pure(seed,f),m=V.meshData(g,lod),branch=V.morph(g).branch,expected=branch>.32?2*(2+Math.round(branch*3)):0;
+  const hits=[];for(let j=0;j<m.parts.length-1;j++){const a=m.parts[j],b=m.parts[j+1],u=a.vertices,v=b.vertices;if(a.group===0&&b.group===0&&a.pigment?.kind==='shell'&&b.pigment?.kind==='shell'&&u.length===v.length&&Math.abs(v[0]-u[0]+.14)<1e-5&&Math.abs(v[1]-u[1]-.15)<1e-5&&Math.abs(Math.abs(v[2]-u[2])-.12)<1e-5)hits.push(a,b);}
+  assert.equal(hits.length,expected);
+  for(let p of hits){const v=p.vertices;assert(v.every(Number.isFinite));for(let i=0;i<p.indices.length;i+=3){const a=p.indices[i]*6,b=p.indices[i+1]*6,c=p.indices[i+2]*6;const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2],u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2],nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;assert(Math.hypot(nx,ny,nz)>1e-10);assert(nx*(v[a+3]+v[b+3]+v[c+3])+ny*(v[a+4]+v[b+4]+v[c+4])+nz*(v[a+5]+v[b+5]+v[c+5])>0);faces++;}leaves++;}fixtures++;
+ }
+ console.log('Extended branch leaf winding',{fixtures,leaves,faces});
+}
