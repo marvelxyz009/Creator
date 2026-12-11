@@ -156,6 +156,17 @@ function dorsalInlay(surface,options={}){
 }
 // Only the pure Vesper head horns use this fitted outward seam; all other horns retain their authored geometry.
 function vesperHeadHorn(points,r,side,pure){if(!pure)return horn(points,r);const last=points.length-1,ps=points.map((p,i)=>P(...p,Math.max(.002,r*Math.pow(1-i/last,.8)),Math.max(.002,r*Math.pow(1-i/last,.9)*.78)));const base=tube(ps,'shell','body',{sides:16,ridge:.10,captureSurface:true});return dorsalInlay(base.surface,{direction:[0,.5,side],start:.12,end:.62,half:.105});}
+// Dark muzzle cap conforms to the terminal skin rings and closes the open tip.
+function vesperNose(surface){
+ const {vertices,seg,sides}=surface,first=Math.max(1,Math.round(seg*.91)),rows=seg-first,verts=[],idx=[];
+ for(let j=first;j<=seg;j++)for(let k=0;k<sides;k++){const i=(j*sides+k)*6,n=Array.from(vertices.subarray(i+3,i+6)),p=add(Array.from(vertices.subarray(i,i+3)),mul(n,.003));verts.push(...p,...n);}
+ for(let j=0;j<rows;j++)for(let k=0;k<sides;k++){let a=j*sides+k,b=j*sides+(k+1)%sides,c=a+sides,d=b+sides;idx.push(a,b,c,b,d,c);}
+ const rim=rows*sides,cap=(rows+1)*sides,center=[0,0,0],tangent=norm(sub(sample(bodyPath,1).slice(0,3),sample(bodyPath,.995).slice(0,3)));
+ for(let k=0;k<sides;k++){const p=verts.slice((rim+k)*6,(rim+k)*6+3);verts.push(...p,...tangent);for(let a=0;a<3;a++)center[a]+=p[a]/sides;}
+ const tip=verts.length/6;verts.push(...center,...tangent);
+ for(let k=0;k<sides;k++){const a=cap+k,b=cap+(k+1)%sides,p=verts.slice(a*6,a*6+3),q=verts.slice(b*6,b*6+3);if(dot(cross(sub(p,center),sub(q,center)),tangent)>0)idx.push(tip,a,b);else idx.push(tip,b,a);}
+ return mesh(verts,idx,mat.dark,'body');
+}
 function buildVesper(){let f=(genes[1]-50)/100,st=genes[3]/100,mu=genes[4]/100,re=genes[5]/100,me=genes[6]/100;let h=.04+f*.19,w=.9+st*.18;
 // Continuous torso, neck and head silhouette.
 bodyPath=[P(-1.28,1.18+h,0,.02),P(-1.01,1.25+h,0,.23*w,.28),P(-.61,1.35+h,0,.34*w,.32),P(-.13,1.34+h,0,.32*w,.29),P(.36,1.45+h,0,.43*w,.39),P(.72,1.60+h,0,.34*w,.40),P(.99,1.86+h,0,.22,.26),P(1.29,1.96+h,0,.25,.25),P(1.58,1.89+h,0,.19,.17),P(1.92,1.80+h,0,.13,.12),P(2.02,1.80+h,0,.025)];anatomy={hip:[.12,.48],dorsal:[.13,.59],head:[.64,.98],tailPivot:[-1.10,1.27+h,0],tailIncluded:false};tube(bodyPath,'skin','body',{sides:32,seg:78,ridge:.045});
@@ -171,7 +182,7 @@ if(me>.33){for(let k=0;k<2;k++){let x=-.53+k*.35;if(pure)dorsalInlay(ribSurfaces
 const cheek=plate([1.04,1.96+h,s*.17],[1.27,2.05+h,s*.25],[1.51,1.95+h,s*.23],[1.78,1.86+h,s*.15],.075,.10,'shell','body',[0,0,1],pure);if(pure){const direction=[0,.12,s];dorsalInlay(cheek.surface,{direction,start:.42,end:.82,half:.56,lens:true,material:'dark'});dorsalInlay(cheek.surface,{direction,start:.49,end:.75,half:.27,lens:true,material:'eye',offset:.005});}else eye(1.49,1.99+h,s*.294,.88);if(pure)dorsalInlay(torsoSurface,{direction:[0,-.95,s],start:.74,end:.89,half:.075});else line([[1.39,1.81+h,s*.23],[1.65,1.76+h,s*.19],[1.87,1.78+h,s*.12]],.014,'edge');
 vesperHeadHorn([[1.19,2.10+h,s*.16],[1.07,2.30+h,s*.25],[.76,2.46+h+mu*.22,s*(.32+mu*.17)],[.44-mu*.19,2.50+h+mu*.25,s*(.41+mu*.17)]],.115,s,pure);if(mu>.45)vesperHeadHorn([[.95,2.33+h,s*.28],[.98,2.49+h,s*.40],[.85,2.64+h,s*.48]],.058,s,pure);vesperHeadHorn([[1.07,1.91+h,s*.24],[.88,2.02+h,s*.39],[.69,2.12+h,s*.47]],.068,s,pure);
 }
-const pureCrown=!isHybrid(),crown=plate([1.03,2.02+h,0],[1.26,2.18+h,0],[1.52,2.08+h,0],[1.86,1.92+h,0],.18,.095,'shell','body',[0,0,1],pureCrown);for(let side of [-1,1]){if(pureCrown)dorsalInlay(crown.surface,{direction:[0,1,0],bias:side*.48,half:.065});else line([[1.20,2.19+h,side*.08],[1.47,2.12+h,side*.13],[1.68,2.01+h,side*.09]],.009,'edge');}oval(1.955,1.81+h,0,.10,.085,.125,'dark');if(pureCrown)dorsalInlay(crown.surface,{direction:[0,1,0],half:.095,material:'light'});else line([[1.23,2.197+h,0],[1.48,2.14+h,0],[1.70,1.99+h,0]],.014,'light');
+const pureCrown=!isHybrid(),crown=plate([1.03,2.02+h,0],[1.26,2.18+h,0],[1.52,2.08+h,0],[1.86,1.92+h,0],.18,.095,'shell','body',[0,0,1],pureCrown);for(let side of [-1,1]){if(pureCrown)dorsalInlay(crown.surface,{direction:[0,1,0],bias:side*.48,half:.065});else line([[1.20,2.19+h,side*.08],[1.47,2.12+h,side*.13],[1.68,2.01+h,side*.09]],.009,'edge');}if(pureCrown)vesperNose(torsoSurface);else oval(1.955,1.81+h,0,.10,.085,.125,'dark');if(pureCrown)dorsalInlay(crown.surface,{direction:[0,1,0],half:.095,material:'light'});else line([[1.23,2.197+h,0],[1.48,2.14+h,0],[1.70,1.99+h,0]],.014,'light');
 // Legs: a continuous muscle profile with fitted upper and lower plates, feet and toes.
 if(!isHybrid())for(let front of [false,true])for(let s of [-1,1]){let x=front?.57:-.79,z=s*(front?.34:.29)*w,y=1.31+h,g='leg'+(front?'F':'H')+s;rig[g]={pivot:[x,y,z],side:s,front};let bend=front?-.08:.16;rig[g].joints=[[0,.02,0],[front?-.08:.12,-.51,s*.09],[.08,-y+.12,s*.10]];rig[g].gait=front?1:0;
 tube([P(0,.20,0,.07),P(-.02,.02,s*.03,.19,.21),P(bend,-.28,s*.055,.15,.14),P(front?-.08:.12,-.51,s*.09,.102,.12),P(front?.01:-.13,-.82,s*.10,.067,.083),P(.08,-y+.12,s*.10,.080,.10),P(.16,-y+.075,s*.10,.04,.035)],'skin',g,{sides:24,seg:42});

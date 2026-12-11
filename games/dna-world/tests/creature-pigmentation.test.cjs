@@ -119,3 +119,19 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Vesper dorsal plate winding',{plates,faces});
  }
+
+// Pure Vesper terminal muzzle cap: copied skin ring geometry, exact tip closure and finite winding.
+{
+ let caps=0,faces=0;
+ const v=(a,k)=>Array.from(a.slice(k,k+3)),sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ for(let lod of [.34,.48,.72,1])for(let form of [0,50,100])for(let stability of [0,50,100]){
+  const g=V.pure(73201,0);g.genes[1]=form;g.genes[3]=stability;const m=V.meshData(g,lod),body=m.parts[0],seg=Math.max(5,Math.round(Math.round(78*.72)*lod)),sides=Math.max(5,Math.round(Math.round(32*.82)*Math.sqrt(lod))),first=Math.max(1,Math.round(seg*.91)),rows=seg-first;
+  const count=(rows+2)*sides+1,parts=m.parts.filter(p=>p.group===0&&!p.pigment&&p.vertices.length/6===count&&p.indices.length===3*(2*rows+1)*sides);
+  assert.equal(parts.length,1);const p=parts[0];assert(p.vertices.every(Number.isFinite));
+  for(let j=0;j<=(rows);j++)for(let k=0;k<sides;k++){const a=((first+j)*sides+k)*6,b=(j*sides+k)*6;for(let q=0;q<3;q++)assert(Math.abs(p.vertices[b+q]-body.vertices[a+q]-.003*body.vertices[a+q+3])<2e-7);}
+  for(let k=0;k<sides;k++)assert.deepEqual(v(p.vertices,(rows*sides+k)*6),v(p.vertices,((rows+1)*sides+k)*6));
+  for(let i=0;i<p.indices.length;i+=3){const ids=[0,1,2].map(k=>p.indices[i+k]*6),[a,b,c]=ids.map(k=>v(p.vertices,k)),n=cross(sub(b,a),sub(c,a)),avg=[0,1,2].map(k=>ids.reduce((s,id)=>s+p.vertices[id+3+k],0));assert(Math.hypot(...n)>1e-10);assert(dot(n,avg)>0);faces++;}
+  caps++;
+ }
+ console.log('Vesper fitted muzzle cap',{caps,faces});
+}
