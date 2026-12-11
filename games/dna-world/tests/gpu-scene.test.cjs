@@ -16,6 +16,21 @@ function checkGPU(V,E,create){
  ok(vertices.every((v,i)=>i%7===6||Object.is(v,original[i])),"marker positions and color unchanged");
  const unprojected=original.slice();create.fadeMarkerVertices(unprojected,7,null,()=>{throw Error("no projection without rect")});
  ok(unprojected.every((v,i)=>Object.is(v,original[i])),"studio/no-body path skips projection");
+ // Long relay strips need interior vertices for the existing body fade to work.
+ const projectRelay=([x,y])=>({x,y});
+ for(const [a,b] of [[[0,100,0],[300,100,0]],[[150,-200,0],[150,400,0]],[[0,0,0],[300,200,0]],[[300,100,0],[0,100,0]]]){
+  const cuts=create.relayLinkCuts(a,b,rect,projectRelay);
+  ok(cuts[0]===0&&cuts.at(-1)===1&&cuts.length<=33&&cuts.every((t,i)=>i===0||t>cuts[i-1]),"bounded relay cuts");
+  ok(cuts.some(t=>screen(rect,projectRelay(a.map((v,i)=>v+(b[i]-v)*t)))===.45),"crossing samples body");
+  let v=[];for(const t of cuts){const p=a.map((x,i)=>x+(b[i]-x)*t);v.push(...p,.34,.85,.57,.23);}
+  create.fadeMarkerVertices(v,0,rect,projectRelay);
+  ok(v.some((x,i)=>i%7===6&&Math.abs(x-.1035)<1e-10),"middle relay alpha fades");
+  ok(v[6]===.23&&v.at(-1)===.23,"relay ends retain contrast");
+ }
+ for(const [a,b,r,p] of [[[0,-20,0],[300,-20,0],rect,projectRelay],[[0,100,0],[300,100,0],null,projectRelay],[[0,100,0],[300,100,0],rect,()=>null],[[0,100,0],[300,100,0],{...rect,right:100},projectRelay]]){
+  ok(JSON.stringify(create.relayLinkCuts(a,b,r,p))==="[0,1]","unaffected or invalid projection retains one relay strip");
+ }
+ for(let i=0;i<1000;i++){let a=[-100+i*.2,-10,0],b=[300-i*.13,250,0],c=create.relayLinkCuts(a,b,rect,projectRelay);ok(c.length>=2&&c.length<=33&&c.every((t,j)=>j===0||t>c[j-1]),"bounded relay subdivision sweep");}
  // Conservative perspective projection of both bones influencing each actual packed vertex.
  for(let frame=0;frame<12;frame++){
   const d=V.meshData(V.pure(73201+frame,frame,frame%6),.72),packed=V.packGPU(d.parts).v,bounds=create.boneMarkerBounds(packed,d.groups.length);
