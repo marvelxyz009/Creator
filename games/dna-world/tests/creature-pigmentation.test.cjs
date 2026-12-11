@@ -203,3 +203,24 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Upright lower scute and fitted seam winding',{fixtures,plates,seams,faces});
 }
+
+// Confirm the offset markings are on the exact top triangles and lower scutes
+// have no head-bone blending. This protects attachment when the head animates.
+{
+ let fixtures=0,plates=0,marks=0,vertices=0;
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub=(a,b)=>a.map((x,i)=>x-b[i]);
+ for(let f of [3,7])for(let lod of [.34,.48,.72,1])for(let st of [0,100])for(let re of [42,43]){
+  const g=V.pure(73201,f);g.genes[1]=st;g.genes[3]=st;g.genes[5]=re;const m=V.meshData(g,lod),rows=lod<.4?3:Math.max(5,Math.round(12*lod)),cols=lod<.4?4:Math.max(4,Math.round(8*Math.sqrt(lod)));
+  for(let j=0;j<m.parts.length;j++){
+   const p=m.parts[j];if(p.group!==0||p.pigment?.kind!=='shell'||p.vertices.length/6!==2*(rows+1)*(cols+1)||p.indices.length/3!==4*rows*cols+4*(rows+cols))continue;
+   const triangles=[];for(let i=0;i<6*rows*cols;i+=3){const [a,b,c]=[0,1,2].map(k=>Array.from(p.vertices.subarray(p.indices[i+k]*6,p.indices[i+k]*6+3))),u=sub(b,a),v=sub(c,a),uu=dot(u,u),uv=dot(u,v),vv=dot(v,v),den=uu*vv-uv*uv;assert(den>1e-20);triangles.push({a,u,v,uu,uv,vv,den,min:a.map((x,k)=>Math.min(x,b[k],c[k])-2e-6),max:a.map((x,k)=>Math.max(x,b[k],c[k])+2e-6)});}
+   for(let i=0;i<p.vertices.length;i+=6)assert.deepEqual(V.spineWeights(p.spine,Array.from(p.vertices.subarray(i,i+3))),[0,0,0]);
+   for(let k=1;k<=(re>42?2:1);k++){
+    const q=m.parts[j+k],v=q.vertices;for(let i=0;i<v.length;i+=6){const position=Array.from(v.subarray(i,i+3)),point=position.map((x,k)=>x-.002*v[i+k+3]);assert.deepEqual(V.spineWeights(q.spine,position),[0,0,0]);
+     assert(triangles.some(t=>{if(point.some((x,k)=>x<t.min[k]||x>t.max[k]))return false;let w=sub(point,t.a),wu=dot(w,t.u),wv=dot(w,t.v),b=(wu*t.vv-wv*t.uv)/t.den,c=(wv*t.uu-wu*t.uv)/t.den;if(b< -1e-4||c< -1e-4||b+c>1.0001)return false;return Math.hypot(...w.map((x,k)=>x-b*t.u[k]-c*t.v[k]))<2e-6;}),'Scute seam detached from parent triangle');vertices++;
+    }marks++;
+   }plates++;
+  }fixtures++;
+ }
+ console.log('Upright scute triangle attachment and skinning',{fixtures,plates,marks,vertices});
+}
