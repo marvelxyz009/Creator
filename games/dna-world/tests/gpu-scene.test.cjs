@@ -31,6 +31,17 @@ function checkGPU(V,E,create){
   ok(JSON.stringify(create.relayLinkCuts(a,b,r,p))==="[0,1]","unaffected or invalid projection retains one relay strip");
  }
  for(let i=0;i<1000;i++){let a=[-100+i*.2,-10,0],b=[300-i*.13,250,0],c=create.relayLinkCuts(a,b,rect,projectRelay);ok(c.length>=2&&c.length<=33&&c.every((t,j)=>j===0||t>c[j-1]),"bounded relay subdivision sweep");}
+ // Recorded contact coordinates must remain exact in all media.
+ const equalContact=(a,b)=>Math.abs(a-b)<1e-10;
+ for(const altitude of [-112,-56,-12,0,12,56,112])for(const dx of [-42,-14,0,14,42])for(const dy of [-42,-14,0,14,42]){
+  const f={x:280,y:560,altitude,contact:{x:280+dx,y:560+dy,altitude:altitude+14}},base=[(280+dx)/28,(altitude+14)/28+.86,(560+dy)/28],original=JSON.stringify(f),p=create.contactEffectPoint(f,null);
+  ok(p.every((v,i)=>equalContact(v,base[i])),"recorded contact point exact");
+  const q=create.contactEffectPoint(f,[base[0]+.3,base[1]+.5,base[2]-.2]);
+  ok(equalContact(q[0],base[0])&&equalContact(q[2],base[2])&&equalContact(q[1],base[1]+.325),"near socket refines only height");
+  for(const anchor of [[base[0],base[1]+2,base[2]],[base[0],base[1]-2,base[2]],[base[0]+3,base[1]+.5,base[2]],[NaN,base[1],base[2]]])ok(create.contactEffectPoint(f,anchor).every((v,i)=>equalContact(v,base[i])),"reject moved or invalid socket");
+  ok(JSON.stringify(f)===original,"contact event not mutated");
+ }
+ for(const f of [{x:28,y:56,altitude:-28},{x:28,y:56,altitude:-28,contact:{x:NaN,y:0}},{x:28,y:56,altitude:-28,contact:{x:28,y:56,altitude:NaN}}])ok(create.contactEffectPoint(f,null).every((v,i)=>equalContact(v,[1,-.14,2][i])),"fallback height and planar");
  // Conservative perspective projection of both bones influencing each actual packed vertex.
  for(let frame=0;frame<12;frame++){
   const d=V.meshData(V.pure(73201+frame,frame,frame%6),.72),packed=V.packGPU(d.parts).v,bounds=create.boneMarkerBounds(packed,d.groups.length);
@@ -198,7 +209,8 @@ function checkGPU(V,E,create){
  let totals={high:0,medium:0,low:0,maxGroups:0,grip:0,harness:0};
  for(let i=0;i<12;i++){let g=V.pure(73201+i,i,i%6),h=V.meshData(g,1),m=V.meshData(g,.72),l=V.meshData(g,.48);ok(l.triangles<m.triangles&&m.triangles<h.triangles,"LOD reduction");ok(h.groups.length<=48&&h.parts.every(p=>p.vertices.every(Number.isFinite)&&p.indices.every(n=>n<p.vertices.length/6)),"geometry bounds");ok(h.parts.every(p=>{for(let j=0;j<p.vertices.length;j+=6)if(Math.abs(Math.hypot(p.vertices[j+3],p.vertices[j+4],p.vertices[j+5])-1)>.02)return false;return true;}),"normalized anatomy normals");ok(h.socket.group>=0&&h.socket.group<h.groups.length&&h.socket.point.every(Number.isFinite),"attachment");totals.high+=h.triangles;totals.medium+=m.triangles;totals.low+=l.triangles;totals.maxGroups=Math.max(totals.maxGroups,h.groups.length);totals[h.socket.kind]++;}
  for(let i=0;i<24;i++){let a=V.pure(i*31+1,i%12,i%6),b=V.pure(i*47+7,(i+5)%12,(i+2)%6),g=V.combine(a,b,.44),d=V.meshData(g,.48);ok(d.groups.length<=48&&d.triangles>0&&d.socket.point.every(Number.isFinite)&&d.parts.every(p=>p.vertices.every(Number.isFinite)),"hybrid GPU mesh");}
- let numbers=1,draws=0,uploads=0,shaderCount=0;const constants={};const gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getUniformLocation")return(_,name)=>name;if(k==="getShaderInfoLog"||k==="getProgramInfoLog")return()=>"";if(k==="bufferSubData")return(_,offset,a,start,length)=>{if(!a.subarray(start,start+length).every(Number.isFinite))throw Error("nonfinite FX");};if(k==="bufferData")return(_,a)=>{if(a?.length&&ArrayBuffer.isView(a)){if(a instanceof Float32Array&&!a.every(Number.isFinite))throw Error("nonfinite upload");uploads++}};if(k==="drawElements"||k==="drawArrays")return(...v)=>{draws++;if(!Number.isFinite(k==="drawArrays"?v[2]:v[1]))throw Error("invalid draw count");};if(k==="shaderSource")return()=>shaderCount++;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=numbers++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:numbers++});return()=>{};}});
+ let captureContact=false,contactLights=null,contactVertices=[];
+ let numbers=1,draws=0,uploads=0,shaderCount=0;const constants={};const gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getUniformLocation")return(_,name)=>name;if(k==="getShaderInfoLog"||k==="getProgramInfoLog")return()=>"";if(k==="uniform4fv")return(name,data)=>{if(captureContact&&name==="uFXLights[0]")contactLights=Array.from(data);};if(k==="bufferSubData")return(_,offset,a,start,length)=>{const data=a.subarray(start,start+length);if(!data.every(Number.isFinite))throw Error("nonfinite FX");if(captureContact)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-1)<1e-6&&Math.abs(data[i+4]-.72)<1e-6&&Math.abs(data[i+5]-.36)<1e-6&&Math.abs(data[i+6]-.625)<1e-6)contactVertices.push(Array.from(data.subarray(i,i+3)));};if(k==="bufferData")return(_,a)=>{if(a?.length&&ArrayBuffer.isView(a)){if(a instanceof Float32Array&&!a.every(Number.isFinite))throw Error("nonfinite upload");uploads++}};if(k==="drawElements"||k==="drawArrays")return(...v)=>{draws++;if(!Number.isFinite(k==="drawArrays"?v[2]:v[1]))throw Error("invalid draw count");};if(k==="shaderSource")return()=>shaderCount++;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=numbers++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:numbers++});return()=>{};}});
  const canvas={width:0,height:0,getContext:()=>gl,getBoundingClientRect:()=>({width:960,height:640}),addEventListener(){}};
  let workerCalls=0,worker={postMessage(task){workerCalls++;let data=V.meshData(task.g,task.detail);data.packed=V.packGPU(data.parts);delete data.parts;this.onmessage({data:{key:task.key,data,ms:12}});},terminate(){}};
  const G=create(canvas,V,{adaptive:false,workerFactory:()=>worker}),w=E.create(73201,3);
@@ -272,6 +284,20 @@ function checkGPU(V,E,create){
   const stats=G.stats();
   ok(world.region.id===region&&stats.terrainChunks>0&&stats.sceneryChunks===16&&stats.draws>0,"terrain scene "+region);
  }
- G.stop();ok(!G.available(),"dispose");return {assertions:n,totals,first,after,draws,uploads};
+ G.stop();ok(!G.available(),"dispose");
+ // Capture actual submitted ring vertices and dynamic light uniforms from the renderer.
+ for(const alt of [-28,0,56]){
+  const testWorld=E.create(73201,0,"adaptive",alt<0?"glasswater":"lumen"),contactScene=create(canvas,V,{adaptive:false});contactScene.setQualityProfile(1);
+  for(let i=0;i<4;i++)contactScene.render(testWorld,1+i/60,E,0);
+  const f={x:testWorld.p.x,y:testWorld.p.y,altitude:alt,kind:"impact",life:.2,max:.32,r:18,channel:"impact",precise:true,contact:{x:testWorld.p.x+28,y:testWorld.p.y+14,altitude:alt}};
+  testWorld.effects=[f];contactLights=null;contactVertices=[];captureContact=true;contactScene.render(testWorld,1.1,E,.1);captureContact=false;
+  const expected=[f.contact.x/28,alt/28+.86,f.contact.y/28],near=(a,b)=>Math.abs(a-b)<.02;
+  ok(contactLights&&expected.every((v,i)=>near(v,contactLights[i])),"dynamic light anchored to contact in all media");
+  ok(contactVertices.length===144,"contact ring geometry count unchanged");
+  const center=Array.from({length:3},(_,k)=>(Math.max(...contactVertices.map(v=>v[k]))+Math.min(...contactVertices.map(v=>v[k])))/2);
+  ok(near(center[0],expected[0])&&near(center[1],expected[1]-.2)&&near(center[2],expected[2]),"submitted ring centered on contact");
+  contactScene.stop();
+ }
+ return {assertions:n,totals,first,after,draws,uploads};
 }
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')());console.log(checkGPU(V,E,require('../src/gpu-scene.js')));
