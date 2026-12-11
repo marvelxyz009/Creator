@@ -129,6 +129,19 @@ function checkGPU(V,E,create){
   forms.push(JSON.stringify(f));
  }
  ok(new Set(forms).size===forms.length,"distinct terrain form samples");
+ // Large cover boulders have bounded, outward-facing triangular facets and the legacy RNG footprint.
+ for(const seed of [0,42,73201,4294967295])for(let i=0;i<12;i++){
+  const x=1.25+i*2.1,z=2.25+(i%5)*3.4,r=1+i*.11,h=.4+i*.09,form=create.terrainForm(seed,x,z);
+  const source=()=>{let state=(seed+i+1)>>>0,count=0;return {rng:()=>{count++;state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;},count:()=>count}};
+  const a=source(),b=source(),q=create.terrainRockGeometry(x,0,z,r,h,a.rng,form),v=create.terrainRockGeometry(x,0,z,r,h,b.rng,form);
+  ok(a.count()===21&&b.count()===21,"cover boulder legacy RNG consumption");
+  ok(JSON.stringify(q)===JSON.stringify(v)&&q.points.length===22&&q.faces.length===35,"repeatable three-ring boulder");
+  ok(q.points.every(p=>p.every(Number.isFinite)&&p[1]>=0&&p[1]<=1.16*h+1e-9&&Math.hypot(p[0]-x,p[2]-z)<=1.20*r),"bounded boulder silhouette");
+  for(let j=0;j<q.faces.length;j++){
+   const [a,b,c]=q.faces[j].map(k=>q.points[k]),u=b.map((v,k)=>v-a[k]),v=c.map((v,k)=>v-a[k]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],center=a.map((v,k)=>(v+b[k]+c[k])/3);
+   ok(Math.hypot(...n)>1e-8&&(j<28?n[0]*(center[0]-x)+n[2]*(center[2]-z)>0:n[1]>0),"nondegenerate outward boulder facet");
+  }
+ }
  const base=[1,.18,3],mid=[.9,1.8,2.8],top=[1.3,3,3.3];
  for(const [t,p] of [[0,base],[.31,[.95,.99,2.9]],[.62,mid],[.81,[1.1,2.4,3.05]],[1,top]]){
   const q=create.terrainTrunkPoint(base,mid,top,t);
