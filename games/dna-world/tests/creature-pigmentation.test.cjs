@@ -79,7 +79,7 @@ console.log('Creature pigmentation',counts);
   // Inlay meshes are unpigmented, indexed as sequential independent triangles.
   const seams=m.parts.filter((p,i)=>i>=11&&p.group===0&&!p.pigment&&p.indices.length>0&&p.vertices.length/6===p.indices.length&&p.indices.every((x,j)=>x===j));
   // Three crown and two jaw inlays are always present on pure Vesper.
-  assert.equal(seams.length,13+(relation>30?6:0)+(memory>33?4:0)+(relation>52?2:0));
+  assert.equal(seams.length,17+(g.genes[4]>45?2:0)+(relation>30?6:0)+(memory>33?4:0)+(relation>52?2:0));
   assert.equal(seams.filter(p=>p.mat.glow===1.25).length,2);
   const parents=m.parts.filter(p=>p.group===0&&p.pigment).map(p=>{const ts=[];for(let j=0;j<p.indices.length;j+=3){let t=[0,1,2].map(k=>v(p.vertices,p.indices[j+k]*6));ts.push({t,min:[0,1,2].map(k=>Math.min(...t.map(q=>q[k]))),max:[0,1,2].map(k=>Math.max(...t.map(q=>q[k])))});}return ts;});
   function near(p,ts){let best=Infinity;for(let {t,min,max} of ts){if(p.some((x,k)=>x<min[k]-2e-6||x>max[k]+2e-6))continue;best=Math.min(best,triangle(p,...t));if(best<1e-7)break;}return best;}
