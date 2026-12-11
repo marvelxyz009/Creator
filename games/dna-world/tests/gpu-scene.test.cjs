@@ -209,8 +209,8 @@ function checkGPU(V,E,create){
  let totals={high:0,medium:0,low:0,maxGroups:0,grip:0,harness:0};
  for(let i=0;i<12;i++){let g=V.pure(73201+i,i,i%6),h=V.meshData(g,1),m=V.meshData(g,.72),l=V.meshData(g,.48);ok(l.triangles<m.triangles&&m.triangles<h.triangles,"LOD reduction");ok(h.groups.length<=48&&h.parts.every(p=>p.vertices.every(Number.isFinite)&&p.indices.every(n=>n<p.vertices.length/6)),"geometry bounds");ok(h.parts.every(p=>{for(let j=0;j<p.vertices.length;j+=6)if(Math.abs(Math.hypot(p.vertices[j+3],p.vertices[j+4],p.vertices[j+5])-1)>.02)return false;return true;}),"normalized anatomy normals");ok(h.socket.group>=0&&h.socket.group<h.groups.length&&h.socket.point.every(Number.isFinite),"attachment");totals.high+=h.triangles;totals.medium+=m.triangles;totals.low+=l.triangles;totals.maxGroups=Math.max(totals.maxGroups,h.groups.length);totals[h.socket.kind]++;}
  for(let i=0;i<24;i++){let a=V.pure(i*31+1,i%12,i%6),b=V.pure(i*47+7,(i+5)%12,(i+2)%6),g=V.combine(a,b,.44),d=V.meshData(g,.48);ok(d.groups.length<=48&&d.triangles>0&&d.socket.point.every(Number.isFinite)&&d.parts.every(p=>p.vertices.every(Number.isFinite)),"hybrid GPU mesh");}
- let captureTrail=false,trailVertices=0;let captureContact=false,contactLights=null,contactVertices=[];
- let numbers=1,draws=0,uploads=0,shaderCount=0;const constants={};const gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getUniformLocation")return(_,name)=>name;if(k==="getShaderInfoLog"||k==="getProgramInfoLog")return()=>"";if(k==="uniform4fv")return(name,data)=>{if(captureContact&&name==="uFXLights[0]")contactLights=Array.from(data);};if(k==="bufferSubData")return(_,offset,a,start,length)=>{const data=a.subarray(start,start+length);if(!data.every(Number.isFinite))throw Error("nonfinite FX");if(captureTrail)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-.97)<1e-6&&Math.abs(data[i+4]-1)<1e-6&&Math.abs(data[i+5]-.88)<1e-6)trailVertices++;if(captureContact)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-1)<1e-6&&Math.abs(data[i+4]-.72)<1e-6&&Math.abs(data[i+5]-.36)<1e-6&&Math.abs(data[i+6]-.625)<1e-6)contactVertices.push(Array.from(data.subarray(i,i+3)));};if(k==="bufferData")return(_,a)=>{if(a?.length&&ArrayBuffer.isView(a)){if(a instanceof Float32Array&&!a.every(Number.isFinite))throw Error("nonfinite upload");uploads++}};if(k==="drawElements"||k==="drawArrays")return(...v)=>{draws++;if(!Number.isFinite(k==="drawArrays"?v[2]:v[1]))throw Error("invalid draw count");};if(k==="shaderSource")return()=>shaderCount++;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=numbers++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:numbers++});return()=>{};}});
+ let captureArrow=false,arrowTips=[];let captureTrail=false,trailVertices=0;let captureContact=false,contactLights=null,contactVertices=[];
+ let numbers=1,draws=0,uploads=0,shaderCount=0;const constants={};const gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getUniformLocation")return(_,name)=>name;if(k==="getShaderInfoLog"||k==="getProgramInfoLog")return()=>"";if(k==="uniform4fv")return(name,data)=>{if(captureContact&&name==="uFXLights[0]")contactLights=Array.from(data);};if(k==="bufferSubData")return(_,offset,a,start,length)=>{const data=a.subarray(start,start+length);if(!data.every(Number.isFinite))throw Error("nonfinite FX");if(captureArrow)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-1)<1e-6&&Math.abs(data[i+4]-.96)<1e-6&&Math.abs(data[i+5]-.78)<1e-6&&Math.abs(data[i+6]-1)<1e-6)arrowTips.push(Array.from(data.subarray(i,i+3)));if(captureTrail)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-.97)<1e-6&&Math.abs(data[i+4]-1)<1e-6&&Math.abs(data[i+5]-.88)<1e-6)trailVertices++;if(captureContact)for(let i=0;i+6<data.length;i+=7)if(Math.abs(data[i+3]-1)<1e-6&&Math.abs(data[i+4]-.72)<1e-6&&Math.abs(data[i+5]-.36)<1e-6&&Math.abs(data[i+6]-.625)<1e-6)contactVertices.push(Array.from(data.subarray(i,i+3)));};if(k==="bufferData")return(_,a)=>{if(a?.length&&ArrayBuffer.isView(a)){if(a instanceof Float32Array&&!a.every(Number.isFinite))throw Error("nonfinite upload");uploads++}};if(k==="drawElements"||k==="drawArrays")return(...v)=>{draws++;if(!Number.isFinite(k==="drawArrays"?v[2]:v[1]))throw Error("invalid draw count");};if(k==="shaderSource")return()=>shaderCount++;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=numbers++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:numbers++});return()=>{};}});
  const canvas={width:0,height:0,getContext:()=>gl,getBoundingClientRect:()=>({width:960,height:640}),addEventListener(){}};
  let workerCalls=0,worker={postMessage(task){workerCalls++;let data=V.meshData(task.g,task.detail);data.packed=V.packGPU(data.parts);delete data.parts;this.onmessage({data:{key:task.key,data,ms:12}});},terminate(){}};
  const G=create(canvas,V,{adaptive:false,workerFactory:()=>worker}),w=E.create(73201,3);
@@ -430,6 +430,25 @@ function checkGPU(V,E,create){
   }
   if(mode==="bite")ok(released&&peak===0,"real bite does not emit held blade trail");
   else ok(checked,"visible actual blade trail before discontinuity "+mode);
+  scene.stop();
+ }
+ // Delayed first render must never launch an already-committed arrow from a different weapon/location.
+ for(const mode of ["normal","switch","teleport","altitude","hidden"])for(const spatial of [false,true]){
+  const scene=create(canvas,V,{adaptive:false}),world=E.create(73201,0);
+  world.enemies=[];E.switchWeapon(world,2);world.p.attack=0;let t=1;
+  const draw=()=>{arrowTips=[];captureArrow=true;scene.render(world,t,E,world.clock);captureArrow=false;t+=1/60;return arrowTips[0];};
+  for(let i=0;i<6;i++)draw();
+  ok(E.strike(world,world.p.x+150,world.p.y,false,spatial?60:undefined)&&world.projectiles.length===1,"actual bow projectile launched");
+  const shot=world.projectiles[0],logical=()=>[shot.x/28,.86+shot.altitude/28,shot.y/28],dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  if(mode==="switch")ok(E.switchWeapon(world,0),"weapon switch before first projectile render");
+  if(mode==="teleport")world.p.x+=224;
+  if(mode==="altitude")world.p.altitude=(world.p.altitude||0)+112;
+  if(mode==="hidden")world.reviewHideWeapon=true;
+  const before=JSON.stringify(shot),tip=draw(),socket=scene.emitterDiagnostics().find(x=>x.id===-1).weapon;
+  ok(tip?.every(Number.isFinite),"submitted arrow tip "+mode);
+  ok(mode==="normal"?socket&&dist(tip,socket)<1e-5&&dist(tip,logical())>.1:dist(tip,logical())<1e-5,"arrow origin follows committed provenance "+mode);
+  ok(JSON.stringify(shot)===before,"render does not mutate projectile");
+  if(mode!=="normal"){E.step(world,{},1/60);ok(world.projectiles.includes(shot),"projectile still active after actual step");const next=draw();ok(next&&dist(next,logical())<1e-5,"fallback follows logical path on subsequent frame");}
   scene.stop();
  }
  // Exercise all region terrain generators, not just the default Lumen.
