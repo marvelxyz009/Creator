@@ -155,3 +155,25 @@ console.log('Creature pigmentation',counts);
  }
  console.log('Pure Mycel and Vesper limb sweep winding',{fixtures,parts,faces});
 }
+
+// Nacre's pure flank gills and fitted seams: both sides, all shipped LODs,
+// and the optional horn/resonance branches which shift the second side.
+{
+ let fixtures=0,plates=0,inlays=0,faces=0;
+ function verifyFlank(g,lod){
+  const m=V.meshData(g,lod),second=37+(g.genes[4]>42?2:0)+(g.genes[5]>42?1:0);
+  for(let first of [10,second])for(let j=0;j<12;j++){
+   const p=m.parts[first+j],plate=j%2===0;assert.equal(p.group,0);
+   assert.equal(p.pigment?.kind==='shell',plate);assert(p.vertices.every(Number.isFinite));assert(p.indices.length>0);
+   const v=p.vertices;for(let i=0;i<p.indices.length;i+=3){
+    const a=p.indices[i]*6,b=p.indices[i+1]*6,c=p.indices[i+2]*6;assert([a,b,c].every(k=>k>=0&&k+5<v.length));
+    const x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2],u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2];
+    const nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;assert(Math.hypot(nx,ny,nz)>1e-10);
+    assert(nx*(v[a+3]+v[b+3]+v[c+3])+ny*(v[a+4]+v[b+4]+v[c+4])+nz*(v[a+5]+v[b+5]+v[c+5])>0);faces++;
+   }if(plate)plates++;else inlays++;
+  }fixtures++;
+ }
+ for(let seed of [73201,24491,99991])for(let lod of [.34,.48,.72,1])for(let form of [0,50,100])for(let st of [0,50,100]){let g=V.pure(seed,1);g.genes[1]=form;g.genes[3]=st;verifyFlank(g,lod);}
+ for(let lod of [.34,1])for(let mu of [0,42,43,100])for(let re of [0,42,43,100]){let g=V.pure(73201,1);g.genes[4]=mu;g.genes[5]=re;verifyFlank(g,lod);}
+ console.log('Nacre flank gill winding',{fixtures,plates,inlays,faces});
+}
