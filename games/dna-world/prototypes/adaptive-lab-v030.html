@@ -2143,6 +2143,8 @@ function softJointAngles(kind,actor,time,side=1,index=0,action=null,gait=0){
  let r=cl((t-.36)/.64,0,1),ease=x=>{x=cl(x,0,1);return x*x*(3-2*x);},snap=r<.22?-.45+1.05*ease(r/.22):.60*(1-ease((r-.22)/.78));
  let accent=matched&&!dead?(wind?-.45*envelope:release?snap:0):0,weak=1-h,health=.18+.82*h;
  let fall=dead?cl(finite(actor.deathAge)/.72,0,1):0,lag=Math.sin(cycle),lag2=Math.cos(cycle-.62);
+ // A dead appendage must be time-invariant, including signed-zero components.
+ if(dead){if(wing)return [-side*(.38*weak+.50*fall),0,-.12*weak];if(fin)return [-side*(.20*weak+.26*fall),0,0];if(tail)return [0,0,-.26*weak-.35*fall];return [0,0,-.28*weak-.42*fall];}
  if(wing)return [side*((flap?.46:flight?.10:.17)*lag*drive*health+accent*health-.38*weak-.50*fall),side*.11*lag2*drive*health,.08*lag*health*drive-.12*weak];
  if(fin)return [side*(.23*lag*drive*health-.20*weak-.26*fall),side*.10*lag2*drive*health,.07*lag*drive*health];
  if(tail)return [0,(swim?.48:.26)*lag*drive*health+accent*health,.10*lag2*drive*health-.26*weak-.35*fall];
