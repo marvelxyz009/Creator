@@ -640,6 +640,31 @@ function checkGPU(V,E,create){
   scene.stop();
  }
 
+
+ // Real engine-driven warden Hold behavior, rather than setting the NPC heading each frame.
+ for(const frame of [0,2,3,7]){
+  const world=E.create(73201,0,"adaptive","lumen"),npc=world.enemies[0],scene=create(canvas,V,{adaptive:false});
+  world.enemies=[npc];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(npc,{genome:V.pure(73201,frame,0),x:world.p.x+40,y:world.p.y+12,dir:0,moving:false,altitude:0,waterborne:false,cd:100,skillCD:100,organCD:100,masteryCD:100});
+  const draw=t=>{scene.render(world,1+t,E,t);return scene.emitterDiagnostics().find(m=>m.id===npc.id)?.feet;};
+  for(let i=0;i<10;i++)draw(i/60);
+  const initial=draw(10/60),xy=[npc.x,npc.y];ok(initial?.length>=2,"warden mesh ready");let prev=initial,peak=0,lift=0,support=0,clamps=0,swings=new Set();
+  for(let i=11;i<=80;i++){
+   E.step(world,{},1/60);
+   const f=draw(10/60+world.clock);
+   ok(npc.intent==="Hold"&&!npc.moving&&npc.x===xy[0]&&npc.y===xy[1],"warden actually tracks while holding position");
+   ok(f?.length===initial.length&&f.every(q=>q.p.every(Number.isFinite)),"warden foot pose finite");
+   peak=Math.max(peak,...f.map((q,j)=>Math.hypot(...q.p.map((v,k)=>v-prev[j].p[k]))));
+   lift=Math.max(lift,...f.map((q,j)=>q.p[1]-initial[j].p[1]));
+   if(f.some(q=>q.stance)){support++;f.forEach((q,j)=>{if(!q.stance&&q.p[1]-initial[j].p[1]>.04)swings.add(j);});}
+   clamps+=f.filter(q=>q.clamped).length;prev=f;
+  }
+  ok(Math.abs(npc.dir)>2.8&&support>20&&swings.size===initial.length&&lift>.08&&lift<.13&&clamps===0,"actual warden turn support and anatomical reach");
+  ok(peak<({0:.24,2:.42,3:.33,7:.34}[frame]),"warden turn peak bounded");
+  ok(prev.every((q,j)=>Math.abs(q.p[1]-initial[j].p[1])<1e-5),"warden turn settles");
+  console.log("Warden pivot",{frame,peak,lift,support,clamps});scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
