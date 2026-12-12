@@ -878,6 +878,31 @@ function checkGPU(V,E,create){
   scene.stop();
  }
 
+
+ // A visual turn already in progress must not survive a genome change or a discontinuous position reset.
+ {
+  const bearing=m=>Math.atan2(m.head[2]-m.core[2],m.head[0]-m.core[0]),angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  for(const mode of ["mutation","teleport","rewind","attack","ordinary"]){
+   const world=E.create(73201,0,"adaptive","glasswater"),basin=world.region.water,scene=create(canvas,V,{adaptive:false});
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{x:basin.x+20,y:basin.y,dir:0,altitude:-12,moving:false,waterborne:true});
+   let t=0;scene.render(world,1,E,0);
+   for(let i=1;i<80;i++){E.step(world,i<30?{x:1,dive:true}:{x:-1,dive:true},1/60);t=world.clock;scene.render(world,1+t,E,t);if(i>=30&&angle(world.p.dir,0)>.1)break;}
+   const pose=scene.emitterDiagnostics().find(m=>m.id===-1),before=angle(bearing(pose),world.p.dir);
+   ok(before>2.8,"actual underwater reversal has a pending visual turn");
+   if(mode==="mutation"){world.pending={id:-1,genome:V.combine(world.p.genome,V.pure(73202,1,1),.35)};ok(E.decide(world,true),"accepted mutation during visual turn");}
+   if(mode==="teleport")world.p.x+=80;
+   if(mode==="rewind")t-=.1;
+   if(mode==="attack")ok(E.queueWeapon(world,world.p.x-100,world.p.y),"actual attack during visual turn");
+   scene.render(world,1+t+.001,E,t);const p=scene.emitterDiagnostics().find(m=>m.id===-1);
+   const fresh=create(canvas,V,{adaptive:false});fresh.setQualityProfile(0);fresh.render(world,1+t,E,t);const q=fresh.emitterDiagnostics().find(m=>m.id===-1),error=angle(bearing(p),bearing(q));
+   ok(Number.isFinite(error)&&(mode==="ordinary"?error>2.8:error<.025),"heading discontinuity resets but a paused ordinary turn is retained");
+   if(mode==="ordinary")ok(angle(bearing(p),bearing(pose))<.00001,"paused heading unchanged without reset");
+   console.log("Amphibious heading reset",{mode,error});
+   fresh.stop();scene.stop();
+  }
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
