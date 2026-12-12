@@ -665,6 +665,30 @@ function checkGPU(V,E,create){
   console.log("Warden pivot",{frame,peak,lift,support,clamps});scene.stop();
  }
 
+
+ // A six-leg stationary turn can be interrupted by real player locomotion.
+ for(const [turn,x,y] of [[2.7,-1,.4],[-2.7,-1,-.4],[2.7,1,0]])for(const stop of [5,12,21]){
+  const world=E.create(73201,2),scene=create(canvas,V,{adaptive:false});
+  world.p.genome=V.pure(73201,2,0);world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+  const draw=(t,v=t)=>{scene.render(world,1+t,E,v);return scene.emitterDiagnostics().find(m=>m.id===-1).feet;};
+  for(let i=0;i<10;i++)draw(i/60);
+  let prev=draw(10/60);ok(prev.length===6,"six-leg rig ready");
+  world.p.dir=turn;for(let i=1;i<=stop;i++)prev=draw((10+i)/60);
+  const start=[world.p.x,world.p.y];let first=0,peak=0,clamps=0;
+  for(let i=1;i<=18;i++){
+   E.step(world,{x,y},1/60);let t=(10+stop+i)/60,f=draw(t);
+   ok(f.length===6&&f.every(q=>q.p.every(Number.isFinite))&&world.p.moving,"real walk and finite interrupted pivot pose");
+   const d=Math.max(...f.map((q,j)=>Math.hypot(...q.p.map((v,k)=>v-prev[j].p[k]))));
+   if(i===1){first=d;const held=draw(t+.001,t);ok(held.every((q,j)=>Math.hypot(...q.p.map((v,k)=>v-f[j].p[k]))<1e-5),"pivot exit pauses with visual clock");}
+   peak=Math.max(peak,d);clamps+=f.filter(q=>q.clamped).length;prev=f;
+  }
+  ok(Math.hypot(world.p.x-start[0],world.p.y-start[1])>1&&clamps===0,"real walking distance and anatomical reach after pivot");
+  if(x<0)ok(first<.27&&peak<.80,"aligned six-leg turn exit reduces first step snap");
+  else{const reference={5:[.1503043226,.5209210884],12:[.4187321723,.5440461549],21:[.6911003171,.6911003171]}[stop];ok(Math.abs(first-reference[0])<1e-5&&Math.abs(peak-reference[1])<1e-5,"reversal preserves responsive prior heading");}
+  console.log("Interrupted pivot",{turn,x,stop,first,peak,clamps});scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
