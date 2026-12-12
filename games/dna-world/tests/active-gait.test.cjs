@@ -7,7 +7,7 @@ function scene(){let s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);
 function get(s){return s.emitterDiagnostics().find(x=>x.id===-1);}
 function diff(a,b){const points=m=>[m.head,m.core,m.jaw,...m.limbs.map(l=>l.p),...m.feet.map(f=>f.p)].filter(Boolean);let x=points(a),y=points(b);assert.equal(x.length,y.length);return Math.max(...x.map((p,i)=>Math.hypot(...p.map((v,j)=>v-y[i][j]))));}
 let failures=0,fixtures=0;
-for(const [frame,donor] of [[0,1],[4,0],[7,4]]){
+for(const [frame,donor] of [[0,1],[4,0],[7,4],...Array.from({length:12},(_,i)=>[i,(i+5)%12])]){
  const w=E.create(73201,frame,'adaptive','stilldunes'),s=scene();w.enemies=[];w.reviewHideWeapon=true;
  for(let i=0;i<30;i++){E.step(w,{x:1},1/60);s.render(w,w.clock,E,w.clock);}
  assert(w.p.moving,'real movement before mutation');const t=w.clock;
@@ -22,4 +22,4 @@ for(const [frame,donor] of [[0,1],[4,0],[7,4]]){
  assert(resumed>.01,'real movement resumes after mutation');
  fresh.stop();s.stop();
 }
-assert.equal(fixtures,3);assert.equal(failures,0,'active mutation must agree with first render of active actor');
+assert.equal(fixtures,15);assert.equal(failures,0,'active mutation must agree with first render of active actor');
