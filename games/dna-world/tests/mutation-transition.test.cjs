@@ -23,3 +23,20 @@ for(const [frame,donor] of [[0,1],[0,7],[2,1]]){
  fresh.stop();s.stop();
 }
 assert.equal(fixtures,3);assert.equal(failures,0,'mutation must not inherit residual wet animation from old anatomy');
+
+failures=0;fixtures=0;
+for(const mode of ['gait','flap'])for(const [frame,donor] of [[0,1],[4,0],[7,4]]){
+ const w=E.create(73201,frame,'adaptive','lumen'),s=scene();w.enemies=[];w.reviewHideWeapon=true;
+ Object.assign(w.p,{dir:0,altitude:mode==='flap'?40:0,moving:mode==='gait',waterborne:false,flightActive:mode==='flap',motionTime:2});
+ for(let i=0;i<30;i++)s.render(w,1+i/60,E,1+i/60);
+ const t=1+29/60;Object.assign(w.p,{moving:false,flightActive:false});
+ s.render(w,t+.001,E,t);const before=get(s);
+ w.p.genome=JSON.parse(JSON.stringify(w.p.genome));s.render(w,t+.0015,E,t);assert(diff(before,get(s))<1e-8);
+ w.pending={id:-1,genome:V.combine(w.p.genome,V.pure(73202,donor,2),.36)};assert(E.decide(w,true));
+ s.render(w,t+.002,E,t);const after=get(s),fresh=scene();fresh.render(w,t,E,t);const expected=get(fresh),error=diff(after,expected);
+ console.log({mode,frame,donor,error});fixtures++;
+ if(error>1e-5||after.feet.some((f,i)=>f.stance!==expected.feet[i].stance))failures++;
+ for(let i=1;i<=4;i++){s.render(w,t+.002+i/60,E,t);assert(diff(after,get(s))<1e-8,'paused mutation pose remains stable');}
+ fresh.stop();s.stop();
+}
+assert.equal(fixtures,6);assert.equal(failures,0,'mutation must reset residual gait and flap animation');
