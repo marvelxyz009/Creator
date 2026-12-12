@@ -577,6 +577,29 @@ function checkGPU(V,E,create){
    ok(JSON.stringify(f)===before,"delivery does not mutate event");scene.stop();
   }
  }
+
+ // Ordinary stationary turns lift alternating support groups without a walking or combat action.
+ for(const frame of [0,7])for(const turn of [-2.7,2.7]){
+  const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+  world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+  const draw=(t,v=t)=>{scene.render(world,1+t,E,v);return scene.emitterDiagnostics().find(m=>m.id===-1).feet;};
+  for(let i=0;i<10;i++)draw(i/60);
+  const initial=draw(10/60),xy=[world.p.x,world.p.y];let previous=initial,peak=0,lift=0,support=0,swings=new Set(),clamps=0;
+  world.p.dir=turn;
+  for(let i=11;i<=70;i++){
+   const f=draw(i/60);peak=Math.max(peak,...f.map((q,j)=>Math.hypot(...q.p.map((v,k)=>v-previous[j].p[k]))));
+   lift=Math.max(lift,...f.map((q,j)=>q.p[1]-initial[j].p[1]));
+   if(f.some(q=>q.stance)){support++;f.forEach((q,j)=>{if(!q.stance&&q.p[1]-initial[j].p[1]>.04)swings.add(j);});}
+   clamps+=f.filter(q=>q.clamped).length;previous=f;
+   if(i===18){const held=draw(i/60+.001,i/60);ok(held.every((q,j)=>Math.hypot(...q.p.map((v,k)=>v-f[j].p[k]))<1e-5),"pivot pauses with simulation clock");}
+  }
+  ok(support>20&&swings.size===initial.length&&lift>.10&&lift<.16,"alternating pivot support and lift");
+  ok(peak<(frame===0?.42:.35)&&clamps===0,"bounded stationary pivot foot motion");
+  ok(previous.every((q,j)=>Math.abs(q.p[1]-initial[j].p[1])<1e-5)&&world.p.x===xy[0]&&world.p.y===xy[1]&&!world.p.moving,"pivot finishes planted without changing simulation position");
+  console.log("Stationary pivot",{frame,turn,peak,lift,support,clamps});scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
