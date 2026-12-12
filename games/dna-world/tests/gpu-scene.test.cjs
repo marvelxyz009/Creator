@@ -789,6 +789,34 @@ function checkGPU(V,E,create){
   console.log("Dry tail active-time",{frame,mate,error,peak:peak(a.tails),stop:stop(a.tails),peak100:peak(b.tails),stop100:stop(b.tails),clamps:[a.clamps,b.clamps]});
  }
 
+
+ // A real queued weapon attack must retain the new tail pose without changing its timing or leg reach.
+ for(const [frame,mate,limits,reach] of [[0,null,[.40,.786,.763],[94,94]],[0,1,[.35,.807,.785],[62,60]],[2,1,[.24,.836,.820],[34,34]]]){
+  const trace=age=>{
+   const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+   if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+   let tails=[],active=[],clamps=0;
+   for(let i=0;i<130;i++){
+    if(i)E.step(world,{x:1,y:0},1/60);
+    if(i===65)ok(E.queueWeapon(world,world.p.x+150,world.p.y),"real walking weapon action");
+    let t=age+world.clock;scene.render(world,1+t,E,t);
+    const m=scene.emitterDiagnostics().find(m=>m.id===-1),tail=m?.limbs.find(q=>q.kind==="tail");
+    ok(tail&&tail.p.every(Number.isFinite)&&m.feet.every(q=>q.p.every(Number.isFinite)),"moving attack tail and feet finite");
+    tails.push(tail.p);active.push(!!world.p.weaponQueue||world.p.castAnim>0);clamps+=m.feet.filter(q=>q.clamped).length;
+   }
+   scene.stop();return {tails,active,clamps};
+  };
+  const a=trace(0),b=trace(100),distance=(p,q)=>Math.hypot(...p.map((v,k)=>v-q[k]));
+  const peak=t=>Math.max(...t.tails.map((p,i)=>i&&t.active[i]?distance(p,t.tails[i-1]):0));
+  const error=Math.max(...a.tails.map((p,i)=>a.active[i]?distance(p,b.tails[i]):0));
+  ok(a.active.filter(Boolean).length===27&&a.active.every((v,i)=>v===b.active[i]),"weapon timing retained");
+  ok(error<limits[0]&&peak(a)<limits[1]&&peak(b)<limits[2],"moving attack tail age deviation and peak bounded");
+  ok(a.clamps===reach[0]&&b.clamps===reach[1],"moving attack tail preserves reach");
+  console.log("Dry tail attack",{frame,mate,error,peak:peak(a),peak100:peak(b),clamps:[a.clamps,b.clamps]});
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
