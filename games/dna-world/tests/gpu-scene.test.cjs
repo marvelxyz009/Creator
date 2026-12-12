@@ -689,6 +689,25 @@ function checkGPU(V,E,create){
   console.log("Interrupted pivot",{turn,x,stop,first,peak,clamps});scene.stop();
  }
 
+
+ // Residual swing lift must never remove the supporting tripod during pivot-to-walk.
+ for(const [walk,stop] of [[0,5],[0,9],[0,12],[0,17],[0,21],[3,17],[3,21],[7,17],[7,21],[15,17],[31,21]]){
+  const world=E.create(73201,2),scene=create(canvas,V,{adaptive:false});world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+  const draw=(t=world.clock)=>{scene.render(world,1+t,E,t);return scene.emitterDiagnostics().find(m=>m.id===-1).feet;};
+  draw(0);for(let i=0;i<walk;i++){E.step(world,{x:1},1/60);draw();}
+  for(let i=0;i<45;i++){E.step(world,{},1/60);draw();}
+  let prev=draw();world.p.dir=2.7;for(let i=1;i<=stop;i++){E.step(world,{},1/60);prev=draw();}
+  let vertical=0,clamps=0;
+  for(let i=1;i<=18;i++){
+   E.step(world,{x:-1,y:.4},1/60);const f=draw();
+   ok(f.length===6&&f.filter(q=>q.stance).length>=3&&f.every(q=>q.p.every(Number.isFinite)),"pivot exit retains supporting tripod after actual prior travel");
+   vertical=Math.max(vertical,...f.map((q,j)=>Math.abs(q.p[1]-prev[j].p[1])));clamps+=f.filter(q=>q.clamped).length;prev=f;
+  }
+  ok(clamps===0,"pivot exit lift preserves reach");if(walk===0)ok(vertical<.085,"fresh pivot exit vertical snap bounded");
+  console.log("Pivot exit tripod",{walk,stop,vertical,clamps});scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
