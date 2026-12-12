@@ -552,6 +552,31 @@ function checkGPU(V,E,create){
    ok(JSON.stringify(f)===before,"planar release render does not alter event");scene.stop();
   }
  }
+
+ // Delayed first render of beam/chain releases must not chase a relocated target.
+ for(const kind of ["beam","chain"]){
+  let baseline=null;
+  for(const mode of ["missing","normal","horizontal","vertical","cached"]){
+   const world=E.create(73201,kind==="beam"?0:11),npc=world.enemies.find(e=>!e.boss);
+   world.enemies=[npc];world.p.energy=100;world.reviewHideWeapon=true;
+   Object.assign(npc,{x:world.p.x+65,y:world.p.y,altitude:0,waterborne:false,hp:1000,maxHp:1000,shield:0,invuln:0,defense:null});
+   const scene=create(canvas,V,{adaptive:false});scene.setQualityProfile(1);
+   for(let i=0;i<5;i++)scene.render(world,1+i/60,E,0);
+   ok(E.castDNA(world,"Q",world.p.x+100,world.p.y),"actual DNA delivery "+kind);
+   const event=world.effects.find(f=>f.kind==="dnaCast");
+   ok(event?.shape===kind&&event.points.length===1&&event.points[0].outcome==="hit"&&event.points[0].contact,"actual recorded target contact");
+   const f={...event,color:"#123456",signature:undefined,life:event.max*.5};world.effects=[f];
+   if(mode==="missing")world.enemies=[];if(mode==="horizontal")npc.y+=84;if(mode==="vertical")npc.altitude=56;
+   const before=JSON.stringify(f),draw=t=>{organAccent=[];captureOrganAccent=true;scene.render(world,t,E,.1);captureOrganAccent=false;return organAccent;};
+   const p=draw(1.1);if(!baseline)baseline=p;
+   const meta=scene.emitterDiagnostics().find(m=>m.id===npc.id);
+   ok(p.length===(kind==="beam"?228:84)&&(mode==="missing"?!meta:!!meta),"delivery geometry and target visibility "+mode);
+   const delta=(a,b)=>Math.max(...a.map((q,i)=>Math.hypot(...q.slice(0,3).map((v,k)=>v-b[i][k]))));
+   ok(delta(p,baseline)<(mode==="normal"||mode==="cached"?.15:1e-5),"delivery anchored to recorded target "+mode);
+   if(mode==="cached"){npc.y+=84;const q=draw(1.2);ok(q.length===p.length&&delta(p,q)<1e-5,"delivery remains cached across later movement");}
+   ok(JSON.stringify(f)===before,"delivery does not mutate event");scene.stop();
+  }
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
