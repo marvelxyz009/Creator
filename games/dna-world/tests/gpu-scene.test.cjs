@@ -533,6 +533,25 @@ function checkGPU(V,E,create){
   if(mode==="cached"){world.p.x+=56;const q=draw(1.2);ok(q&&Math.hypot(...q.map((v,i)=>v-p[i]))<1e-5,"committed source cached across later movement");}
   ok(JSON.stringify(f)===before,"DNA cast event remains unchanged");scene.stop();
  }
+
+ // Actual planar DNA/self/weapon releases must retain depth for rings, crescents and sparks.
+ for(const mode of ["arc","self","blade"]){
+  let baseline=null;
+  for(const alt of [0,-28,-56]){
+   const world=E.create(73201,2,"adaptive","glasswater"),basin=E.waterBasin(world);
+   Object.assign(world.p,{x:basin.x,y:basin.y,altitude:alt,waterborne:true,energy:100});world.enemies=[];world.reviewHideWeapon=true;
+   const scene=create(canvas,V,{adaptive:false});scene.setQualityProfile(1);
+   ok(mode==="blade"?E.strike(world,world.p.x+70,world.p.y):E.castDNA(world,mode==="arc"?"Q":"R",world.p.x+70,world.p.y),"actual planar release "+mode);
+   const event=world.effects.find(f=>f.kind==="dnaCast");
+   ok(event&&!event.spatialAim&&(event.altitude||0)===alt&&event.shape===(mode==="self"?"self":"arc")&&(mode!=="blade"||event.weaponId==="blade"),"actual cast depth "+mode);
+   const f={...event,sourceId:undefined,color:"#123456",signature:undefined,life:event.max*.5};world.effects=[f];
+   organAccent=[];captureOrganAccent=true;const before=JSON.stringify(f);scene.render(world,1,E,world.clock);captureOrganAccent=false;
+   ok(organAccent.length===(mode==="self"?1068:576),"planar release geometry present");
+   if(!baseline)baseline=organAccent;
+   ok(organAccent.every((p,i)=>Math.abs(p[0]-baseline[i][0])<.03&&Math.abs(p[2]-baseline[i][2])<.03&&Math.abs(p[1]-baseline[i][1]-alt/28)<.03),"planar release translates to committed depth "+mode+" "+alt);
+   ok(JSON.stringify(f)===before,"planar release render does not alter event");scene.stop();
+  }
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
