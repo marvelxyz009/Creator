@@ -10,13 +10,14 @@ function makeSurfaceAtlas(size=128){
  const out=new Uint8Array(size*size*4),clamp=v=>Math.max(0,Math.min(1,v)),tau=Math.PI*2,fract=v=>v-Math.floor(v),smooth=v=>v*v*(3-2*v),mix=(a,b,t)=>a+(b-a)*t;
  function hash(x,y,salt=0){let h=(Math.imul(x+193,374761393)^Math.imul(y+419,668265263)^Math.imul(salt+11,1597334677))>>>0;h=Math.imul(h^(h>>>13),1274126177)>>>0;return ((h^(h>>>16))>>>0)/4294967295;}
  // Periodic value noise: coarse mottling does not jump at tile or lattice boundaries.
- function noise(u,v,cells,salt){let x=u*cells,y=v*cells,i=Math.floor(x),j=Math.floor(y),a=smooth(fract(x)),b=smooth(fract(y)),wrap=k=>((k%cells)+cells)%cells;return mix(mix(hash(wrap(i),wrap(j),salt),hash(wrap(i+1),wrap(j),salt),a),mix(hash(wrap(i),wrap(j+1),salt),hash(wrap(i+1),wrap(j+1),salt),a),b);}
+ function noise(u,v,cells,salt,rows=cells){let x=u*cells,y=v*rows,i=Math.floor(x),j=Math.floor(y),a=smooth(fract(x)),b=smooth(fract(y)),wrapX=k=>((k%cells)+cells)%cells,wrapY=k=>((k%rows)+rows)%rows;return mix(mix(hash(wrapX(i),wrapY(j),salt),hash(wrapX(i+1),wrapY(j),salt),a),mix(hash(wrapX(i),wrapY(j+1),salt),hash(wrapX(i+1),wrapY(j+1),salt),a),b);}
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   let u=(x+.5)/size,v=(y+.5)/size,macro=noise(u,v,4,1),grain=noise(u,v,32,2),fine=hash(x,y,3),warpedU=u+.025*(noise(u,v,8,4)-.5),warpedV=v+.018*(noise(u,v,8,5)-.5);
   let row=Math.floor(warpedV*16),scute=Infinity;for(let rr=row-1;rr<=row+1;rr++){let sx=fract(warpedU*16+(rr%2)*.5)-.5,sy=warpedV*16-(rr+.5);scute=Math.min(scute,Math.hypot(sx,sy*.84));}let seam=smooth(clamp((scute-.30)/.20));
   let skin=.72-.33*seam+.15*(macro-.5)+.11*(grain-.5)+.045*(fine-.5);
   let shell=.62+.23*(macro-.5)+.17*(grain-.5)+.10*Math.sin(tau*(u*5+v*2+.30*noise(u,v,8,6)))-.10*smooth(clamp((.18-grain)/.18))+.035*(fine-.5);
-  let metal=.58+.13*Math.sin(tau*(v*24+.22*noise(u,v,8,7)))+.12*(macro-.5)+.07*(fine-.5);
+  // Directional brushed grain instead of nearly uniform full-width bands. Both axes wrap.
+  let brush=noise(u,v,8,9,48),metal=.58+.24*(brush-.5)+.16*(noise(u,v,4,10)-.5)+.12*(macro-.5)+.06*Math.sin(tau*(v*24+.65*noise(u,v,8,7)))+.065*(fine-.5);
   let soil=.56+.30*(macro-.5)+.23*(noise(u,v,16,8)-.5)+.12*(grain-.5)+.06*(fine-.5);
   let i=(y*size+x)*4;out[i]=Math.round(clamp(skin)*255);out[i+1]=Math.round(clamp(shell)*255);out[i+2]=Math.round(clamp(metal)*255);out[i+3]=Math.round(clamp(soil)*255);
  }return out;
