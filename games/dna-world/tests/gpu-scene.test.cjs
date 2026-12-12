@@ -903,6 +903,30 @@ function checkGPU(V,E,create){
   }
  }
 
+ // Bank the submerged legged body in the direction of the actual visual turn, not input yaw.
+ for(const [frame,mate] of [[0,null],[0,1],[2,1]]){
+  const world=E.create(73201,frame,"adaptive","glasswater"),basin=world.region.water,scene=create(canvas,V,{adaptive:false});
+  if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+  world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{x:basin.x,y:basin.y,dir:0,altitude:-12,moving:false,waterborne:true});
+  let banks=[];
+  for(let i=0;i<190;i++){
+   if(i)E.step(world,{x:i<30?1:i<75?-1:i<120?1:i<165?-1:0,y:i>165?.3:0,dive:true},1/60);
+   let t=world.clock;scene.render(world,1+t,E,t);
+   const m=scene.emitterDiagnostics().find(m=>m.id===-1);
+   ok(world.p.waterborne&&Number.isFinite(m.turnBank)&&Math.abs(m.turnBank)<=.06000001,"submerged turn bank finite and bounded");
+   ok(m.feet.every(q=>!q.clamped&&q.p.every(Number.isFinite)),"submerged turn bank preserves leg reach");
+   if(i)ok(Math.abs(m.turnBank-banks.at(-1))<.017,"continuous submerged bank");
+   banks.push(m.turnBank);
+   if(i===48){scene.render(world,1+t+.001,E,t);const p=scene.emitterDiagnostics().find(m=>m.id===-1);ok(p.turnBank===m.turnBank&&p.head.every((v,k)=>Math.abs(v-m.head[k])<1e-6),"paused bank stable");}
+  }
+  ok(banks[0]===0&&Math.min(...banks)<-.04&&Math.max(...banks)>.04,"bank responds to both turn directions");
+  const t=world.clock;world.pending={id:-1,genome:V.combine(world.p.genome,V.pure(73203,3,2),.35)};
+  ok(E.decide(world,true),"actual mutation during bank");scene.render(world,1+t+.001,E,t);
+  ok(scene.emitterDiagnostics().find(m=>m.id===-1).turnBank===0,"mutation clears bank cache");
+  scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
