@@ -514,6 +514,25 @@ function checkGPU(V,E,create){
   ok(JSON.stringify(f)===before,"windup render does not mutate event");
   scene.stop();
  }
+
+ // A released DNA cast must not acquire a source socket after the actor has moved away.
+ for(const mode of ["normal","vertical","horizontal","no-source","cached"]){
+  const world=E.create(73201,0),scene=create(canvas,V,{adaptive:false});world.enemies=[];world.p.energy=100;world.reviewHideWeapon=true;scene.setQualityProfile(1);
+  scene.render(world,1,E,0);
+  ok(E.castDNA(world,"Q",world.p.x+70,world.p.y),"actual DNA cast");
+  const event=world.effects.find(f=>f.kind==="dnaCast");
+  ok(event?.shape==="beam"&&!event.weaponId,"biological DNA release");
+  const f={...event,color:"#123456",signature:undefined,life:event.max*.9};world.effects=[f];
+  if(mode==="vertical")world.p.altitude=(world.p.altitude||0)+112;
+  if(mode==="horizontal")world.p.x+=56;
+  if(mode==="no-source")f.sourceId=undefined;
+  const draw=(t)=>{organAccent=[];captureOrganAccent=true;scene.render(world,t,E,.1);captureOrganAccent=false;return organAccent[0]?.slice(0,3);};
+  const before=JSON.stringify(f),p=draw(1.1),base=[f.x/28,.92+(f.altitude||0)/28,f.y/28],meta=scene.emitterDiagnostics().find(m=>m.id===-1);
+  const want=mode==="normal"||mode==="cached"?create.selectEmitter(meta,f.shape):base;
+  ok(p&&want&&Math.hypot(...p.map((v,i)=>v-want[i]))<1e-5,"DNA emitter provenance "+mode);
+  if(mode==="cached"){world.p.x+=56;const q=draw(1.2);ok(q&&Math.hypot(...q.map((v,i)=>v-p[i]))<1e-5,"committed source cached across later movement");}
+  ok(JSON.stringify(f)===before,"DNA cast event remains unchanged");scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
