@@ -927,6 +927,28 @@ function checkGPU(V,E,create){
   scene.stop();
  }
 
+ // Vertical discontinuities reset visual yaw, bank and foot continuity; ordinary depth changes do not.
+ {
+  const bearing=m=>Math.atan2(m.head[2]-m.core[2],m.head[0]-m.core[0]),angle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  for(const delta of [-56,56,2,45,46]){
+   const world=E.create(73201,0,"adaptive","glasswater"),basin=world.region.water,scene=create(canvas,V,{adaptive:false});
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{x:basin.x,y:basin.y,dir:0,altitude:-12,moving:false,waterborne:true});
+   let t=0;scene.render(world,1,E,0);
+   for(let i=1;i<80;i++){E.step(world,i<30?{x:1,dive:true}:{x:-1,dive:true},1/60);t=world.clock;scene.render(world,1+t,E,t);if(i>=30&&angle(world.p.dir,0)>.1)break;}
+   for(let i=0;i<5;i++){E.step(world,{x:-1,dive:true},1/60);t=world.clock;scene.render(world,1+t,E,t);}
+   const before=scene.emitterDiagnostics().find(m=>m.id===-1);
+   ok(Math.abs(before.turnBank)>.02,"actual underwater turn with nonzero bank");
+   world.p.altitude+=delta;
+   scene.render(world,1+t+.001,E,t);const pose=scene.emitterDiagnostics().find(m=>m.id===-1);
+   const fresh=create(canvas,V,{adaptive:false});fresh.setQualityProfile(0);fresh.render(world,1+t,E,t);const expected=fresh.emitterDiagnostics().find(m=>m.id===-1),error=angle(bearing(pose),bearing(expected));
+   ok(pose.feet.every(q=>q.p.every(Number.isFinite)&&!q.clamped),"depth discontinuity finite leg pose");
+   if(Math.abs(delta)>45)ok(pose.turnBank===0&&error<.025,"vertical jump clears heading and bank");
+   else ok(pose.turnBank===before.turnBank&&error>2,"small paused depth change retains heading continuity");
+   fresh.stop();scene.stop();
+  }
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
