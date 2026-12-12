@@ -189,6 +189,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   await ip.goto(url);await ip.waitForFunction(()=>window.dnaWorldDiagnostics?.engine);
   await ip.locator("#begin").click();await ip.waitForFunction(()=>dnaWorldDiagnostics.mode()==="playing");
   if(renderer==="2d"&&await ip.evaluate(()=>dnaWorldDiagnostics.renderer())!=="2d")await ip.locator("#viewBtn").click();
+  // Mid-size desktop must show the complete action rail without clipping.
+  for(const width of [1120,1440]){
+    await ip.setViewportSize({width,height:740});
+    const rail=await ip.evaluate(()=>{
+      const el=document.querySelector("header .top-actions"),r=el.getBoundingClientRect();
+      return {clipped:[...el.children].filter(n=>{const b=n.getBoundingClientRect();return b.left<r.left-1||b.right>r.right+1||b.top<r.top-1||b.bottom>r.bottom+1;}).map(n=>n.id||n.textContent),horizontal:el.scrollWidth-el.clientWidth,vertical:el.scrollHeight-el.clientHeight};
+    });
+    if(rail.clipped.length||rail.horizontal>1||rail.vertical>1)throw Error("desktop rail "+width+" "+JSON.stringify(rail));
+  }
+  await ip.setViewportSize({width:1440,height:920});
   // Autosave runs during play; normal feedback must not move adjacent actions.
   const stableRail=await ip.evaluate(()=>{
     const save=document.getElementById("save"),target=document.getElementById("infinityMenu"),previous=save.textContent;
