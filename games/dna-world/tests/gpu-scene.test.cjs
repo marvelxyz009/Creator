@@ -472,6 +472,27 @@ function checkGPU(V,E,create){
   }
   scene.stop();
  }
+ // Defense contacts use the altitude recorded by actual damage mitigation, not the water surface.
+ for(const [frame,alt] of [[1,0],[1,-28],[4,-56]]){
+  const world=E.create(73201,frame,"adaptive","glasswater"),npc=world.enemies[0],basin=E.waterBasin(world);
+  world.enemies=[npc];world.reviewHideWeapon=true;
+  Object.assign(world.p,{x:basin.x+25,y:basin.y,altitude:alt,waterborne:true});
+  Object.assign(npc,{x:basin.x,y:basin.y,genome:V.pure(73201,frame,0),altitude:alt,waterborne:true,shield:0,defenseCD:0,defense:null,queued:null,evadePlan:null});
+  ok(E.guardBegin(world,npc,npc.x+30,npc.y,true),"actual defense begins");
+  E.hit(world,npc,20,false,"impact",{x:npc.x+30,y:npc.y,altitude:alt,shape:"arc",sourceId:-1});
+  const event=world.effects.find(f=>f.kind==="defenseContact");
+  ok(event?.blocked>0&&(event.altitude||0)===alt,"actual defense mitigation records altitude");
+  const f={...event,color:"#123456",life:event.max*.5};world.effects=[f];
+  const scene=create(canvas,V,{adaptive:false});scene.setQualityProfile(1);
+  organAccent=[];captureOrganAccent=true;const before=JSON.stringify(f);
+  scene.render(world,1,E,world.clock);captureOrganAccent=false;
+  ok(organAccent.length===252,"defense contact arc, polygon and sparks submitted");
+  ok(organAccent.slice(0,144).every(p=>Math.abs(p[1]-(.55+alt/28))<1e-5),"defense contact arc follows altitude");
+  const heights=organAccent.map(p=>p[1]-alt/28);
+  ok(Math.min(...heights)>.05&&Math.min(...heights)<.17&&Math.max(...heights)>1.3&&Math.max(...heights)<1.6,"defense polygon and sparks at local height");
+  ok(JSON.stringify(f)===before,"defense rendering does not mutate event");
+  scene.stop();
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
