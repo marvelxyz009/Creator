@@ -600,6 +600,46 @@ function checkGPU(V,E,create){
   console.log("Stationary pivot",{frame,turn,peak,lift,support,clamps});scene.stop();
  }
 
+
+ // Small facing adjustments are not full steps, and the basin surface is not dry ground.
+ for(const frame of [0,2,3,6,7])for(const mode of ["small","basin"]){
+  const world=E.create(73201,frame,"adaptive",mode==="basin"?"glasswater":"lumen"),scene=create(canvas,V,{adaptive:false});
+  world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+  if(mode==="basin"){const b=E.waterBasin(world);Object.assign(world.p,{x:b.x,y:b.y});ok(E.waterDepth(world,b.x,b.y)>1,"actual basin depth");}
+  const draw=t=>{scene.render(world,1+t,E,t);return scene.emitterDiagnostics().find(m=>m.id===-1).feet;};
+  for(let i=0;i<10;i++)draw(i/60);
+  const initial=draw(10/60);world.p.dir=mode==="small"?.25:2.7;
+  for(let i=11;i<=40;i++){
+   if(mode==="basin"&&i>=18)E.step(world,{dive:true},1/60);
+   const f=draw(i/60);
+   ok(f.every(q=>!q.stance&&q.p.every(Number.isFinite)),"no ground pivot for minor turn or basin");
+   if(mode==="small")ok(f.every((q,j)=>Math.abs(q.p[1]-initial[j].p[1])<1e-5),"minor turn no artificial lift");
+  }
+  if(mode==="basin")ok(world.p.waterborne&&world.p.altitude<0,"actual dive still works");
+  scene.stop();
+ }
+ // Broader pure and mixed rigs retain support, finish the step, and do not exceed reach.
+ for(const frame of [0,2,3,6,7])for(const mate of [null,1,7,11]){
+  const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+  if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+  world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+  Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+  const draw=t=>{scene.render(world,1+t,E,t);return scene.emitterDiagnostics().find(m=>m.id===-1).feet;};
+  for(let i=0;i<10;i++)draw(i/60);
+  const initial=draw(10/60);world.p.dir=2.7;let prev=initial,peak=0,lift=0,support=0,clamps=0,swings=new Set();
+  for(let i=11;i<=70;i++){
+   const f=draw(i/60);ok(f.length===initial.length&&f.every(q=>q.p.every(Number.isFinite)),"mixed pivot finite");
+   peak=Math.max(peak,...f.map((q,j)=>Math.hypot(...q.p.map((v,k)=>v-prev[j].p[k]))));
+   lift=Math.max(lift,...f.map((q,j)=>q.p[1]-initial[j].p[1]));
+   if(f.some(q=>q.stance)){support++;f.forEach((q,j)=>{if(!q.stance&&q.p[1]-initial[j].p[1]>.04)swings.add(j);});}
+   clamps+=f.filter(q=>q.clamped).length;prev=f;
+  }
+  ok(initial.length>=2&&support>20&&swings.size===initial.length&&lift>.08&&lift<.18&&clamps===0,"mixed pivot support and reach");
+  ok(peak<.80&&prev.every((q,j)=>Math.abs(q.p[1]-initial[j].p[1])<1e-5),"mixed pivot settles");
+  scene.stop();
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
