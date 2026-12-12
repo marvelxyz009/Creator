@@ -763,7 +763,7 @@ function checkGPU(V,E,create){
 
 
  // Dry articulated tail uses active locomotion time, not the age of the world.
- for(const [frame,mate,limits,reach] of [[0,null,[.40,.147,.092,.137,.095],[76,76]],[0,1,[.35,.141,.092,.133,.095],[54,53]],[2,1,[.24,.134,.088,.127,.088],[29,29]]]){
+ for(const [frame,mate,limits,reach] of [[0,null,[.00001,.147,.092],[76,76]],[0,1,[.00001,.141,.092],[54,53]],[2,1,[.00001,.134,.088],[29,29]]]){
   const trace=age=>{
    const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
@@ -784,14 +784,16 @@ function checkGPU(V,E,create){
   const peak=t=>Math.max(...t.slice(1,95).map((p,i)=>distance(p,t[i]))),stop=t=>Math.max(...t.slice(95).map((p,i)=>distance(p,t[i+94])));
   const error=Math.max(...a.tails.slice(60,95).map((p,i)=>distance(p,b.tails[i+60])));
   ok(error<limits[0],"dry tail world-age deviation reduced");
-  ok(peak(a.tails)<limits[1]&&stop(a.tails)<limits[2]&&peak(b.tails)<limits[3]&&stop(b.tails)<limits[4],"tail travel and stop peaks do not regress");
+  // The same mechanical trace at different world ages must have the same envelope. Keep the previous worst-case bounds.
+  ok(Math.max(peak(a.tails),peak(b.tails))<limits[1]&&Math.max(stop(a.tails),stop(b.tails))<limits[2],"paired tail travel and stop envelope bounded");
+  ok(Math.abs(peak(a.tails)-peak(b.tails))<.00002&&Math.abs(stop(a.tails)-stop(b.tails))<.00002,"tail transition envelope independent of world age");
   ok(a.clamps===reach[0]&&b.clamps===reach[1],"tail coordination preserves actual leg reach counts");
   console.log("Dry tail active-time",{frame,mate,error,peak:peak(a.tails),stop:stop(a.tails),peak100:peak(b.tails),stop100:stop(b.tails),clamps:[a.clamps,b.clamps]});
  }
 
 
  // A real queued weapon attack must retain the new tail pose without changing its timing or leg reach.
- for(const [frame,mate,limits,reach] of [[0,null,[.40,.786,.763],[94,94]],[0,1,[.35,.807,.785],[62,60]],[2,1,[.24,.836,.820],[34,34]]]){
+ for(const [frame,mate,limits,reach] of [[0,null,[.002,.786],[94,94]],[0,1,[.002,.807],[62,60]],[2,1,[.002,.836],[34,34]]]){
   const trace=age=>{
    const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
@@ -812,11 +814,21 @@ function checkGPU(V,E,create){
   const peak=t=>Math.max(...t.tails.map((p,i)=>i&&t.active[i]?distance(p,t.tails[i-1]):0));
   const error=Math.max(...a.tails.map((p,i)=>a.active[i]?distance(p,b.tails[i]):0));
   ok(a.active.filter(Boolean).length===27&&a.active.every((v,i)=>v===b.active[i]),"weapon timing retained");
-  ok(error<limits[0]&&peak(a)<limits[1]&&peak(b)<limits[2],"moving attack tail age deviation and peak bounded");
+  ok(error<limits[0]&&Math.max(peak(a),peak(b))<limits[1],"moving attack tail age deviation and paired peak bounded");
+  ok(Math.abs(peak(a)-peak(b))<.0001,"moving attack tail envelope independent of age");
   ok(a.clamps===reach[0]&&b.clamps===reach[1],"moving attack tail preserves reach");
   console.log("Dry tail attack",{frame,mate,error,peak:peak(a),peak100:peak(b),clamps:[a.clamps,b.clamps]});
  }
 
+ // The actor-local phase changes only the dry component; full water and air retain their existing stroke.
+ for(const time of [0,1.37,100])for(const kind of ["tail","wing1","fin1","tentacle1"]){
+  const joint=create.softJointAngles,actor={motionTime:1.2,moving:true,waterborne:true,altitude:-28};
+  const a=joint(kind,actor,time,1,0,null,1,0,1),b=joint(kind,actor,time,1,0,null,1,0,1,.1);
+  ok(a.every((v,i)=>Math.abs(v-b[i])<1e-12),"fully wet stroke unaffected by local dry phase");
+  actor.waterborne=false;actor.altitude=56;actor.flightActive=true;
+  const c=joint(kind,actor,time,1,0,null,1,1,0),d=joint(kind,actor,time,1,0,null,1,1,0,.1);
+  ok(c.every((v,i)=>Math.abs(v-d[i])<1e-12),"fully airborne stroke unaffected by local dry phase");
+ }
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
