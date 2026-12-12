@@ -708,6 +708,32 @@ function checkGPU(V,E,create){
   console.log("Pivot exit tripod",{walk,stop,vertical,clamps});scene.stop();
  }
 
+
+ // Actual dry walking: head/neck phase must not depend on the age of the world.
+ for(const frame of [0,2])for(const mate of [null,1]){
+  const trace=age=>{
+   const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+   if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+   let heads=[],feet=[];
+   for(let i=0;i<90;i++){
+    if(i)E.step(world,{x:1,y:i>55?.2:0},1/60);
+    scene.render(world,1+age+world.clock,E,age+world.clock);
+    const m=scene.emitterDiagnostics().find(m=>m.id===-1);
+    ok(m&&m.head.every(Number.isFinite)&&m.feet.every(q=>q.p.every(Number.isFinite)),"dry head and foot pose finite");
+    heads.push(m.head);feet.push(m.feet);
+   }
+   scene.stop();return {heads,feet};
+  };
+  const a=trace(0),b=trace(100),dist=(p,q)=>Math.hypot(...p.map((v,k)=>v-q[k]));
+  const error=Math.max(...a.heads.slice(-30).map((p,i)=>dist(p,b.heads[i+60])));
+  ok(error<1e-5,"dry head counter-sway matches travel phase independently of world age");
+  // Idle breathing at startup is intentionally age-dependent; compare settled gait.
+  ok(a.feet.slice(-30).every((f,i)=>f.length===b.feet[i+60].length&&f.every((q,j)=>dist(q.p,b.feet[i+60][j].p)<1e-5)),"settled gait foot positions preserved across world ages");
+  console.log("Dry head phase",{frame,mate,error});
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
