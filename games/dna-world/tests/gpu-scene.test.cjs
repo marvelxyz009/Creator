@@ -57,6 +57,18 @@ function checkGPU(V,E,create){
   ok(enclosed,"articulated bounds enclose all weighted mesh vertices for frame "+frame);
  }
  ok(create.projectMarkerBounds([],()=>null)===null&&create.projectMarkerBounds([{min:[0,0,0],max:[1,1,1]}],()=>null)===null,"empty/near-plane bounds fallback");
+ // Dry mineral fragments keep the same placement RNG and triangle budget; only size and tint vary.
+ for(const seed of [73201,0,1,4294967295]){
+  let subdued=0,accent=0;
+  for(let x=1;x<50;x+=2)for(let z=1;z<32;z+=2){
+   const size=.28,d=create.terrainDebrisStyle(seed,x,z,size);
+   ok(JSON.stringify(d)===JSON.stringify(create.terrainDebrisStyle(seed,x,z,size)),"dry debris deterministic");
+   ok(d.radius>=size*.43&&d.radius<=size*1.02&&d.height>=d.radius*.30&&d.height<=d.radius*.371&&d.tint>=.149999&&d.tint<=.800001,"bounded dry debris scale and tone");
+   subdued+=d.tint<.35;accent+=d.tint>.65;
+  }
+  ok(subdued>20&&accent>20,"dry debris has quieter and denser patches");
+ }
+ ok(JSON.stringify(create.terrainDebrisStyle(1,12,9,.28))!==JSON.stringify(create.terrainDebrisStyle(2,12,9,.28)),"dry debris seeded variation");
  const atlas=create.makeSurfaceAtlas;
  for(const size of [64,128,256]){let a=atlas(size),b=atlas(size);ok(a instanceof Uint8Array&&a.length===size*size*4,"surface atlas dimensions");ok(a.every((v,i)=>v===b[i]),"surface atlas deterministic");for(let c=0;c<4;c++){let min=255,max=0,total=0,edge=0,inner=0,count=0;for(let y=0;y<size;y++)for(let x=0;x<size;x++){let k=(y*size+x)*4+c,z=a[k];min=Math.min(min,z);max=Math.max(max,z);total+=z;if(x<size-1){inner+=Math.abs(z-a[k+4]);count++;}else edge+=Math.abs(z-a[y*size*4+c]);if(y<size-1){inner+=Math.abs(z-a[k+size*4]);count++;}else edge+=Math.abs(z-a[x*4+c]);}ok(min>0&&max<255&&max-min>70&&total/size**2>125&&total/size**2<180,"surface channel range and exposure");if(c===1||c===3)ok(edge/(2*size)<=inner/count*1.15,"shell and soil tile boundary");}}
  // A reference-parallel bend must not flip the sweep ring by 180 degrees.
