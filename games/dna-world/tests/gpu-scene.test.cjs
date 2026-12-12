@@ -734,6 +734,33 @@ function checkGPU(V,E,create){
   console.log("Dry head phase",{frame,mate,error});
  }
 
+
+ // The dry stride phase also survives a real queued weapon action during walking.
+ for(const frame of [0,2])for(const mate of [null,1]){
+  const trace=age=>{
+   const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+   if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+   let heads=[],active=[],clamps=0;
+   for(let i=0;i<110;i++){
+    if(i)E.step(world,{x:1},1/60);
+    if(i===65)ok(E.queueWeapon(world,world.p.x+150,world.p.y),"actual weapon windup during walking");
+    scene.render(world,1+age+world.clock,E,age+world.clock);
+    const m=scene.emitterDiagnostics().find(m=>m.id===-1);
+    ok(m&&m.head.every(Number.isFinite)&&m.feet.every(q=>q.p.every(Number.isFinite)),"moving attack head and foot pose finite");
+    heads.push(m.head);active.push(!!world.p.weaponQueue||world.p.castAnim>0);clamps+=m.feet.filter(q=>q.clamped).length;
+   }
+   scene.stop();return {heads,active,clamps};
+  };
+  const a=trace(0),b=trace(100),distance=(p,q)=>Math.hypot(...p.map((v,k)=>v-q[k]));
+  const error=Math.max(...a.heads.map((p,i)=>a.active[i]?distance(p,b.heads[i]):0));
+  ok(a.active.filter(Boolean).length===27&&a.active.every((v,i)=>v===b.active[i]),"actual windup and release timing unchanged");
+  ok(error<.0025,"dry moving attack retains stride-driven head phase");
+  ok(a.clamps===(frame===0?(mate===null?82:57):(mate===null?0:31)),"moving attack preserves parent reach count");
+  console.log("Dry moving attack phase",{frame,mate,error,clamps:a.clamps});
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
