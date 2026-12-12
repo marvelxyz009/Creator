@@ -590,3 +590,6 @@ Parent: 9f9ecbdbcf53fbba70f817e6b9e524bf6d5d473a. Added an independent Chromium 
 
 
 - Target provenance test review: first exact regression failed cached continuity at 1e-5 due to view-facing ribbon vertices moving slightly between two render frames even with fixed simulation time. Local Node 22 reproduced cached maximum delta .000830733 beam / .000183556 chain; corrected only that repeated-render test tolerance to .003 world units. Delayed first-render moved-target comparisons remain 1e-5. No production change in this follow-up. Exact full suite must be rerun before promotion.
+
+
+- Final exact f7133817 candidate QA: full checked-in GPU GL-mock test in V8/CommonJS adapters passed 7738 assertions and 200 bounded contact fixtures, all ten target delivery cases, previous five emitter modes and nine depth cases. Live reach counts 124/121/29/27 unchanged. Local candidate HTML git blob 800c573110819e6ecbcfd27e11d53de215da73a0 equals GitHub play.html. HEAD e0574a08, native CI 48912126938 deterministic and 5/11 Chromium groups passed at latest inspection. Preserve candidate chain until exact parent CI success and HEAD lease; then proceed to broader biological pivot-step, whole-body art/animation, visual/audio acceptance, physical-device FPS, and DW-17C. No main merge/release or schedule change.
