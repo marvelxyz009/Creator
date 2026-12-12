@@ -761,6 +761,34 @@ function checkGPU(V,E,create){
   console.log("Dry moving attack phase",{frame,mate,error,clamps:a.clamps});
  }
 
+
+ // Dry articulated tail uses active locomotion time, not the age of the world.
+ for(const [frame,mate,limits,reach] of [[0,null,[.40,.147,.092,.137,.095],[76,76]],[0,1,[.35,.141,.092,.133,.095],[54,53]],[2,1,[.24,.134,.088,.127,.088],[29,29]]]){
+  const trace=age=>{
+   const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
+   if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
+   world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
+   Object.assign(world.p,{dir:0,moving:false,altitude:0,waterborne:false});
+   let tails=[],clamps=0;
+   for(let i=0;i<140;i++){
+    if(i)E.step(world,i<95?{x:1,y:i>55?.2:0}:{},1/60);
+    let t=age+world.clock;scene.render(world,1+t,E,t);
+    const m=scene.emitterDiagnostics().find(m=>m.id===-1),tail=m?.limbs.find(q=>q.kind==="tail");
+    ok(tail&&tail.p.every(Number.isFinite)&&m.feet.every(q=>q.p.every(Number.isFinite)),"actual dry tail and feet finite");
+    tails.push(tail.p);clamps+=m.feet.filter(q=>q.clamped).length;
+    if(i===80){scene.render(world,1+t+.001,E,t);const hold=scene.emitterDiagnostics().find(m=>m.id===-1).limbs.find(q=>q.kind==="tail").p;ok(Math.hypot(...hold.map((v,k)=>v-tail.p[k]))<1e-6,"tail remains fixed while visual clock pauses");}
+   }
+   scene.stop();return {tails,clamps};
+  };
+  const a=trace(0),b=trace(100),distance=(p,q)=>Math.hypot(...p.map((v,k)=>v-q[k]));
+  const peak=t=>Math.max(...t.slice(1,95).map((p,i)=>distance(p,t[i]))),stop=t=>Math.max(...t.slice(95).map((p,i)=>distance(p,t[i+94])));
+  const error=Math.max(...a.tails.slice(60,95).map((p,i)=>distance(p,b.tails[i+60])));
+  ok(error<limits[0],"dry tail world-age deviation reduced");
+  ok(peak(a.tails)<limits[1]&&stop(a.tails)<limits[2]&&peak(b.tails)<limits[3]&&stop(b.tails)<limits[4],"tail travel and stop peaks do not regress");
+  ok(a.clamps===reach[0]&&b.clamps===reach[1],"tail coordination preserves actual leg reach counts");
+  console.log("Dry tail active-time",{frame,mate,error,peak:peak(a.tails),stop:stop(a.tails),peak100:peak(b.tails),stop100:stop(b.tails),clamps:[a.clamps,b.clamps]});
+ }
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
