@@ -831,29 +831,30 @@ function checkGPU(V,E,create){
  }
 
  // Actual land-water-land motion: verify the new dry phase at the shore without altering locomotion.
- for(const [frame,mate,changes,limits,reach] of [[0,null,[13,235],[1.948,2.270],[12,10]],[0,1,[13,118,127,232],[2.110,2.381],[5,4]],[2,1,[14,239],[1.792,2.148],[3,2]]]){
+ for(const [frame,mate,changes,limits,reach] of [[0,null,[13,235],[.394,.475],[12,10]],[0,1,[13,118,127,232],[.340,.429],[5,4]],[2,1,[14,239],[.365,.408],[3,2]]]){
   const trace=age=>{
    const world=E.create(73201,frame,"adaptive","glasswater"),basin=world.region.water,scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
    world.enemies=[];world.reviewHideWeapon=true;scene.setQualityProfile(0);
    Object.assign(world.p,{x:basin.x+basin.radius+30,y:basin.y,dir:Math.PI,altitude:0,moving:false,waterborne:false});
-   let rows=[],clamps=0;
+   let rows=[],clamps=0,headPeak=0,footPeak=0,previous=null;
    for(let i=0;i<240;i++){
     if(i)E.step(world,{x:i<115?-1:1},1/60);
     const t=age+world.clock;scene.render(world,1+t,E,t);
     const m=scene.emitterDiagnostics().find(m=>m.id===-1),tail=m?.limbs.find(q=>q.kind==="tail");
     ok(tail&&tail.p.every(Number.isFinite)&&m.feet.every(q=>q.p.every(Number.isFinite)),"shore tail and feet finite");
-    rows.push({p:tail.p,wet:world.p.waterborne});clamps+=m.feet.filter(q=>q.clamped).length;
+    const pose=[m.head,...m.feet.map(q=>q.p)];if(previous){const d=pose.map((p,j)=>Math.hypot(...p.map((v,k)=>v-previous[j][k])));headPeak=Math.max(headPeak,d[0]);footPeak=Math.max(footPeak,...d.slice(1));}previous=pose;rows.push({p:tail.p,wet:world.p.waterborne});clamps+=m.feet.filter(q=>q.clamped).length;
     if(i===5||i===30){scene.render(world,1+t+.001,E,t);const hold=scene.emitterDiagnostics().find(m=>m.id===-1).limbs.find(q=>q.kind==="tail").p;ok(Math.hypot(...hold.map((v,k)=>v-tail.p[k]))<1e-6,"shore tail pause invariant");}
    }
    scene.stop();const distance=(p,q)=>Math.hypot(...p.map((v,k)=>v-q[k]));
    const actual=rows.flatMap((x,i)=>i&&x.wet!==rows[i-1].wet?[i]:[]);
-   return {actual,clamps,peak:Math.max(...rows.map((x,i)=>i?distance(x.p,rows[i-1].p):0)),end:[world.p.x,world.p.y]};
+   return {actual,clamps,headPeak,footPeak,peak:Math.max(...rows.map((x,i)=>i?distance(x.p,rows[i-1].p):0)),end:[world.p.x,world.p.y]};
   };
   const a=trace(0),b=trace(100);
   ok(JSON.stringify(a.actual)===JSON.stringify(changes)&&JSON.stringify(b.actual)===JSON.stringify(changes),"actual shoreline crossing sequence retained");
   ok(a.end.every((v,i)=>v===b.end[i])&&a.clamps===reach[0]&&b.clamps===reach[1],"shore travel and leg reach retained");
   ok(a.peak<limits[0]&&b.peak<limits[1],"shore tail worst frame displacement bounded");
+  ok(Math.max(a.headPeak,b.headPeak)<.34&&Math.max(a.footPeak,b.footPeak)<.46,"amphibious reversal whole-body head and leg displacement bounded");
   console.log("Tail shoreline",{frame,mate,a,b});
  }
  // A real accepted mutation and a rewind both reinitialize the actor-local phase.
