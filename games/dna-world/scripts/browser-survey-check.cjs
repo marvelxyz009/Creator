@@ -182,7 +182,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
 
 
  // Infinity uses independent storage; actual controls, reload, replay and next-stage navigation.
- report.infinity=[];
+ report.infinity=[];report.desktopLayout=[];
  for(const renderer of ["2d","webgl2"]){
   const ix=await browser.newContext({viewport:{width:1440,height:920},deviceScaleFactor:1});
   const ip=await ix.newPage();watch(ip);
@@ -207,6 +207,8 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
       }finally{hint.textContent=previous;}
     });
     if(!hud.visible||!hud.inside||hud.tiles!==12||hud.gap<4)throw Error("desktop HUD stack "+width+" "+JSON.stringify(hud));
+    report.desktopLayout.push({renderer,width,height:740,rail,hud});
+    await ip.screenshot({path:path.join(out,"desktop-rail-hud-"+renderer+"-"+width+".png")});
   }
   await ip.setViewportSize({width:1440,height:920});
   // Autosave runs during play; normal feedback must not move adjacent actions.
