@@ -18,4 +18,25 @@ for(const profile of [0,1]){
  s.stop();
 }
 for(const alt of [-28,42]){const w=E.create(73201,0,'adaptive','stilldunes');w.reviewStudio=true;w.p.altitude=alt;const p=w.p,source={x:p.x-20,y:p.y,dir:0};const traveled=E.physicalImpulse(w,source,p,12);assert(traveled>1);const f=w.effects.find(f=>f.kind==='pushTrace');assert(f&&near(f.altitude,alt)&&near(f.targetAltitude,alt)&&near(f.tx,p.x)&&near(f.ty,p.y));count++;}
+// Real dive from the survey surface and an actual impulse crossing the basin edge.
+{
+ const w=E.create(73201,1,'adaptive','glasswater'),q=E.surveyPoints(w).find(q=>q.medium==='water');
+ w.enemies.forEach(e=>{e.x=1350;e.y=800});w.p.x=q.x;w.p.y=q.y;w.p.altitude=0;
+ let ticks=0;while(!E.surveyStatus(w).canObserve&&ticks<150){E.step(w,{dive:true},1/60);ticks++;}
+ assert(ticks>0&&ticks<150&&E.submerged(w.p)&&E.surveyStatus(w).canObserve);const energy=w.p.energy;
+ assert(E.observeSurvey(w,q.id)&&E.surveyStatus(w).observed===1&&near(w.p.energy,energy-6));
+ const f=w.effects.find(f=>f.kind==='researchScan');assert(f&&f.altitude===q.altitude&&f.x===q.x&&f.y===q.y);
+ const s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.effects=[f];uploads.length=0;s.render(w,w.clock,E,w.clock);const v=vertices([181/255,228/255,238/255]);
+ assert(v.length>=48,'real underwater survey feedback submitted');
+ for(let j=0;j<48;j+=6){assert(near(mid(v[j],v[j+1])[1],q.altitude/28+.15));assert(near(mid(v[j+2],v[j+5])[1],q.altitude/28+.15));}
+ s.stop();count++;console.log('Actual dive survey',{ticks,playerAltitude:w.p.altitude,markerAltitude:f.altitude});
+}
+{
+ const w=E.create(73201,1,'adaptive','glasswater'),b=w.region.water,p=w.p;p.x=b.x+110;p.y=b.y;p.altitude=-Math.min(40,E.waterDepth(w,p.x,p.y));p.waterborne=true;
+ const before={x:p.x,y:p.y,altitude:p.altitude},traveled=E.physicalImpulse(w,{x:p.x-20,y:p.y,dir:0},p,60),f=w.effects.find(f=>f.kind==='pushTrace');
+ assert(traveled>1&&E.waterDepth(w,p.x,p.y)===0&&!p.waterborne&&p.altitude===0);assert(f&&f.altitude===before.altitude&&f.targetAltitude===p.altitude&&f.x===before.x&&f.tx===p.x);
+ const s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.effects=[f];uploads.length=0;s.render(w,w.clock,E,w.clock);const v=vertices([223/255,212/255,170/255]);
+ assert(v.length>=12,'shoreline impulse feedback submitted');assert(near(v[1][0],before.x/28)&&near(v[1][1],before.altitude/28+.42));assert(near(v[2][0],p.x/28)&&near(v[2][1],p.altitude/28+.42));
+ s.stop();count++;console.log('Actual shoreline impulse',{traveled,startAltitude:before.altitude,endAltitude:p.altitude});
+}
 console.log('Spatial research and impulse',count,'checks passed (GL mock and actual physicalImpulse at controlled heights)');
