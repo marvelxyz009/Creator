@@ -9,21 +9,24 @@ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 for(const [frame,legs,cap,stepCap] of [[0,4,80,.343],[2,6,0,.435],[3,2,24,.317],[6,2,23,.332],[7,2,18,.302]]){
  const w=E.create(73201,frame,'adaptive','stilldunes'),s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.enemies=[];w.reviewHideWeapon=true;
  const start=[w.p.x,w.p.y],feet=()=>s.emitterDiagnostics().find(x=>x.id===-1).feet;
- let clamps=0,peak=0,prev=null,release=0,landing=0,stanceClamps=0,swingClamps=0,releasePeak=0,landingPeak=0,contacts=0;
+ let clamps=0,peak=0,prev=null,release=0,landing=0,stanceClamps=0,swingClamps=0,releasePeak=0,landingPeak=0,contacts=0,stanceSlip=0,stanceSlipPeak=0,stancePairs=0,stanceMin=Infinity,stanceMax=-Infinity;
  for(let i=0;i<120;i++){
   E.step(w,{x:1},1/60);s.render(w,w.clock,E,w.clock);const f=feet();
   assert.equal(f.length,legs);assert(f.every(q=>q.p.every(Number.isFinite)));
   for(let j=0;j<legs;j++){
-   const q=f[j],p=prev?.[j];if(q.stance)contacts++;if(q.clamped){clamps++;if(q.stance)stanceClamps++;else swingClamps++;}
+   const q=f[j],p=prev?.[j];if(q.stance){contacts++;stanceMin=Math.min(stanceMin,q.p[1]);stanceMax=Math.max(stanceMax,q.p[1]);if(p?.stance){let drift=Math.hypot(q.p[0]-p.p[0],q.p[2]-p.p[2]);stanceSlip+=drift;stanceSlipPeak=Math.max(stanceSlipPeak,drift);stancePairs++;}}if(q.clamped){clamps++;if(q.stance)stanceClamps++;else swingClamps++;}
    if(p){assert.equal(p.kind,q.kind);const d=dist(p.p,q.p);peak=Math.max(peak,d);if(p.stance&&!q.stance){release++;releasePeak=Math.max(releasePeak,d);}if(!p.stance&&q.stance){landing++;landingPeak=Math.max(landingPeak,d);}}
   }
   prev=f;
  }
  assert(dist(start,[w.p.x,w.p.y])>30,'actual travel');assert(contacts>0&&release>0&&landing>0,'sample both gait phases');
  if(frame===2)assert(releasePeak<=.435&&landingPeak<=.207,'ordinary six-leg release improves without worsening landing');
+ // These are measured ceilings, not an assertion of anatomically correct contact.
+ const supportBudget={0:[.905,.148,.042],2:[.018,.018,.00001],3:[.214,.127,.035],6:[.130,.016,.030],7:[.249,.094,.037]}[frame];
+ assert(stancePairs>0&&stanceSlip<=supportBudget[0]&&stanceSlipPeak<=supportBudget[1]&&stanceMax-stanceMin<=supportBudget[2],'do not exchange fewer reach clamps for stance sliding or vertical drift');
  assert(clamps<=cap,'known reach budget must not increase');assert(peak<=stepCap,'no worse frame-to-frame foot snap');
  const t=w.clock,held=feet();for(let i=1;i<=4;i++){s.render(w,t+i/60,E,t);const f=feet();assert(f.every((q,j)=>dist(q.p,held[j].p)<1e-6&&q.stance===held[j].stance),'pause holds contact');}
- s.stop();console.log('Ground reach audit',{frame,legs,clamps,stanceClamps,swingClamps,peak,release,landing,releasePeak,landingPeak,contacts,travel:dist(start,[w.p.x,w.p.y])});
+ s.stop();console.log('Ground reach audit',{frame,legs,clamps,stanceClamps,swingClamps,peak,release,landing,releasePeak,landingPeak,contacts,stanceSlip,stanceSlipPeak,stancePairs,stanceMin,stanceMax,travel:dist(start,[w.p.x,w.p.y])});
 }
 
  // Ordinary release must not bleed into turns, interrupted pivots, attack or pause.
