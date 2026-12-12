@@ -197,6 +197,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
       return {clipped:[...el.children].filter(n=>{const b=n.getBoundingClientRect();return b.left<r.left-1||b.right>r.right+1||b.top<r.top-1||b.bottom>r.bottom+1;}).map(n=>n.id||n.textContent),horizontal:el.scrollWidth-el.clientWidth,vertical:el.scrollHeight-el.clientHeight};
     });
     if(rail.clipped.length||rail.horizontal>1||rail.vertical>1)throw Error("desktop rail "+width+" "+JSON.stringify(rail));
+    // A populated contextual hint must sit above all ability tiles, not overlap their wrapped rows.
+    const hud=await ip.evaluate(()=>{
+      const hint=document.getElementById("interaction"),strip=document.querySelector(".hud-bottom"),stage=document.getElementById("stage"),previous=hint.textContent;
+      try{
+        hint.textContent="E · Restore sanctuary | G · Share energy (12 EN)";
+        const a=hint.getBoundingClientRect(),b=strip.getBoundingClientRect(),s=stage.getBoundingClientRect();
+        return {gap:b.top-a.bottom,tiles:strip.children.length,inside:a.left>=s.left&&a.right<=s.right&&a.top>=s.top&&b.left>=s.left&&b.right<=s.right&&b.bottom<=s.bottom,visible:a.height>0&&b.height>0};
+      }finally{hint.textContent=previous;}
+    });
+    if(!hud.visible||!hud.inside||hud.tiles!==12||hud.gap<4)throw Error("desktop HUD stack "+width+" "+JSON.stringify(hud));
   }
   await ip.setViewportSize({width:1440,height:920});
   // Autosave runs during play; normal feedback must not move adjacent actions.
