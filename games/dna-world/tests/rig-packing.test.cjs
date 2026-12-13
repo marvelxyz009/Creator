@@ -100,6 +100,7 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
   const g=V.pure(seed,family,0),a=legacy.DNAVisual.meshData(g,lod),b=V.meshData(g,lod),p=b.parts[0],q=a.parts[0];
   assert.equal(b.triangles,a.triangles);assert.deepEqual(b.groups,a.groups);assert.deepEqual(b.socket,a.socket);
   for(const k of Object.keys(a.rig)){assert.deepEqual(a.rig[k].joints,b.rig[k].joints);assert.deepEqual(a.rig[k].pivot.slice(0,2),b.rig[k].pivot.slice(0,2));}
+  if(family===6)for(const k of ['leg-1','leg1'])assert.ok(a.rig[k].pivot.every((v,i)=>Math.abs(v-b.rig[k].pivot[i])<1e-12),'Mycel planted hip rest position');
   const band=family===3?[1.43,1.67]:family===6?[.55,.84]:[1.72,2.02],before=width(q,...band),after=width(p,...band);
   assert.ok(before>0&&after>0);assert.ok(family===3?after<before*.90:after>before*1.10,'family-specific silhouette');
   const v=p.vertices,ix=p.indices;assert.ok(v.every(Number.isFinite));for(let k=0;k<ix.length;k+=3){const a=ix[k]*6,b=ix[k+1]*6,c=ix[k+2]*6,u=[v[b]-v[a],v[b+1]-v[a+1],v[b+2]-v[a+2]],w=[v[c]-v[a],v[c+1]-v[a+1],v[c+2]-v[a+2]],n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];assert.ok(Math.hypot(...n)>1e-11);assert.ok(n.reduce((s,x,j)=>s+x*(v[a+j+3]+v[b+j+3]+v[c+j+3]),0)>=-1e-10);triangles++;}
