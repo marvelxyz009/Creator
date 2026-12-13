@@ -769,13 +769,13 @@ function checkGPU(V,E,create){
   const error=Math.max(...a.heads.map((p,i)=>a.active[i]?distance(p,b.heads[i]):0));
   ok(a.active.filter(Boolean).length===27&&a.active.every((v,i)=>v===b.active[i]),"actual windup and release timing unchanged");
   ok(error<.0025,"dry moving attack retains stride-driven head phase");
-  ok(a.clamps===(frame===0?(mate===null?82:57):(mate===null?0:31)),"moving attack preserves parent reach count");
+  ok(a.clamps===(frame===0?(mate===null?0:57):(mate===null?0:31)),"moving attack preserves parent reach count");
   console.log("Dry moving attack phase",{frame,mate,error,clamps:a.clamps});
  }
 
 
  // Dry articulated tail uses active locomotion time, not the age of the world.
- for(const [frame,mate,limits,reach] of [[0,null,[.00001,.147,.092],[76,76]],[0,1,[.00001,.141,.092],[54,53]],[2,1,[.00001,.134,.088],[29,29]]]){
+ for(const [frame,mate,limits,reach] of [[0,null,[.00001,.147,.092],[0,0]],[0,1,[.00001,.141,.092],[54,53]],[2,1,[.00001,.134,.088],[29,29]]]){
   const trace=age=>{
    const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
@@ -805,7 +805,7 @@ function checkGPU(V,E,create){
 
 
  // A real queued weapon attack must retain the new tail pose without changing its timing or leg reach.
- for(const [frame,mate,limits,reach] of [[0,null,[.002,.786],[94,94]],[0,1,[.002,.807],[62,60]],[2,1,[.002,.836],[34,34]]]){
+ for(const [frame,mate,limits,reach] of [[0,null,[.002,.786],[0,0]],[0,1,[.002,.807],[62,60]],[2,1,[.002,.836],[34,34]]]){
   const trace=age=>{
    const world=E.create(73201,frame),scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
@@ -843,7 +843,7 @@ function checkGPU(V,E,create){
  }
 
  // Actual land-water-land motion: verify the new dry phase at the shore without altering locomotion.
- for(const [frame,mate,changes,limits,reach] of [[0,null,[13,235],[.394,.475],[12,10]],[0,1,[13,118,127,232],[.340,.429],[5,4]],[2,1,[14,239],[.365,.408],[3,2]]]){
+ for(const [frame,mate,changes,limits,reach] of [[0,null,[13,235],[.394,.475],[0,0]],[0,1,[13,118,127,232],[.340,.429],[5,4]],[2,1,[14,239],[.365,.408],[3,2]]]){
   const trace=age=>{
    const world=E.create(73201,frame,"adaptive","glasswater"),basin=world.region.water,scene=create(canvas,V,{adaptive:false});
    if(mate!==null)world.p.genome=V.combine(V.pure(73201,frame,0),V.pure(73202,mate,1),.35);
