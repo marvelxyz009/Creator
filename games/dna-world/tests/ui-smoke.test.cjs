@@ -23,7 +23,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name,props={}){if(name==="visibilitychange")document.hidden=true;events[name]?.(props);},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -239,6 +239,28 @@ function runUI(sources,standalone){
    calls=[];r.key("KeyD");r.key("KeyQ");r.tick(2);
    ok(calls.some(x=>Math.hypot(x.x,x.y)>.5)&&calls.some(x=>x.pulse)&&!r.errors.length,"canvas controls restored "+gpu);
    r.key("KeyD",false);r.key("KeyQ",false);
+ }
+ // Moving focus to an editor relinquishes only keyboard-owned actions.
+ for(const gpu of [false,true]){
+   const r=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu),d=r.diag();
+   let calls=[],step=d.engine.step;
+   d.engine.step=function(w,input,dt){calls.push({x:input.x,y:input.y,pulse:input.pulse,sprint:input.sprint,attack:input.attack});return step(w,input,dt);};
+   const target={matches:q=>q.split(",").includes("input")};
+   r.key("KeyD");r.key("ShiftLeft");r.tick(2);
+   ok(calls.some(x=>x.x>.5&&x.sprint),"held keys active before editor focus "+gpu);
+   calls=[];r.key("KeyQ");r.event("focusin",{target});r.tick(2);
+   ok(calls.length>0&&calls.every(x=>Math.hypot(x.x,x.y)===0&&!x.pulse&&!x.sprint),"editor focus cancels held keys and pending keyboard edges "+gpu);
+   calls=[];r.key("KeyD",true,{repeat:true});r.tick(2);
+   ok(calls.every(x=>Math.hypot(x.x,x.y)===0),"editor handoff rejects stale repeat "+gpu);
+   r.key("KeyD",false);r.key("ShiftLeft",false);r.key("KeyQ",false);
+   calls=[];r.key("KeyD");r.key("KeyQ");r.tick(2);
+   ok(calls.some(x=>x.x>.5)&&calls.some(x=>x.pulse),"fresh gameplay keys work after editor "+gpu);
+   r.key("KeyD",false);r.key("KeyQ",false);
+   calls=[];r.fire("world","pointerdown");r.fire("world","pointerup");r.event("focusin",{target});r.tick(2);
+   ok(calls.some(x=>x.attack),"editor handoff preserves completed pointer edge "+gpu);
+   calls=[];r.key("KeyD");r.key("KeyD",true,{target,repeat:true});r.tick(2);
+   ok(calls.every(x=>Math.hypot(x.x,x.y)===0)&&!r.errors.length,"editable key fallback releases held movement "+gpu);
+   r.key("KeyD",false);
  }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
