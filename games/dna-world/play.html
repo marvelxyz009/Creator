@@ -2366,6 +2366,21 @@ function terrainForm(seed,x,z){
  const r=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h/4294967296;};
  return {turn:r()*Math.PI*2,aspect:.64+r()*.36,height:.84+r()*.32,lean:.08+r()*.27,spread:.80+r()*.20,twist:(r()-.5)*.9};
 }
+// Shared low-profile ground strata: deterministic, region-specific and strictly cosmetic.
+function terrainGroundPatches(reg){
+ const colors=reg.id==="lumen"?["#3d6950","#526a3e","#244f43"]:reg.id==="glasswater"?["#506c7a","#44566d","#608c9c"]:["#80644b","#6c4c38","#a2845b"],patches=[];
+ for(let row=0;row<7;row++)for(let col=0;col<10;col++){
+  const f=terrainForm(reg.seed^0x6d3a921b,col,row),x=72+col*144+Math.cos(f.turn)*12,z=68+row*130+Math.sin(f.turn)*10;
+  const rx=36+f.aspect*15,rz=reg.id==="stilldunes"?13+f.spread*9:reg.id==="glasswater"?20+f.aspect*13:28+f.spread*12;
+  if(reg.water&&Math.hypot(x-reg.water.x,z-reg.water.y)<reg.water.radius+rx+8)continue;
+  if((reg.obstacles||[]).some(o=>Math.hypot(x-o.x,z-o.y)<o.r+rx+5))continue;
+  if([reg.spawn,...(reg.relays||[]),reg.sanctuary].some(q=>q&&Math.hypot(x-q.x,z-q.y)<rx+38))continue;
+  const angle=reg.id==="stilldunes"?.28+f.twist*.32:f.turn,cs=Math.cos(angle),sn=Math.sin(angle),outer=[];
+  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,k=.82+.18*Math.sin(i*2.399+f.turn),px=Math.cos(a)*rx*k,pz=Math.sin(a)*rz*k;outer.push([x+px*cs-pz*sn,z+px*sn+pz*cs]);}
+  patches.push({x,z,outer,inner:outer.map(p=>[x+(p[0]-x)*.55,z+(p[1]-z)*.55]),color:colors[(col+row*2+Math.floor(f.turn*3))%3]});
+ }
+ return patches;
+}
 // Low mineral debris uses coherent patches, with subdued scattered fragments between them.
 function terrainDebrisStyle(seed,x,z,size){
  const phase=terrainForm(seed,0,0),form=terrainForm(seed,x,z);
@@ -2770,6 +2785,11 @@ function framebufferOK(){let status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);re
   for(let i=0;i<28;i++){let a=i*2.399963,rad=R*(.48+.43*((i*11)%27)/27),xx=x+Math.cos(a)*rad,zz=z+Math.sin(a)*rad,h=-E.waterDepth(w,xx*U,zz*U)/U-.035;for(let j=0;j<3;j++){let an=a+j*2.1;leaf(parts,[xx,h,zz],[xx+Math.cos(an)*.24,h+.25+(j%3)*.12,zz+Math.sin(an)*.24],.09,j===1?glimmer:plant);}}
   for(let i=0;i<28;i++){let a=i*PI*2/28,xx=x+Math.cos(a)*(R+.08),zz=z+Math.sin(a)*(R+.08);rock(parts,xx,-.05,zz,.11+.09*(i%4),.07+.035*(i%3),rim,r);}
  }
+ // Thin natural strata sit above ground and below the expedition path; they never enter the basin or alter navigation.
+ for(const p of terrainGroundPatches(w.region))for(const [ring,y,weight] of [[p.outer,-.050,.15],[p.inner,-.046,.27]]){
+  const tint=mat(p.color,.9),m={...ground,c:ground.c.map((v,k)=>mix(v,tint.c[k],weight))};
+  const points=[[p.x/U,y,p.z/U],...ring.map(q=>[q[0]/U,y,q[1]/U])],faces=ring.map((_,i)=>[0,1+(i+1)%ring.length,1+i]);mesh(parts,points,faces,m);
+ }
  // Broad curved walkable paths in geometry, subdued so terrain does not compete with combat.
  // Curved, feathered earth route: no luminous rectangular strips.
  let pts=[w.region.spawn,...w.relays,w.region.sanctuary].map(q=>[q.x/U,q.y/U]),pathTint=mat(th.path,.94),edgePath={...ground,c:ground.c.map((v,i)=>mix(v,pathTint.c[i],.075))},midPath={...ground,c:ground.c.map((v,i)=>mix(v,pathTint.c[i],.18))},innerPath={...ground,c:ground.c.map((v,i)=>mix(v,pathTint.c[i],.29))},route=[];
@@ -3023,7 +3043,7 @@ function effects(w,time,actors,E){opaqueFX.length=0;addFX.length=0;let basin=E.w
  workerBusy=null;readyMesh=null;pending.clear();visibleKeys.clear();actorSockets.clear();projected.length=0;playerBodyRect=null;weaponTrail.length=0;opaqueFX.length=0;addFX.length=0;worldRef=null;bowRig=null;
  for(let o of models.values())dispose(o.gpu);models.clear();dispose(land);land=null;for(let c of landChunks)dispose(c.gpu);landChunks=[];dispose(weaponMesh);weaponMesh=null;if(gpuQuery)gl.deleteQuery(gpuQuery);gpuQuery=null;freePost();freeShadow();if(dummyShadow)gl.deleteTexture(dummyShadow);dummyShadow=null;gl.deleteVertexArray(fullVAO);gl.deleteVertexArray(fxVAO);gl.deleteBuffer(fxBuf);gl.deleteTexture(surfaceTex);for(let p of [main,fast,fxprog,shadowProg,blurProg,compositeProg])gl.deleteProgram(p);}};
 }
-createGPUScene.contactEffectPoint=contactEffectPoint;createGPUScene.relayLinkCuts=relayLinkCuts;createGPUScene.markerReadability=markerReadability;createGPUScene.markerScreenWeight=markerScreenWeight;createGPUScene.fadeMarkerVertices=fadeMarkerVertices;createGPUScene.boneMarkerBounds=boneMarkerBounds;createGPUScene.projectMarkerBounds=projectMarkerBounds;createGPUScene.portraitCameraDistance=portraitCameraDistance;createGPUScene.resolveSwimCamera=resolveSwimCamera;createGPUScene.cameraClearance=cameraClearance;createGPUScene.resolveCameraArm=resolveCameraArm;createGPUScene.solarDirection=solarDirection;createGPUScene.gaitTransition=gaitTransition;createGPUScene.defensePose=defensePose;createGPUScene.solveLimb=solveLimb;createGPUScene.makeSurfaceAtlas=makeSurfaceAtlas;createGPUScene.sampleAction=sampleAction;createGPUScene.reactionPose=reactionPose;createGPUScene.aimPitch=aimPitch;createGPUScene.masteryPose=masteryPose;createGPUScene.softJointAngles=softJointAngles;createGPUScene.airPoseWeight=airPoseWeight;createGPUScene.flightFlapWeight=flightFlapWeight;createGPUScene.swimStrokePhase=swimStrokePhase;createGPUScene.locomotionPhase=locomotionPhase;createGPUScene.terrainChunkBounds=terrainChunkBounds;createGPUScene.terrainForm=terrainForm;createGPUScene.terrainDebrisStyle=terrainDebrisStyle;createGPUScene.terrainRockGeometry=terrainRockGeometry;createGPUScene.terrainTrunkPoint=terrainTrunkPoint;createGPUScene.appendagePhase=appendagePhase;createGPUScene.spineAngles=spineAngles;createGPUScene.confirmedPoints=confirmedPoints;createGPUScene.choreographyT=choreographyT;createGPUScene.boundedContactDirection=boundedContactDirection;createGPUScene.gaitFoot=gaitFoot;createGPUScene.inversePosePoint=inversePosePoint;createGPUScene.plantFoot=plantFoot;createGPUScene.weightPose=weightPose;createGPUScene.poseCadence=poseCadence;createGPUScene.blendPoseMatrix=blendPoseMatrix;createGPUScene.selectEmitter=selectEmitter;
+createGPUScene.contactEffectPoint=contactEffectPoint;createGPUScene.relayLinkCuts=relayLinkCuts;createGPUScene.markerReadability=markerReadability;createGPUScene.markerScreenWeight=markerScreenWeight;createGPUScene.fadeMarkerVertices=fadeMarkerVertices;createGPUScene.boneMarkerBounds=boneMarkerBounds;createGPUScene.projectMarkerBounds=projectMarkerBounds;createGPUScene.portraitCameraDistance=portraitCameraDistance;createGPUScene.resolveSwimCamera=resolveSwimCamera;createGPUScene.cameraClearance=cameraClearance;createGPUScene.resolveCameraArm=resolveCameraArm;createGPUScene.solarDirection=solarDirection;createGPUScene.gaitTransition=gaitTransition;createGPUScene.defensePose=defensePose;createGPUScene.solveLimb=solveLimb;createGPUScene.makeSurfaceAtlas=makeSurfaceAtlas;createGPUScene.sampleAction=sampleAction;createGPUScene.reactionPose=reactionPose;createGPUScene.aimPitch=aimPitch;createGPUScene.masteryPose=masteryPose;createGPUScene.softJointAngles=softJointAngles;createGPUScene.airPoseWeight=airPoseWeight;createGPUScene.flightFlapWeight=flightFlapWeight;createGPUScene.swimStrokePhase=swimStrokePhase;createGPUScene.locomotionPhase=locomotionPhase;createGPUScene.terrainChunkBounds=terrainChunkBounds;createGPUScene.terrainForm=terrainForm;createGPUScene.terrainGroundPatches=terrainGroundPatches;createGPUScene.terrainDebrisStyle=terrainDebrisStyle;createGPUScene.terrainRockGeometry=terrainRockGeometry;createGPUScene.terrainTrunkPoint=terrainTrunkPoint;createGPUScene.appendagePhase=appendagePhase;createGPUScene.spineAngles=spineAngles;createGPUScene.confirmedPoints=confirmedPoints;createGPUScene.choreographyT=choreographyT;createGPUScene.boundedContactDirection=boundedContactDirection;createGPUScene.gaitFoot=gaitFoot;createGPUScene.inversePosePoint=inversePosePoint;createGPUScene.plantFoot=plantFoot;createGPUScene.weightPose=weightPose;createGPUScene.poseCadence=poseCadence;createGPUScene.blendPoseMatrix=blendPoseMatrix;createGPUScene.selectEmitter=selectEmitter;
 if(typeof module==='object'&&module.exports)module.exports=createGPUScene;else globalThis.createDNAGPUScene=createGPUScene;
 
 </script><script>
@@ -3136,6 +3156,8 @@ function glow(c,x,y,r,color){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColo
 function createTerrain(reg){
  let b=document.createElement("canvas");b.width=E.MAX_X;b.height=E.MAX_Y;let c=b.getContext("2d"),r=rng(reg.seed^674),th=reg.theme,style=reg.id;
  let grad=c.createLinearGradient(0,0,b.width,b.height);grad.addColorStop(0,th.stone);grad.addColorStop(.38,th.ground);grad.addColorStop(1,th.edge);c.fillStyle=grad;c.fillRect(0,0,b.width,b.height);
+ // Use the same strata in the fallback renderer, beneath the path and other terrain details.
+ for(const p of globalThis.createDNAGPUScene?.terrainGroundPatches?.(reg)||[]){c.save();c.fillStyle=p.color;for(const [ring,alpha] of [[p.outer,.22],[p.inner,.18]]){c.globalAlpha=alpha;c.beginPath();ring.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();}c.restore();}
  let route=[{x:60,y:460},reg.spawn,...reg.relays,reg.sanctuary,{x:1400,y:reg.sanctuary.y}];c.save();c.lineCap="round";c.beginPath();c.moveTo(route[0].x,route[0].y);
  for(let i=1;i<route.length-1;i++){let q=route[i],n=route[i+1];c.quadraticCurveTo(q.x,q.y,(q.x+n.x)/2,(q.y+n.y)/2);}c.lineTo(route.at(-1).x,route.at(-1).y);
  c.strokeStyle=th.path+"30";c.lineWidth=156;c.stroke();c.strokeStyle=th.path+"22";c.lineWidth=86;c.stroke();c.strokeStyle=th.path+"14";c.lineWidth=42;c.stroke();c.restore();

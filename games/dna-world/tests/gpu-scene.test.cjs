@@ -1027,6 +1027,32 @@ function checkGPU(V,E,create){
    ok(uploaded===1,"weapon detail uses cached upload "+id);
   }
  }
+
+ // Both real terrain render paths must use identical deterministic strata, with upward faces above ground and outside water/cover.
+ {
+  const pack=V.packGPU,journey=fs.readFileSync(path.join(__dirname,"../src/journey.js"),"utf8"),excerpt=journey.slice(journey.indexOf("function createTerrain(reg)"),journey.indexOf("// The physical Source field"));
+  for(const region of ["lumen","glasswater","stilldunes"])for(const seed of [1,42,73201]){
+   const world=E.create(seed,0,"adaptive",region),reg=world.region,before=JSON.stringify(reg),patches=create.terrainGroundPatches(reg);
+   ok(patches.length>10&&patches.length<=70&&JSON.stringify(patches)===JSON.stringify(create.terrainGroundPatches(reg))&&JSON.stringify(reg)===before,"deterministic nonmutating regional strata");
+   let submitted=[],shapes=[],poly=[];
+   const ctx=new Proxy({}, {get(o,k){if(k==="createLinearGradient")return()=>({addColorStop(){}});if(k==="beginPath")return()=>{poly=[]};if(k==="moveTo"||k==="lineTo")return(...a)=>poly.push(a);if(k==="fill")return()=>{if(poly.length===9)shapes.push({points:poly.slice(),color:o.fillStyle,alpha:o.globalAlpha})};return o[k]??(()=>{});},set(o,k,v){o[k]=v;return true;}});
+   const make=new Function("document","E","rng","circle","line","glow","globalThis",excerpt+"\nreturn createTerrain")({createElement:()=>({getContext:()=>ctx})},E,()=>()=>.5,()=>{},()=>{},()=>{},{createDNAGPUScene:create});make(reg);
+   V.packGPU=function(parts){
+    if(Array.isArray(parts))for(const p of parts){const a=p.vertices;if(!a?.length||a.length!==162||![-.050,-.046].some(y=>Math.abs(a[1]-y)<1e-6)||!Array.from({length:27},(_,i)=>Math.abs(a[i*6+1]-a[1])<1e-6).every(Boolean))continue;
+     const points=[];for(let i=0;i<p.indices.length;i+=3){const [A,B,C]=Array.from(p.indices.slice(i,i+3),k=>Array.from(a.slice(k*6,k*6+6)));const area=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]);ok(area>1e-9&&[A,B,C].every(q=>q[4]>.99),"strata upward face");points.push([C[0]*28,C[2]*28]);}
+     submitted.push(points);
+    }return pack.call(V,parts);
+   };
+   const scene=create(canvas,V,{adaptive:false});try{scene.render(world,1,E,0);scene.render(world,1.01,E,0);}finally{scene.stop();V.packGPU=pack;}
+   ok(shapes.length===patches.length*2&&submitted.length===shapes.length,"shared strata count and GPU cache");
+   for(const [i,p] of patches.entries())for(const [k,ring] of [p.outer,p.inner].entries()){
+    const a=shapes[i*2+k],match=submitted.findIndex(b=>b.length===9&&b.every((v,j)=>Math.hypot(v[0]-ring[j][0],v[1]-ring[j][1])<.001));
+    ok(JSON.stringify(a.points)===JSON.stringify(ring)&&a.color===p.color&&a.alpha===(k===0?.22:.18)&&match>=0,"2D/3D strata correspondence");
+    submitted.splice(match,1);
+    ok(ring.every(v=>v[0]>0&&v[0]<1440&&v[1]>0&&v[1]<920&&(!reg.water||Math.hypot(v[0]-reg.water.x,v[1]-reg.water.y)>reg.water.radius)&&reg.obstacles.every(o=>Math.hypot(v[0]-o.x,v[1]-o.y)>o.r)),"strata clear of water and cover");
+   }
+  }
+ }
  // Inspect actual terrain mesh submitted to the packing path, not synthetic quads.
  const packRoute=V.packGPU;let routeTriangles=0;
  try{
