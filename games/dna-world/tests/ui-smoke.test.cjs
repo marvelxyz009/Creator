@@ -169,6 +169,18 @@ function runUI(sources,standalone){
    mouse("pointerdown",23);mouse("pointerup",23);mouse("lostpointercapture",23);ok(d.touchInput().mouseAttack,"completed quick canvas click survives normal capture loss");
    let attackInputs=0,step=d.engine.step;d.engine.step=function(world,input,dt){if(input.attack)attackInputs++;return step(world,input,dt);};touch.tick(2);d.engine.step=step;
    ok(attackInputs===1&&!d.touchInput().mouseAttack,"quick click delivers exactly one engine attack input");
+   mouse("pointerdown",26);mouse("pointerup",26);mouse("pointerdown",27);mouse("pointercancel",27);
+   ok(d.touchInput().mouseAttack,"completed canvas tap survives later canceled capture");
+   attackInputs=0;d.engine.step=function(world,input,dt){if(input.attack)attackInputs++;return step(world,input,dt);};touch.tick(2);d.engine.step=step;
+   ok(attackInputs===1&&!d.touchInput().mouseAttack,"completed canvas tap consumed once");
+   touch.fire("touch-KeyQ","pointerdown",{pointerId:28});touch.fire("touch-KeyQ","pointerup",{pointerId:28});
+   touch.fire("touch-KeyQ","pointerdown",{pointerId:29});touch.fire("touch-KeyQ","pointercancel",{pointerId:29});
+   ok(d.touchInput().edges.includes("KeyQ"),"completed touch pulse survives later canceled capture");
+   let pulses=0;d.engine.step=function(world,input,dt){if(input.pulse)pulses++;return step(world,input,dt);};touch.tick(2);d.engine.step=step;
+   ok(pulses===1&&!d.touchInput().edges.includes("KeyQ"),"completed touch pulse consumed once");
+   touch.fire("touch-KeyR","click",{detail:0});touch.fire("touch-KeyR","pointerdown",{pointerId:30});touch.fire("touch-KeyR","pointercancel",{pointerId:30});
+   ok(d.touchInput().edges.includes("KeyR"),"accessible click survives later canceled capture");
+   touch.tick(2);
    mouse("pointerdown",24);ok(touch.el("world").hasPointerCapture(24),"canvas capture before pause");
    touch.key("Escape");ok(d.mode()==="paused"&&!d.touchInput().mouseAttack&&!touch.el("world").hasPointerCapture(24),"pause releases canvas capture and clears queue");
    touch.el("resume").onclick();
