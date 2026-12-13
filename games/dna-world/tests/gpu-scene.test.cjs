@@ -961,6 +961,31 @@ function checkGPU(V,E,create){
   }
  }
 
+ // Inspect actual terrain mesh submitted to the packing path, not synthetic quads.
+ const packRoute=V.packGPU;let routeTriangles=0;
+ try{
+  for(const region of ["lumen","glasswater","stilldunes"])for(const seed of [1,42,99,73201,8192,2026,65535,999999]){
+   let triangles=0;
+   V.packGPU=function(parts){
+    if(Array.isArray(parts))for(const part of parts){
+     const a=part.vertices;
+     if(!a?.length||![-.033,-.026,-.019].some(y=>Math.abs(a[1]-y)<1e-6)||!Array.from({length:a.length/6},(_,i)=>Math.abs(a[i*6+1]-a[1])<1e-6).every(Boolean))continue;
+     for(let i=0;i<part.indices.length;i+=3){
+      const [A,B,C]=Array.from(part.indices.slice(i,i+3),k=>[a[k*6],a[k*6+1],a[k*6+2],a[k*6+4]]);
+      const area=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]);
+      if(!(area>1e-9&&A[3]>.99&&B[3]>.99&&C[3]>.99))throw Error("terrain route upward winding "+region+" "+seed+" area "+area);
+      triangles++;
+     }
+    }
+    return packRoute.call(V,parts);
+   };
+   const scene=create(canvas,V,{adaptive:false});
+   try{scene.render(E.create(seed,0,"adaptive",region),1,E,0);}finally{scene.stop();V.packGPU=packRoute;}
+   ok(triangles>0,"terrain route emitted "+region+" "+seed);routeTriangles+=triangles;
+  }
+ }finally{V.packGPU=packRoute;}
+ console.log("Terrain route audit",{fixtures:24,triangles:routeTriangles});
+
  // Exercise all region terrain generators, not just the default Lumen.
  for(const region of ["lumen","glasswater","stilldunes"]){
   const world=E.create(73201,0,"adaptive",region);
