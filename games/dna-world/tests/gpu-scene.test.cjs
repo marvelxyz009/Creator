@@ -1003,6 +1003,30 @@ function checkGPU(V,E,create){
  ok(totals.parts===18&&totals.triangles===216&&totals.badCaps===0&&totals.badSides===0&&totals.badArea===0,"weapon prism winding and cap coverage "+JSON.stringify(totals));
  console.log("Weapon prism audit",totals);
  }
+
+ // Verify the real cached weapon upload includes all six grip ribs/collars for each weapon, independent of mount.
+ {
+  const pack=V.packGPU,expected=[[-.265,.024],[-.170,.024],[-.075,.024],[.020,.024],[.155,.052],[.205,.042]];
+  for(const seed of [42,73201])for(const family of [0,2])for(const id of ["blade","pike","bow","focus"]){
+   const world=E.create(seed,family,"adaptive","lumen"),index=world.p.weapons.findIndex(w=>w.id===id);
+   if(index<0||!E.switchWeapon(world,index)&&world.p.equipped!==index)throw Error("weapon not equipped "+id);
+   let uploaded=0;
+   V.packGPU=function(parts){
+    if(Array.isArray(parts)){
+     const bounds=p=>{const a=p.vertices;if(!a?.length)return null;let lo=Infinity,hi=-Infinity,r=0;for(let i=0;i<a.length;i+=6){lo=Math.min(lo,a[i]);hi=Math.max(hi,a[i]);r=Math.max(r,Math.hypot(a[i+1],a[i+2]));}return [lo,hi,r];};
+     const bs=parts.map(bounds);
+     if(bs.some(b=>b&&Math.abs(b[0]+.42)<1e-5&&Math.abs(b[1]-.26)<1e-5&&b[2]<.10)){
+      uploaded++;
+      for(const [center,width] of expected)ok(bs.filter(b=>b&&Math.abs(b[0]-(center-width/2))<1e-5&&Math.abs(b[1]-(center+width/2))<1e-5&&b[2]>.09&&b[2]<.13).length===1,"weapon grip fitting "+id+" "+center);
+     }
+    }
+    return pack.call(V,parts);
+   };
+   const scene=create(canvas,V,{adaptive:false});
+   try{scene.render(world,1,E,0);scene.render(world,1.01,E,0);}finally{scene.stop();V.packGPU=pack;}
+   ok(uploaded===1,"weapon detail uses cached upload "+id);
+  }
+ }
  // Inspect actual terrain mesh submitted to the packing path, not synthetic quads.
  const packRoute=V.packGPU;let routeTriangles=0;
  try{

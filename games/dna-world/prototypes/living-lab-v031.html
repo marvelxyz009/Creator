@@ -2685,6 +2685,23 @@ function pose(data,actor,time,weaponId=null,gaitBlend=null,ctx=null){
  else if(a.id==="pike"){rod(parts,[.22,0,0],[L+.25,0,0],.072,.05,grip);prism(parts,[[L+.86,0],[L-.1,.20],[L+.1,0],[L-.1,-.20]],.06,c);rod(parts,[L,0,0],[L+.67,0,0],.025,.008,light,5);}
  else if(a.id==="bow"){for(let side of [-1,1]){let a0=[0,0,0],a1=[-.12,0,side*.56],a2=[-.40,0,side*1.02],a3=[-.68,0,side*1.17];rod(parts,a0,a1,.095,.075,c);rod(parts,a1,a2,.075,.048,c);rod(parts,a2,a3,.048,.018,trim);}}
  else{rod(parts,[.2,0,0],[L,0,0],.105,.08,c);for(let i=0;i<4;i++){let a=i*PI/2;rod(parts,[L-.15,0,0],[L+.35,Math.cos(a)*.25,Math.sin(a)*.25],.065,.018,trim,5);}rod(parts,[L-.02,0,0],[L+.49,0,0],.20,.004,light,6);}
+ // Material-bound grip ribs and distinct fittings. These are cached with the weapon mesh, not animated geometry.
+ const band=(x,width,r0,r1,m=trim)=>rod(parts,[x-width*.5,0,0],[x+width*.5,0,0],r0,r1,m,6);
+ const rib=mat(a.material.color,.62,.22),fitting=mat(a.material.color,.36,.58,.02);
+ for(let i=0;i<4;i++)band(-.265+i*.095,.024,.094,.094,i%2?rib:grip);
+ band(.155,.052,.106,.106);band(.205,.042,.114,.094,fitting);
+ if(a.id==="blade"){
+  for(const side of [-1,1])rod(parts,[.20,0,side*.09],[.12,0,side*.27],.079,.046,fitting,6);
+  band(.27,.052,.119,.103,fitting);
+ }else if(a.id==="pike"){
+  for(let i=0;i<3;i++)band(.39+i*(L-.48)/3,.035,.079,.076,rib);
+  band(L-.16,.11,.108,.083,fitting);
+ }else if(a.id==="bow"){
+  for(const side of [-1,1]){rod(parts,[-.065,.055,side*.32],[-.145,.045,side*.59],.045,.026,fitting,6);rod(parts,[-.25,.039,side*.76],[-.40,.025,side*1.02],.038,.019,trim,6);}
+ }else{
+  band(L-.28,.09,.148,.127,fitting);band(L-.07,.075,.144,.168);
+  for(let i=0;i<4;i++){let q=i*PI/2;rod(parts,[L-.10,Math.cos(q)*.16,Math.sin(q)*.16],[L+.15,Math.cos(q)*.19,Math.sin(q)*.19],.028,.019,rib,5);}
+ }
  // A visible grip collar; the same connection geometry is used for a biological harness.
  rod(parts,[-.11,-.13,0],[-.11,.05,0],.16,.10,trim,7);if(mount==="harness"){for(let z of [-.17,.17]){rod(parts,[-.43,-.17,z],[.19,-.09,z],.115,.085,grip,7);rod(parts,[-.24,-.24,z],[-.11,-.03,0],.085,.065,trim,6);}rod(parts,[-.35,-.19,-.28],[-.35,-.19,.28],.10,.10,grip,7);rod(parts,[-.26,-.12,-.18],[-.26,-.12,-.48],.10,.06,grip,6);}weaponMesh=upload(parts);}
  function draw(gpu,model,ground=0,flash=0,rigCount=0){let uniforms=shadowPass?su:profile===0?fu:u;gl.uniformMatrix4fv(uniforms.uModel,false,model);gl.uniform1f(uniforms.uRigged,rigCount?1:0);if(rigCount)gl.uniformMatrix4fv(uniforms["uBones[0]"],false,bones.subarray(0,rigCount*16));if(!shadowPass){gl.uniform1f(uniforms.uGround,ground);gl.uniform1f(uniforms.uFlash,flash);}if(rigCount){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);}else gl.disable(gl.CULL_FACE);gl.bindVertexArray(gpu.vao);gl.drawElements(gl.TRIANGLES,gpu.count,gl.UNSIGNED_INT,0);draws++;tris+=gpu.count/3;}
