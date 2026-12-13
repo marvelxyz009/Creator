@@ -276,7 +276,10 @@ function runUI(sources,standalone){
  ok(a.E.coreStudy(sourceCampaign).complete&&a.E.campaignLegacy(sourceCampaign).closed,"physical Source fixture");
  for(const gpu of [false,true]){
    const h=makeHarness(sources,a.E.serialize(sourceCampaign),gpu),d=h.diag();
-   h.el("source-field").onclick();h.el("touchToggle").onclick();h.tick(2);
+   h.el("source-field").onclick();h.tick(2);
+   ok(!h.el("field-wait").hidden&&h.el("field-controls-hint").textContent.includes("WASD"),"desktop Source layout "+gpu);
+   h.el("field-touch").onclick();
+   ok(h.el("field-wait").hidden&&h.el("field-weapon-0").hidden&&h.el("field-touch").style.minHeight==="44px"&&h.el("field-controls-hint").textContent.includes("stick")&&d.touchInput().enabled,"compact touch Source layout "+gpu);
    ok(d.mode()==="source-field"&&!h.el("field-wait").disabled&&!h.el("touch-KeyE").disabled&&!h.el("field-weapon-0").disabled,"source controls initially ready "+gpu);
    h.key("KeyJ");h.tick(1);h.key("KeyJ",false);
    ok(!d.weaponSwitchReady()&&h.el("field-wait").disabled&&h.el("touch-KeyE").disabled&&h.el("field-weapon-0").disabled,"source controls lock on actual committed strike "+gpu);
@@ -286,9 +289,10 @@ function runUI(sources,standalone){
    h.tick(1);ok(calls.length&&calls.every(x=>!x.wait&&x.weapon===undefined),"locked source controls do not dispatch discarded commands "+gpu);
    for(let i=0;i<120&&h.el("field-wait").disabled;i++)h.tick();
    ok(!h.el("field-wait").disabled&&!h.el("touch-KeyE").disabled&&!h.el("field-weapon-0").disabled,"source controls unlock after strike "+gpu);
+   h.el("field-touch").onclick();ok(!h.el("field-wait").hidden&&!h.el("field-weapon-0").hidden&&!d.touchInput().enabled,"desktop Source layout restored "+gpu);
    let turns=d.sourceField().turns;h.el("field-wait").onclick();h.tick(2);
    ok(d.sourceField().turns===turns+1,"ready wait actually advances canonical turn "+gpu);
-   turns=d.sourceField().turns;h.fire("touch-KeyE","pointerdown");h.fire("touch-KeyE","pointerup");h.tick(2);
+   h.el("field-touch").onclick();turns=d.sourceField().turns;h.fire("touch-KeyE","pointerdown");h.fire("touch-KeyE","pointerup");h.tick(2);
    ok(d.sourceField().turns===turns+1,"ready touch wait advances canonical turn "+gpu);
    h.key("KeyJ");for(let i=0;i<60&&d.weaponSwitchReady();i++){h.key("KeyJ",false);h.key("KeyJ");h.tick();}h.key("KeyJ",false);
    h.el("field-exit").onclick();

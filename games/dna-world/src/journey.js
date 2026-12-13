@@ -48,6 +48,7 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
    if(selected)syncTouchWeaponReadout();
    return selected;
  }
+ function toggleTouch(){touchEnabled=!touchEnabled;resetTouch();syncTouch();syncTouchHud();if(mode==="source-field")sourceFieldHUD();}
  function bindTouch(){
    let pad=$("touchStick"),knob=$("touchKnob");
    function move(e){if(e.pointerId!==touchStick)return;let r=pad.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.38),dx=(e.clientX-r.left-r.width/2)/radius,dy=(e.clientY-r.top-r.height/2)/radius,d=Math.hypot(dx,dy),mag=Math.max(0,Math.min(1,(d-.10)/.90));touchVector=d>0?{x:dx/d*mag,y:dy/d*mag}:{x:0,y:0};knob.style.transform="translate("+touchVector.x*radius+"px,"+touchVector.y*radius+"px)";}
@@ -62,7 +63,7 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
      el.addEventListener("pointerup",e=>endAction(e,false));el.addEventListener("pointercancel",e=>endAction(e,true));el.addEventListener("lostpointercapture",e=>endAction(e,true));
      el.addEventListener("click",e=>{if(e.detail===0&&allowed()){if(weapon)selectTouchWeapon(a.code);else touchCommitted.add(a.code);}});
    }
-   $("touchToggle").onclick=()=>{touchEnabled=!touchEnabled;resetTouch();syncTouch();syncTouchHud();};
+   $("touchToggle").onclick=toggleTouch;
    $("touchPause").onclick=()=>{if(mode==="source-field")leaveSourceField();else if(mode==="playing")pause();};
  }
 
@@ -274,10 +275,10 @@ function enterSourceField(){
  sourceField=field;sourceTurns=E.sourceFieldStatus(field).turns;sourceTerrain=null;changeMode("source-field");pointer.valid=false;acc=0;
  for(let selector of [".hud-top",".hud-map",".hud-bottom",".interaction","#guardianEncounter"]){let el=document.querySelector(selector);if(el){sourceHudHidden.push([el,el.style.display]);el.style.display="none";}}
  sourceHud=document.createElement("section");sourceHud.id="source-field-hud";sourceHud.setAttribute("aria-label","Physical source field controls");Object.assign(sourceHud.style,{position:"absolute",left:"12px",top:"12px",zIndex:"8",width:"min(390px, calc(100% - 24px))",padding:"11px",background:"#0c1c20eb",border:"1px solid #709e9d",borderRadius:"12px",color:"#e5eee9",boxShadow:"0 8px 26px #0005"});
- sourceHud.innerHTML='<div class="eyebrow">Source field · material feedback</div><strong id="field-title">Approach the active material</strong><p id="field-meters" style="margin:5px 0"></p><p id="field-hint" style="margin:5px 0"></p><p id="field-feedback" role="status" style="margin:5px 0;color:#b6d9d3"></p><small>WASD / arrows · move. J · aim at active node. Click · manual aim. 1–4 · weapon. E · advance one material turn. Esc · return. Walking does not spend a turn.</small><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">'+M.forms.map((f,i)=>'<button id="field-weapon-'+i+'" aria-pressed="false">'+(i+1)+' · '+safeText(f.name)+'</button>').join("")+'<button id="field-wait">Wait 1 s</button><button id="field-view">Switch view</button><button id="field-exit">Return to journal</button></div>';
+ sourceHud.innerHTML='<div class="eyebrow">Source field · material feedback</div><strong id="field-title">Approach the active material</strong><p id="field-meters" style="margin:5px 0"></p><p id="field-hint" style="margin:5px 0"></p><p id="field-feedback" role="status" style="margin:5px 0;color:#b6d9d3"></p><small id="field-controls-hint"></small><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">'+M.forms.map((f,i)=>'<button id="field-weapon-'+i+'" aria-pressed="false">'+(i+1)+' · '+safeText(f.name)+'</button>').join("")+'<button id="field-wait">Wait 1 s</button><button id="field-view">Switch view</button><button id="field-touch">Touch off</button><button id="field-exit">Return to journal</button></div>';
  $("stage").append(sourceHud);
  for(let i=0;i<4;i++)$("field-weapon-"+i).onclick=()=>{if(weaponSwitchReady())pressed.add("Digit"+(i+1));canvas.focus();};
- $("field-wait").onclick=()=>{if(fieldWaitReady())pressed.add("KeyE");canvas.focus();};$("field-view").onclick=()=>{switchView();sourceFieldHUD();};$("field-exit").onclick=leaveSourceField;
+ $("field-wait").onclick=()=>{if(fieldWaitReady())pressed.add("KeyE");canvas.focus();};$("field-view").onclick=()=>{switchView();sourceFieldHUD();};$("field-touch").onclick=toggleTouch;$("field-exit").onclick=leaveSourceField;
  save();sourceFieldHUD();canvas.focus();
 }
 function sourceFieldHUD(){
@@ -287,7 +288,15 @@ function sourceFieldHUD(){
  "field-hint":q?q.hint+" · Charge "+q.stored.toFixed(1)+"s · Strain "+q.strain.toFixed(2):"Return to the journal to review the result.",
  "field-feedback":s.last,"field-view":gpuOn()?"View: 3D":"View: 2D"};
  for(let [id,value] of Object.entries(values)){let el=$(id);if(el.textContent!==value)el.textContent=value;}
- for(let i=0;i<4;i++)$("field-weapon-"+i).setAttribute("aria-pressed",String(i===s.weapon));syncSourceControls(s);
+ for(let i=0;i<4;i++)$("field-weapon-"+i).setAttribute("aria-pressed",String(i===s.weapon));syncSourceLayout();syncSourceControls(s);
+}
+function syncSourceLayout(){
+ if(!sourceHud)return;const compact=touchLive();if(sourceHud.compact===compact)return;sourceHud.compact=compact;
+ Object.assign(sourceHud.style,{left:compact?"8px":"12px",top:compact?"8px":"12px",width:compact?"min(330px, calc(100% - 16px))":"min(390px, calc(100% - 24px))",padding:compact?"8px":"11px",fontSize:compact?"12px":"",maxHeight:compact?"calc(100% - 176px)":"calc(100% - 24px)",overflowY:"auto"});
+ for(let i=0;i<4;i++)$("field-weapon-"+i).hidden=compact;$("field-wait").hidden=compact;
+ for(const id of ["field-view","field-touch","field-exit"])$(id).style.minHeight=compact?"44px":"";
+ $("field-touch").textContent=compact?"Touch on":"Touch off";$("field-touch").setAttribute("aria-pressed",String(compact));
+ $("field-controls-hint").textContent=compact?"Move with the stick · Strike the active material (tap the world to aim) · Interact advances a material turn. Walking is free.":"WASD / arrows · move. J · aim at active node. Click · manual aim. 1–4 · weapon. E · advance one material turn. Esc · return. Walking does not spend a turn.";
 }
 function syncSourceControls(s){
  if(!sourceHud)return;const locked=!weaponSwitchReady(s),waitLocked=!fieldWaitReady(s);

@@ -128,6 +128,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   async function sourceClick(id){await sp.locator('#'+id).click();}
   await sourceClick('source-field');
   await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='source-field'&&!!dnaWorldDiagnostics.sourceField()?.target);
+  // Compact physical Source layout on touch, then restore the original desktop route.
+  await sp.setViewportSize({width:390,height:844});
+  await sourceClick('field-touch');
+  await sp.waitForFunction(()=>dnaWorldDiagnostics.touchInput().enabled&&document.getElementById('field-wait').hidden&&document.getElementById('field-weapon-0').hidden&&!document.getElementById('touchControls').hidden);
+  let compact=await sp.evaluate(()=>{let rect=id=>document.getElementById(id).getBoundingClientRect(),hud=rect('source-field-hud'),stage=rect('stage'),touch=rect('touchControls');return {inside:hud.left>=stage.left&&hud.right<=stage.right+1&&hud.bottom<=stage.bottom,clear:hud.bottom<=touch.top+1,buttonHeight:rect('field-touch').height,duplicate:!document.getElementById('field-wait').hidden,enabled:dnaWorldDiagnostics.touchInput().enabled};});
+  if(!compact.inside||!compact.clear||compact.buttonHeight<44||compact.duplicate||!compact.enabled)throw Error('physical Source touch layout '+JSON.stringify(compact));
+  await sp.locator('#stage').screenshot({path:path.join(out,'source-touch-'+renderer+'.png')});
+  await sourceClick('field-touch');
+  await sp.waitForFunction(()=>!dnaWorldDiagnostics.touchInput().enabled&&!document.getElementById('field-wait').hidden&&!document.getElementById('field-weapon-0').hidden);
+  await sp.setViewportSize({width:1440,height:920});
   // Software GPU can spend >105 ms on one frame. Drive by observed simulation progress, never wall-clock key pulses.
   await sp.bringToFront();await sp.locator('#world').focus();
   await sp.waitForFunction(()=>document.activeElement?.id==='world'&&document.hasFocus());
