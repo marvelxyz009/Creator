@@ -277,6 +277,7 @@ function runUI(sources,standalone){
  for(const gpu of [false,true]){
    const h=makeHarness(sources,a.E.serialize(sourceCampaign),gpu),d=h.diag();
    h.el("source-field").onclick();h.tick(2);
+   if(gpu){ok(d.renderStats().terrainPresentation==="source"&&d.renderStats().sceneryChunks===0&&d.renderStats().terrainChunks===3,"physical Source uses isolated deck and actual cover "+gpu);}
    ok(!h.el("field-wait").hidden&&h.el("field-controls-hint").textContent.includes("WASD"),"desktop Source layout "+gpu);
    h.el("field-touch").onclick();
    ok(h.el("field-wait").hidden&&h.el("field-weapon-0").hidden&&h.el("field-touch").style.minHeight==="44px"&&h.el("field-controls-hint").textContent.includes("stick")&&d.touchInput().enabled,"compact touch Source layout "+gpu);
@@ -300,6 +301,7 @@ function runUI(sources,standalone){
    ok(!d.weaponSwitchReady()&&!d.touchInput().held.includes("KeyE")&&!h.el("touch-KeyE").hasPointerCapture(77),"source wait lock relinquishes in-flight touch capture "+gpu);
    h.el("field-exit").onclick();
    ok(d.mode()==="victory"&&!h.el("touch-KeyE").disabled&&!h.errors.length,"source exit restores shared touch control "+gpu);
+   if(gpu){h.el("source-field").onclick();h.tick(2);ok(d.renderStats().terrainPresentation==="source"&&!h.errors.length,"source terrain re-entry "+gpu);h.el("field-exit").onclick();}
  }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));

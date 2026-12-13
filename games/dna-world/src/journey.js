@@ -91,6 +91,16 @@ function createTerrain(reg){
  for(let q of [...reg.relays,reg.sanctuary]){for(let rad of [52,81,106])circle(c,q.x,q.y,rad,null,th.accent+"40",2);for(let i=0;i<12;i++){let a=i*Math.PI/6;line(c,[[q.x+Math.cos(a)*81,q.y+Math.sin(a)*81],[q.x+Math.cos(a)*105,q.y+Math.sin(a)*105]],th.accent+"50",3)}}
  if(reg.water){let b=reg.water;circle(c,b.x,b.y,b.radius+3,"#1c4952","#78b4c8",2);for(let i=0;i<6;i++){let r=b.radius*(1-i*.12);circle(c,b.x,b.y,r,i%2?"#1f455c":"#254f61","#75a7b51e",1);}c.font="12px system-ui";c.textAlign="center";c.fillStyle="#9bd5e1";c.fillText(b.name,b.x,b.y-b.radius-8);}c.strokeStyle=th.accent+"35";c.lineWidth=2;c.strokeRect(15,15,b.width-30,b.height-30);return b;
 }
+// The physical Source field shares the canonical station coordinates with the 3D view.
+function createSourceTerrain(field){
+ const b=document.createElement("canvas");b.width=E.MAX_X;b.height=E.MAX_Y;const c=b.getContext("2d"),z=field.region.spawn.y,x0=field.region.spawn.x-31,x1=field.region.sanctuary.x+50;
+ c.fillStyle="#142830";c.fillRect(0,0,b.width,b.height);
+ c.fillStyle="#223b43";c.fillRect(x0,z-78,x1-x0,156);
+ for(const side of [-1,1]){line(c,[[x0,z+side*71],[x1,z+side*71]],"#537a80",2.5);for(let x=x0+18;x<x1;x+=31)line(c,[[x,z+side*65],[x+10,z+side*65]],"#537a80",2);}
+ for(const n of field.matter.nodes){circle(c,n.x,n.y,39,"#314e55","#537a80",2);circle(c,n.x,n.y,30,"#223b43");for(let i=0;i<6;i++){let a=i*Math.PI/3;circle(c,n.x+Math.cos(a)*24,n.y+Math.sin(a)*24,1.8,n.material.color);}}
+ for(const o of E.regionObstacles(field)){circle(c,o.x,o.y,o.r,"#314e55","#537a80",2);circle(c,o.x,o.y,o.r*.78,"#3d4c55");}
+ return b;
+}
 // The CSS-sized canvas changes only on layout/viewport changes, not every render.
  let canvasSizeDirty=true,canvasSizeObserver=null;
  function invalidateCanvasSize(){canvasSizeDirty=true;}
@@ -326,7 +336,7 @@ function renderSourceField(now){
   return;
  }}catch(err){rendererFailure=err.message;use3D=false;updateView();}}
  now=field.clock;
- if(!sourceTerrain||sourceTerrain.coverRevision!==(field.coverRevision||0)){sourceTerrain=createTerrain({...field.region,obstacles:E.regionObstacles(field)});sourceTerrain.coverRevision=field.coverRevision||0;}
+ if(!sourceTerrain||sourceTerrain.coverRevision!==(field.coverRevision||0)){sourceTerrain=createSourceTerrain(field);sourceTerrain.coverRevision=field.coverRevision||0;}
  cam.x=clamp(field.p.x-W*.46,0,Math.max(0,E.MAX_X-W));cam.y=clamp(field.p.y-H*.52,0,Math.max(0,E.MAX_Y-H));
  ctx.save();ctx.translate(-cam.x,-cam.y);ctx.drawImage(sourceTerrain,0,0);
  for(let i=1;i<field.matter.nodes.length;i++){let a=field.matter.nodes[i-1],b=field.matter.nodes[i];line(ctx,[[a.x,a.y],[b.x,b.y]],i<s.phase?"#b5e9d466":"#78939b44",3);}
