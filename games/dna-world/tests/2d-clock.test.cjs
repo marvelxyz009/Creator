@@ -6,11 +6,12 @@ const V=scope.DNAVisual,S=require('../src/skill-dna.js')(),M=require('../src/mat
 const excerpt=(start,end)=>{const i=source.indexOf(start),j=source.indexOf(end,i+start.length);assert(i>=0&&j>i);return source.slice(i,j);};
 const code=excerpt('function createSourceTerrain(field)','// The CSS-sized canvas')+excerpt('function sprite(e,scale,now,player=false)','function castField(')+excerpt('function renderSourceField(now)','function bindLegacy(')+excerpt('function render(now)','function combatAim(');
 const noop=()=>{},world=E.create(73201,1),field=E.create(73202,1);world.enemies=[];world.memory.npcs=[];world.relays=[];world.drops=[];world.effects=[];world.projectiles=[];field.effects=[];field.projectiles=[];
-const trace={poses:[],material:[],rotate:[],gpu:[]},ctx=new Proxy({rotate:a=>trace.rotate.push(a),createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop});
+const trace={poses:[],material:[],rotate:[],gpu:[],lines:[],arcs:[]},ctx=new Proxy({rotate:a=>trace.rotate.push(a),arc:(...args)=>{if(args[0]===211)trace.arcs.push(args);},createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop});
 const v={...V,request:(g,dir,pose)=>{trace.poses.push(pose);return {width:240,height:196};}};
 let sourceTerrainBuilds=0;
-const env={document:{createElement:()=>{sourceTerrainBuilds++;return {getContext:()=>({fillRect:noop})};}},w:world,sourceField:field,ctx,E:{...E,sourceFieldStatus:()=>({phase:0,status:'active'})},V:v,EC,MEM,W:1000,H:620,cam:{x:0,y:0},GPU:{project:()=>null,render:(w,t)=>{trace.gpu.push(t);return env.gpuResult;}},gpuOn:()=>env.gpu,createTerrain:()=>({}),camera:noop,size:noop,circle:noop,line:noop,glow:noop,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),draw3DLabels:noop,drawSocialCues:noop,materialFX:noop,castField:noop,materialNode:(n,t)=>trace.material.push(t),roleColor:{},updateView:noop};
-const render=new Function('env',`let {document,w,sourceField,ctx,E,V,EC,MEM,W,H,cam,GPU,gpuOn,createTerrain,camera,size,circle,line,glow,clamp,draw3DLabels,drawSocialCues,materialFX,castField,materialNode,roleColor,updateView}=env;let mode='playing',terrain=null,sourceTerrain=null,rendererFailure='',use3D=true;${code};return (t,m)=>{mode=m;render(t);};`)(env);
+const env={document:{createElement:()=>{sourceTerrainBuilds++;return {getContext:()=>({fillRect:noop})};}},w:world,sourceField:field,ctx,E:{...E,sourceFieldStatus:()=>({phase:0,status:'active'})},V:v,EC,MEM,W:1000,H:620,cam:{x:0,y:0},GPU:{project:()=>null,render:(w,t)=>{trace.gpu.push(t);return env.gpuResult;}},gpuOn:()=>env.gpu,createTerrain:()=>({}),camera:noop,size:noop,circle:noop,line:(c,ps,color,width)=>{if(color==='#13c7eb')trace.lines.push({ps,color,width});},glow:noop,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),draw3DLabels:noop,drawSocialCues:noop,materialFX:noop,castField:noop,materialNode:(n,t)=>trace.material.push(t),roleColor:{},updateView:noop};
+const scene=require('../src/gpu-scene.js');
+const render=new Function('env','globalThis',`let {document,w,sourceField,ctx,E,V,EC,MEM,W,H,cam,GPU,gpuOn,createTerrain,camera,size,circle,line,glow,clamp,draw3DLabels,drawSocialCues,materialFX,castField,materialNode,roleColor,updateView}=env;let mode='playing',terrain=null,sourceTerrain=null,rendererFailure='',use3D=true;${code};return (t,m)=>{mode=m;render(t);};`)(env,{createDNAGPUScene:scene});
 function sample(t,mode){for(const a of Object.values(trace))a.length=0;render(t,mode);return JSON.parse(JSON.stringify(trace));}
 let checked=0;
 for(const [m,w] of [['playing',world],['source-field',field]]){
@@ -23,4 +24,21 @@ for(const [m,w] of [['playing',world],['source-field',field]]){
  env.gpuResult=false;const fallback=sample(106,m);assert.deepEqual(fallback.gpu,[106]);assert(fallback.material.every(t=>t===w.clock));assert.deepEqual(fallback.poses,d.poses);checked++;env.gpu=false;
 }
 assert.equal(sourceTerrainBuilds,1,'paused draws reuse the Source deck');field.coverRevision=(field.coverRevision||0)+1;sample(107,'source-field');assert.equal(sourceTerrainBuilds,2,'cover changes rebuild the Source deck');checked+=2;
+
+// Actual render branch: shared directional wake geometry, 2D altitude projection,
+// launch heading rather than live actor facing, fade, pause and no effect mutation.
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
+const modes=['wing','axial','stride','root','tendril','mass','flux'],signatures=new Set();
+for(const mode of modes)for(const heading of [0,Math.PI/2,-Math.PI/3])for(const altitude of [-12,0,24]){
+ const fx={kind:'traversalBurst',x:211,y:189,altitude,mode,a:heading,color:'#13c7eb',life:.18,max:.36};
+ world.effects=[fx];world.p.dir=heading+1.7;
+ const snapshot=JSON.stringify(fx),a=sample(110,'playing'),b=sample(115,'playing'),wake=scene.traversalWake(mode,.5,heading);
+ const lines=a.lines,arc=a.arcs.find(q=>Math.abs(q[0]-fx.x)<1e-8);
+ assert.equal(lines.length,4,'four anatomy-specific wake strokes');assert.ok(arc);near(arc[1],fx.y-(altitude+.09*28)*.65);
+ for(let i=0;i<4;i++){const q=wake[i],l=lines[i];for(const [k,v] of [[0,q.a],[1,q.b]]){near(l.ps[k][0],fx.x+28*v[0]);near(l.ps[k][1],fx.y-altitude*.65+28*(v[2]-.65*v[1]));}near(l.width,Math.max(1,q.width*14));}
+ assert.deepEqual(a,b,'paused effects preserve launch geometry');assert.equal(JSON.stringify(fx),snapshot);checked++;
+ if(heading===0&&altitude===0)signatures.add(JSON.stringify(lines));
+}
+assert.equal(signatures.size,7,'all seven locomotion modes differ');checked++;
+world.effects=[];sample(116,'playing');assert.equal(trace.lines.length,0);checked++;
 console.log('2D simulation clock renderer',{checked});
