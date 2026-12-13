@@ -961,6 +961,48 @@ function checkGPU(V,E,create){
   }
  }
 
+ 
+ // Inspect uploaded blade and pike prism geometry, including concave cap triangulation.
+ {
+ const pack=V.packGPU, totals={fixtures:0,parts:0,triangles:0,badCaps:0,badSides:0,badArea:0};
+ for(const seed of [1,42,73201])for(const family of [0,2])for(const weapon of ["blade","pike"]){
+  const world=E.create(seed,family,"adaptive","lumen"),index=world.p.weapons.findIndex(w=>w.id===weapon);
+  if(index<0||!E.switchWeapon(world,index)&&world.p.equipped!==index)throw Error("weapon not equipped");
+  let seen=0;
+  V.packGPU=function(parts){
+   if(Array.isArray(parts))for(const part of parts){
+    const a=part.vertices;if(!a?.length)continue;
+    const h=Math.abs(a[1]),n=weapon==="pike"&&Math.abs(h-.06)<1e-6?4:weapon==="blade"&&Math.abs(h-.045)<1e-6?5:weapon==="blade"&&Math.abs(h-.055)<1e-6?3:0;
+    if(!n||a.length/6!==6*n||!Array.from({length:a.length/6},(_,i)=>Math.abs(Math.abs(a[i*6+1])-h)<1e-6).every(Boolean))continue;
+    seen++;totals.parts++;
+    const get=i=>Array.from(a.subarray(i*6,i*6+6)),outline=Array.from({length:n},(_,i)=>get(i));
+    const area=outline.reduce((sum,A,i)=>{let B=outline[(i+1)%n];return sum+A[0]*B[2]-A[2]*B[0]},0)/2;
+    let bottom=0,top=0;
+    for(let i=0;i<part.indices.length;i+=3){
+     const [A,B,C]=Array.from(part.indices.slice(i,i+3),get),u=B.slice(0,3).map((v,k)=>v-A[k]),v=C.slice(0,3).map((v,k)=>v-A[k]),cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...cross);
+     totals.triangles++;
+     if(Math.abs(A[1]-B[1])<1e-6&&Math.abs(A[1]-C[1])<1e-6){
+      const sign=Math.sign(A[1]);if(sign*cross[1]<=1e-8||[A,B,C].some(q=>sign*q[4]<.99))totals.badCaps++;
+      if(sign<0)bottom+=Math.abs(cross[1])*.5;else top+=Math.abs(cross[1])*.5;
+     }else{
+      const on=(q,p)=>Math.hypot(q[0]-p[0],q[2]-p[2])<1e-6;
+      const edge=outline.findIndex((p,k)=>[A,B,C].every(q=>on(q,p)||on(q,outline[(k+1)%n])));
+      if(edge<0)throw Error("unknown weapon side");
+      const P=outline[edge],Q=outline[(edge+1)%n],out=[Q[2]-P[2],0,P[0]-Q[0]],dot=(a,b)=>a.reduce((s,x,k)=>s+x*b[k],0);
+      if(len<=1e-8||dot(cross,out)<=1e-8||[A,B,C].some(q=>dot(q.slice(3),out)<=0))totals.badSides++;
+     }
+    }
+    if(Math.abs(bottom-Math.abs(area))>1e-6||Math.abs(top-Math.abs(area))>1e-6)totals.badArea++;
+   }
+   return pack.call(V,parts);
+  };
+  const scene=create(canvas,V,{adaptive:false});
+  try{scene.render(world,1,E,0);}finally{scene.stop();V.packGPU=pack;}
+  ok(seen===(weapon==="blade"?2:1),"expected weapon prism parts "+weapon);totals.fixtures++;
+ }
+ ok(totals.parts===18&&totals.triangles===216&&totals.badCaps===0&&totals.badSides===0&&totals.badArea===0,"weapon prism winding and cap coverage "+JSON.stringify(totals));
+ console.log("Weapon prism audit",totals);
+ }
  // Inspect actual terrain mesh submitted to the packing path, not synthetic quads.
  const packRoute=V.packGPU;let routeTriangles=0;
  try{
