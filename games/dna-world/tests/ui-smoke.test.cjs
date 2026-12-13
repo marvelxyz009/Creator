@@ -207,6 +207,22 @@ function runUI(sources,standalone){
    r.key("KeyD",false);r.key("KeyQ",false);actions=[];r.key("KeyD");r.key("KeyQ");r.tick(2);
    ok(actions.some(x=>Math.hypot(x.x,x.y)>.5)&&actions.some(x=>x.pulse)&&!r.errors.length,"fresh keys work after reset "+gpu);
  }
+ // Browser shortcuts and IME composition are not game input.
+ for(const gpu of [false,true]){
+   const r=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu),d=r.diag();
+   let calls=[],prevented=0,step=d.engine.step;
+   d.engine.step=function(w,input,dt){calls.push({x:input.x,y:input.y,pulse:input.pulse,reserve:input.reserve,sprint:input.sprint});return step(w,input,dt);};
+   for(const [code,props] of [["KeyW",{ctrlKey:true}],["KeyR",{ctrlKey:true}],["KeyD",{metaKey:true}],["KeyQ",{altKey:true}],["KeyF",{ctrlKey:true}],["KeyC",{metaKey:true}],["Escape",{isComposing:true}],["KeyD",{isComposing:true}]]){
+     r.key(code,true,{...props,preventDefault(){prevented++}});
+     ok(d.mode()==="playing","modified input does not toggle mode "+code+" "+gpu);
+     r.tick(2);r.key(code,false);
+   }
+   ok(prevented===0,"browser shortcut default action untouched "+gpu);
+   ok(calls.length>0&&calls.every(x=>Math.hypot(x.x,x.y)===0&&!x.pulse&&!x.reserve),"modified keys do not reach simulation "+gpu);
+   calls=[];r.key("ShiftLeft");r.key("KeyD",true,{shiftKey:true});r.key("KeyQ");r.tick(2);
+   ok(calls.some(x=>Math.hypot(x.x,x.y)>.5&&x.sprint)&&calls.some(x=>x.pulse)&&!r.errors.length,"unmodified controls and Shift sprint preserved "+gpu);
+   r.key("ShiftLeft",false);r.key("KeyD",false);r.key("KeyQ",false);
+ }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
  trial.el("labTrialMenu").onclick();trial.el("labGenome").value=JSON.stringify(a.V.compact(a.V.pure(741,1,0)));trial.el("labSeed").value="43121";trial.el("labRegion").value="stilldunes";trial.el("labBegin").onclick();
