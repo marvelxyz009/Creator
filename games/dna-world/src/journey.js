@@ -25,10 +25,12 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
  function resetTouch(){const stick=touchStick,actions=[...touchHeld];touchStick=null;touchVector={x:0,y:0};touchHeld.clear();touchPressed.clear();touchCommitted.clear();releaseTouchCapture($("touchStick"),stick);for(const [id,code] of actions)releaseTouchCapture($("touch-"+code),id);let knob=$("touchKnob");if(knob)knob.style.transform="translate(0px,0px)";}
  function clearInput(){keys.clear();clearEdges();resetTouch();pointer.down=false;orbitDrag=null;const id=canvasPointer;canvasPointer=null;releaseTouchCapture(canvas,id);}
  function movementInput(){let x=Number(held("KeyD")||held("ArrowRight"))-Number(held("KeyA")||held("ArrowLeft"))+touchVector.x,y=Number(held("KeyS")||held("ArrowDown"))-Number(held("KeyW")||held("ArrowUp"))+touchVector.y;let d=Math.max(1,Math.hypot(x,y));return {x:x/d,y:y/d};}
- function syncTouch(){let live=touchLive();$("touchControls").hidden=!live;$("touchToggle").textContent=touchEnabled?"Touch on":"Touch off";$("touchToggle").setAttribute?.("aria-pressed",String(touchEnabled));$("stage").classList.toggle("touch-active",live);$("stage").classList.toggle("touch-layout",touchEnabled);invalidateCanvasSize();for(let a of touchActions)$("touch-"+a.code).hidden=mode==="source-field"&&!a.source;for(let i=1;i<=4;i++)$("touch-Digit"+i).hidden=false;$("touchPause").textContent=mode==="source-field"?"Exit field":"Pause";if(!live)resetTouch();}
+ function syncTouch(){let live=touchLive();$("touchControls").hidden=!live;$("touchToggle").textContent=touchEnabled?"Touch on":"Touch off";$("touchToggle").setAttribute?.("aria-pressed",String(touchEnabled));$("stage").classList.toggle("touch-active",live);$("stage").classList.toggle("touch-layout",touchEnabled);invalidateCanvasSize();for(let a of touchActions)$("touch-"+a.code).hidden=mode==="source-field"&&!a.source;for(let i=1;i<=4;i++)$("touch-Digit"+i).hidden=false;$("touchPause").textContent=mode==="source-field"?"Exit field":"Pause";if(mode!=="source-field")$("touch-KeyE").disabled=false;if(!live)resetTouch();}
  
  let touchWeaponReadout="";
- function weaponSwitchReady(){let world=mode==="source-field"?sourceField:mode==="playing"?w:null,p=world?.p;return !!(p&&world.status==="playing"&&!world.pending&&!p.maneuver&&!p.defense&&!p.castQueue&&!p.weaponQueue);}
+ function fieldActive(s=sourceField&&E.sourceFieldStatus(sourceField)){return mode==="source-field"&&s?.status==="active";}
+ function fieldWaitReady(s){return fieldActive(s)&&!sourceField.p.weaponQueue&&!sourceField.projectiles.length;}
+ function weaponSwitchReady(s){let world=mode==="source-field"?sourceField:mode==="playing"?w:null,p=world?.p;return !!(p&&world.status==="playing"&&(mode!=="source-field"||fieldActive(s))&&!world.pending&&!p.maneuver&&!p.defense&&!p.castQueue&&!p.weaponQueue);}
  function syncTouchWeapons(equipped){let locked=!weaponSwitchReady(),key=equipped+":"+locked;if(key===touchWeaponReadout)return;touchWeaponReadout=key;for(let i=1;i<=4;i++){let el=$("touch-Digit"+i),active=equipped===i-1;el.classList.toggle("equipped",active);el.classList.toggle("cool",locked);el.setAttribute("aria-pressed",String(active));el.setAttribute("aria-disabled",String(locked));el.title=locked?"Weapon locked until current action finishes":"Select weapon "+i;}}
  function syncTouchWeaponReadout(){if(touchLive()){let p=(mode==="source-field"?sourceField:w)?.p;if(p)syncTouchWeapons(p.equipped);}}
  function syncTouchHud(){if(!touchLive())return;let field=mode==="source-field",v=$("touchVitals");v.hidden=field;if(field){let s=E.sourceFieldStatus(sourceField);if(!s)return;syncTouchWeapons(s.weapon);$("touch-status-KeyJ").textContent="";return;}if(!w)return;
@@ -54,7 +56,7 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
    function end(e){if(touchStick!==e.pointerId)return;touchStick=null;touchVector={x:0,y:0};knob.style.transform="translate(0px,0px)";}
    for(let event of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(event,end);
    for(let a of [...touchActions,...[1,2,3,4].map(i=>({code:"Digit"+i,hold:false,source:true}))]){
-     let el=$("touch-"+a.code),allowed=()=>touchLive()&&(mode!=="source-field"||a.source),weapon=a.code.startsWith("Digit");
+     let el=$("touch-"+a.code),allowed=()=>touchLive()&&(mode!=="source-field"||(a.source&&fieldActive()&&(a.code!=="KeyE"||fieldWaitReady()))),weapon=a.code.startsWith("Digit");
      el.addEventListener("pointerdown",e=>{if(!allowed()||e.button!==0||touchHeld.has(e.pointerId))return;e.preventDefault();el.setPointerCapture?.(e.pointerId);if(!weapon&&![...touchHeld.values()].includes(a.code))touchPressed.add(a.code);touchHeld.set(e.pointerId,a.code);});
      const endAction=(e,cancel)=>{if(touchHeld.get(e.pointerId)!==a.code)return;touchHeld.delete(e.pointerId);if(weapon){if(!cancel&&allowed())selectTouchWeapon(a.code);}else if(cancel){if(![...touchHeld.values()].includes(a.code))touchPressed.delete(a.code);}else if(touchPressed.has(a.code)){touchCommitted.add(a.code);touchPressed.delete(a.code);}};
      el.addEventListener("pointerup",e=>endAction(e,false));el.addEventListener("pointercancel",e=>endAction(e,true));el.addEventListener("lostpointercapture",e=>endAction(e,true));
@@ -274,8 +276,8 @@ function enterSourceField(){
  sourceHud=document.createElement("section");sourceHud.id="source-field-hud";sourceHud.setAttribute("aria-label","Physical source field controls");Object.assign(sourceHud.style,{position:"absolute",left:"12px",top:"12px",zIndex:"8",width:"min(390px, calc(100% - 24px))",padding:"11px",background:"#0c1c20eb",border:"1px solid #709e9d",borderRadius:"12px",color:"#e5eee9",boxShadow:"0 8px 26px #0005"});
  sourceHud.innerHTML='<div class="eyebrow">Source field · material feedback</div><strong id="field-title">Approach the active material</strong><p id="field-meters" style="margin:5px 0"></p><p id="field-hint" style="margin:5px 0"></p><p id="field-feedback" role="status" style="margin:5px 0;color:#b6d9d3"></p><small>WASD / arrows · move. J · aim at active node. Click · manual aim. 1–4 · weapon. E · advance one material turn. Esc · return. Walking does not spend a turn.</small><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">'+M.forms.map((f,i)=>'<button id="field-weapon-'+i+'" aria-pressed="false">'+(i+1)+' · '+safeText(f.name)+'</button>').join("")+'<button id="field-wait">Wait 1 s</button><button id="field-view">Switch view</button><button id="field-exit">Return to journal</button></div>';
  $("stage").append(sourceHud);
- for(let i=0;i<4;i++)$("field-weapon-"+i).onclick=()=>{pressed.add("Digit"+(i+1));canvas.focus();};
- $("field-wait").onclick=()=>{pressed.add("KeyE");canvas.focus();};$("field-view").onclick=()=>{switchView();sourceFieldHUD();};$("field-exit").onclick=leaveSourceField;
+ for(let i=0;i<4;i++)$("field-weapon-"+i).onclick=()=>{if(weaponSwitchReady())pressed.add("Digit"+(i+1));canvas.focus();};
+ $("field-wait").onclick=()=>{if(fieldWaitReady())pressed.add("KeyE");canvas.focus();};$("field-view").onclick=()=>{switchView();sourceFieldHUD();};$("field-exit").onclick=leaveSourceField;
  save();sourceFieldHUD();canvas.focus();
 }
 function sourceFieldHUD(){
@@ -285,7 +287,13 @@ function sourceFieldHUD(){
  "field-hint":q?q.hint+" · Charge "+q.stored.toFixed(1)+"s · Strain "+q.strain.toFixed(2):"Return to the journal to review the result.",
  "field-feedback":s.last,"field-view":gpuOn()?"View: 3D":"View: 2D"};
  for(let [id,value] of Object.entries(values)){let el=$(id);if(el.textContent!==value)el.textContent=value;}
- for(let i=0;i<4;i++){let b=$("field-weapon-"+i);b.setAttribute("aria-pressed",String(i===s.weapon));b.disabled=s.status!=="active";} $("field-wait").disabled=s.status!=="active";
+ for(let i=0;i<4;i++)$("field-weapon-"+i).setAttribute("aria-pressed",String(i===s.weapon));syncSourceControls(s);
+}
+function syncSourceControls(s){
+ if(!sourceHud)return;const locked=!weaponSwitchReady(s),waitLocked=!fieldWaitReady(s);
+ for(let i=0;i<4;i++){let b=$("field-weapon-"+i);if(b.disabled!==locked)b.disabled=locked;}
+ for(const id of ["field-wait","touch-KeyE"]){let b=$(id);if(b.disabled!==waitLocked)b.disabled=waitLocked;}
+ let hint=waitLocked&&fieldActive(s)?"Finish the current strike or projectile first":"Advance one material turn";if($("field-wait").title!==hint)$("field-wait").title=hint;
 }
 function sourceFieldVector(x,y){return gpuOn()?GPU.moveVector(x,y):{x,y};}
 function sourceFieldFrame(dt){
@@ -298,7 +306,7 @@ function sourceFieldFrame(dt){
   E.sourceFieldStep(sourceField,{x:vec.x,y:vec.y,weapon,attack:attack&&!!aim,ax:aim?.x,ay:aim?.y,wait:edge("KeyE")},1/60);
   clearEdges();acc-=1/60;
  }
- let s=E.sourceFieldStatus(sourceField);if(s.turns!==sourceTurns){sourceTurns=s.turns;save();}
+ let s=E.sourceFieldStatus(sourceField);syncSourceControls(s);if(s.turns!==sourceTurns){sourceTurns=s.turns;save();}
  let right=sourceFieldVector(1,0);AUDIO?.process(sourceField.effects,sourceField.p,right);AUDIO?.processWorld(sourceField,V,right,{sourceField:true});
 }
 function renderSourceField(now){

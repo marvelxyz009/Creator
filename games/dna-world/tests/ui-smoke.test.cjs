@@ -11,10 +11,10 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  setAttribute(k,v){this[k]=String(v)}
  getContext(type){return type==='webgl2'?(gpuEnabled?gl:null):cc}getBoundingClientRect(){this.rectReads=(this.rectReads||0)+1;return this.rect||{width:900,height:600,left:0,top:0}}
  get innerHTML(){return this._html||""}set innerHTML(v){this._html=v;this.children=[];for(let m of v.matchAll(/id="([^"]+)"/g))nodes.set(m[1],new El())}
- append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
+ remove(){}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
  querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(id){(this.captured??=new Set()).add(id)}hasPointerCapture(id){return this.captured?.has(id)||false}releasePointerCapture(id){this.captured?.delete(id);this.listeners.lostpointercapture?.({pointerId:id})}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
  const buttons=Array.from({length:4},()=>new El("button"));
- const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
+ const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelector:()=>null,querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
  const glob={addEventListener:(k,f)=>events[k]=f},performance={now:()=>now},con={error:(...args)=>errors.push(args.map(String).join(" ")),log:()=>{}};
  new Function("document","performance","globalThis",visual)(document,performance,glob);
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
@@ -261,6 +261,38 @@ function runUI(sources,standalone){
    calls=[];r.key("KeyD");r.key("KeyD",true,{target,repeat:true});r.tick(2);
    ok(calls.every(x=>Math.hypot(x.x,x.y)===0)&&!r.errors.length,"editable key fallback releases held movement "+gpu);
    r.key("KeyD",false);
+ }
+ // Physical Source field buttons must follow actual engine action availability, not just experiment status.
+ // This is a UI fixture; fresh-campaign.test.cjs independently exercises the earned seven-core route.
+ let sourceCampaign=a.E.create(42,0,"guardian");
+ for(const region of ["lumen","glasswater","stilldunes"]){
+   for(const r of sourceCampaign.relays)r.active=false;
+   for(const id of sourceCampaign.region.required){sourceCampaign.matter.evidence[id]={count:2,observed:true,confirmed:true};if(!sourceCampaign.discoveries.includes(id))sourceCampaign.discoveries.push(id);}
+   if(region==="glasswater")sourceCampaign.discoveries.push("stasis","relation");
+   sourceCampaign.p.x=sourceCampaign.region.sanctuary.x;sourceCampaign.p.y=sourceCampaign.region.sanctuary.y;
+   a.E.step(sourceCampaign,{interact:true},1/60);
+   if(region!=="stilldunes")sourceCampaign=a.E.advance(sourceCampaign);
+ }
+ ok(a.E.coreStudy(sourceCampaign).complete&&a.E.campaignLegacy(sourceCampaign).closed,"physical Source fixture");
+ for(const gpu of [false,true]){
+   const h=makeHarness(sources,a.E.serialize(sourceCampaign),gpu),d=h.diag();
+   h.el("source-field").onclick();h.el("touchToggle").onclick();h.tick(2);
+   ok(d.mode()==="source-field"&&!h.el("field-wait").disabled&&!h.el("touch-KeyE").disabled&&!h.el("field-weapon-0").disabled,"source controls initially ready "+gpu);
+   h.key("KeyJ");h.tick(1);h.key("KeyJ",false);
+   ok(!d.weaponSwitchReady()&&h.el("field-wait").disabled&&h.el("touch-KeyE").disabled&&h.el("field-weapon-0").disabled,"source controls lock on actual committed strike "+gpu);
+   const step=d.engine.sourceFieldStep,calls=[];d.engine.sourceFieldStep=(world,input,dt)=>{calls.push(input);return step(world,input,dt);};
+   h.el("field-wait").onclick();h.el("field-weapon-0").onclick();
+   h.fire("touch-KeyE","pointerdown");h.fire("touch-KeyE","pointerup");h.fire("touch-KeyE","click",{detail:0});
+   h.tick(1);ok(calls.length&&calls.every(x=>!x.wait&&x.weapon===undefined),"locked source controls do not dispatch discarded commands "+gpu);
+   for(let i=0;i<120&&h.el("field-wait").disabled;i++)h.tick();
+   ok(!h.el("field-wait").disabled&&!h.el("touch-KeyE").disabled&&!h.el("field-weapon-0").disabled,"source controls unlock after strike "+gpu);
+   let turns=d.sourceField().turns;h.el("field-wait").onclick();h.tick(2);
+   ok(d.sourceField().turns===turns+1,"ready wait actually advances canonical turn "+gpu);
+   turns=d.sourceField().turns;h.fire("touch-KeyE","pointerdown");h.fire("touch-KeyE","pointerup");h.tick(2);
+   ok(d.sourceField().turns===turns+1,"ready touch wait advances canonical turn "+gpu);
+   h.key("KeyJ");for(let i=0;i<60&&d.weaponSwitchReady();i++){h.key("KeyJ",false);h.key("KeyJ");h.tick();}h.key("KeyJ",false);
+   h.el("field-exit").onclick();
+   ok(d.mode()==="victory"&&!h.el("touch-KeyE").disabled&&!h.errors.length,"source exit restores shared touch control "+gpu);
  }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
