@@ -8,11 +8,15 @@ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 const straight=i=>({x:1}),cases=[
  [73201,'straight',straight,[.343,.000001,.238,.322,.148,.042,0]],
  [73201,'soft-turn',i=>({x:1,y:Math.sin(i*.08)*.15}),[.348,.000001,.240,.321,.144,.042,0]],
- [73201,'hard-turn',i=>({x:i<40?1:-1,y:i<80?0:1}),[.749,3.15,.275,.481,.498,.045,0]],
- [73201,'stop-pivot',i=>i<30?{x:1}:i<60?{}:{x:-1,y:.3},[.464,3.15,.254,.464,.314,.057,0]],
+ [73201,'hard-turn',i=>({x:i<40?1:-1,y:i<80?0:1}),[.749,2.65,.275,.481,.498,.045,0]],
+ [73201,'stop-pivot',i=>i<30?{x:1}:i<60?{}:{x:-1,y:.3},[.464,2.82,.254,.464,.314,.057,0]],
  [73201,'attack',i=>({x:1,attack:i===45||i===75}),[.594,1.85,.238,.322,.287,.212,40]],
  [73201,'sprint',i=>({x:1,sprint:i<50||i>80}),[.499,.392,.405,.429,.021,.234,0]],
- ...[1,12345,99999].map(seed=>[seed,'straight',straight,[.343,.000001,.238,.322,.148,.042,0]])
+ ...[1,12345,99999].map(seed=>[seed,'straight',straight,[.343,.000001,.238,.322,.148,.042,0]]),
+ ...[1,12345,99999].flatMap(seed=>[
+  [seed,'hard-turn',i=>({x:i<40?1:-1,y:i<80?0:1}),[.749,2.8,.275,.481,.498,.045,0]],
+  [seed,'stop-pivot',i=>i<30?{x:1}:i<60?{}:{x:-1,y:.3},[.464,3.15,.254,.464,.314,.057,0]]
+ ])
 ];
 for(const [seed,label,commands,budget] of cases){
  const w=E.create(seed,0,'adaptive','stilldunes'),s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.enemies=[];w.reviewHideWeapon=true;
