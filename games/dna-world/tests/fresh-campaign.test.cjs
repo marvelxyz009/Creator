@@ -6,7 +6,7 @@ const g={},root=path.resolve(__dirname,"../src"),read=f=>fs.readFileSync(path.jo
 new Function("document","performance","globalThis",read("visual-genesis.js"))({createElement:()=>({getContext:()=>({})})},perf,g);
 for(const f of ["skill-dna.js","matter-dna.js","world-dna.js","ecology-dna.js","memory-dna.js","engine.js"])new Function("globalThis","module","performance",read(f))(g,undefined,perf);
 const E=g.makeDNAEngine(g.DNAVisual),W=g.DNAWorld,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function play(seed,family,dt=1/60,full=false,evade=false,social=false,conquest=false){
+function play(seed,family,dt=1/60,full=false,evade=false,social=false,conquest=null){
  let w=E.create(seed,family,"guardian"),log=[],steps=0;
  const tick=(input={})=>{if(w.pending)E.decide(w,false);E.step(w,{timedSkills:true,...input},dt);steps++};
  function pathTo(goal,radius){
@@ -47,7 +47,7 @@ function play(seed,family,dt=1/60,full=false,evade=false,social=false,conquest=f
  for(const region of ["lumen","glasswater","stilldunes"]){
    requireStage(w.region.id===region&&w.status==="playing","enter");
    let start=w.clock;
-   for(const id of [...(conquest&&region==="lumen"?[]:w.region.required),...(full&&region==="glasswater"?["stasis"]:[])]){
+   for(const id of [...(conquest===region?[]:w.region.required),...(full&&region==="glasswater"?["stasis"]:[])]){
      let node=w.matter.nodes.filter(n=>n.material.family===W.familyForRule[id]).sort((a,b)=>dist(w.p,a)-dist(w.p,b))[0];
      requireStage(node&&go(node,72),"approach "+id);
      for(let t=0;t<Math.ceil(15/dt)&&w.status==="playing"&&!w.matter.evidence[id]?.confirmed;t++)tick({weapon:W.ruleAction[id],attack:true,ax:node.x,ay:node.y});
@@ -89,7 +89,7 @@ function play(seed,family,dt=1/60,full=false,evade=false,social=false,conquest=f
      requireStage(w.ecology.symbioses>prior,"share energy "+region);
    }
    let guardianPhases=null;
-   if(conquest&&region==="lumen"){
+   if(conquest===region){
      // Fight the active guardian without pacifying it by learning the local laws.
      const boss=w.enemies[6];requireStage(!E.knowledgeReady(w)&&E.guardianPhase(w,boss)===1,"active guardian");
      requireStage(go(boss,235),"approach active guardian");let phases=new Set();
@@ -123,7 +123,7 @@ function play(seed,family,dt=1/60,full=false,evade=false,social=false,conquest=f
      alternatives.verified.push(id);
    }
  }
- if(conquest)requireStage(w.history[0].route==="conquered"&&E.campaignLegacy(w).evidence.conquered===1&&w.mutations===0,"conquest evidence without mutation");
+ if(conquest)requireStage(w.history[["lumen","glasswater","stilldunes"].indexOf(conquest)].route==="conquered"&&E.campaignLegacy(w).evidence.conquered===1&&w.mutations===0,"conquest evidence without mutation");
  requireStage(E.chooseLegacy(w,conquest?"transformation":"restoration"),"choose earned reflection");
  w=E.restore(E.serialize(w));
  requireStage(w&&E.campaignLegacy(w).selected===(conquest?"transformation":"restoration")&&w.history.length===3,"reflection survives save");
@@ -162,4 +162,4 @@ for(let family=0;family<12;family++)console.log(JSON.stringify(play(73201,family
 for(const seed of [42,73201,99])console.log(JSON.stringify(play(seed,0,1/60,false,true,true)));
 
 // The alternate Transformation route can also be earned through actual guardian combat.
-for(const seed of [42,73201,99])console.log(JSON.stringify(play(seed,0,1/60,false,true,false,true)));
+for(const region of ["lumen","glasswater","stilldunes"])for(const seed of [42,73201,99])console.log(JSON.stringify(play(seed,0,1/60,false,true,false,region)));
