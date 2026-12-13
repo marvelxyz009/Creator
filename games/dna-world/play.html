@@ -180,7 +180,36 @@ function migrated(g){let f=frameOf(g),l=g.lineage?clone(g.lineage):null;let out=
 function limb(g,p,points,r,claw=0){rig[g]={pivot:p,side:p[2]<0?-1:1,front:p[0]>.0,idx:Object.keys(rig).length%4,...((g.startsWith('arm')||g.startsWith('leg'))?{joints:[points[0],points[2],points[3]]}: {})};// Ease the pure Mycel thigh sweep into the knee without moving any rig joints.
 const skinPath=family===6&&!isHybrid()&&g.startsWith('leg')?points.map((q,i)=>i===1?add(mul(q,.60),mul(add(points[0],mul(sub(points[2],points[0]),.45)),.40)):q):points;
 tube(skinPath.map((q,i)=>P(...q,r*[.78,1,.76,.47,.17][Math.min(i,4)]*(family===6&&!isHybrid()&&g.startsWith("leg")&&i>0&&i<4?0.85:1),r*[.84,1,.80,.52,.20][Math.min(i,4)]*(family===6&&!isHybrid()&&g.startsWith("leg")&&i>0&&i<4?0.85:1))),'skin',g,{sides:18,seg:30});plate(points[0],points[1],points[2],points[3],r*.91,r*.52,'shell',g,[1,0,0]);line([points[1],points[2],points[3]].map(q=>add(q,[.03,.02,(p[2]<0?-1:1)*r*.75])),.013,'light',g);if(claw>.2)for(let j=-1;j<=1;j++){let q=add(points[3],[0,0,j*.055]);horn([q,add(q,[.13+claw*.08,-.02,0]),add(q,[.22+claw*.16,-.08,j*.026])],.035,g);}}
-function fittedFace(m){let p=sample(bodyPath,.81),x=p[0],y=p[1],z=p[2];for(let s of [-1,1]){let a=[x-.12,y+.04,z+s*p[3]*.62],b=[x+.07,y+p[4]*.71,z+s*p[3]*.8],c=[x+.17,y+.02,z+s*p[3]*.94],d=[x+.17,y-p[4]*.55,z+s*p[3]*.50];plate(a,b,c,d,.10,.07,'shell','body',[1,0,0]);eye(x+.12,y+.035,z+s*(p[3]+.045),.72);if(m.crest>.45)horn([b,add(b,[-.13,.20,s*.06]),add(b,[-.29,.35+m.crest*.18,s*.12])],.061);}}
+// Three upright families now use surface-attached facial structures. Keep the
+// generic inherited face on mixed bodies until its morphology has been reviewed.
+function fittedFace(m){
+ const style=!isHybrid()&&({3:'aural',6:'mycel',7:'lithos'})[family];
+ if(style&&torsoSurface){
+  const surf=torsoSurface;
+  for(const s of [-1,1]){
+   const side=[0,0,s],eyeDirection=[.88,0,s],angle=t=>sideSurfaceAngle(surf,t,side),at=(t,off=0,bias=0)=>sampleTorsoSurface(surf,t,angle(t)+bias,off);
+   const cfg=style==='aural'?{lo:.73,hi:.855,width:.66,height:.055,eye:.876,span:.048}:style==='mycel'?{lo:.705,hi:.835,width:.90,height:.085,eye:.858,span:.048}:{lo:.69,hi:.85,width:1.0,height:.115,eye:.878,span:.042};
+   const brow=[at(cfg.lo,-.025),at(cfg.lo+(cfg.hi-cfg.lo)*.32,.014),at(cfg.lo+(cfg.hi-cfg.lo)*.70,.023),at(cfg.hi,-.018)];
+   const width=cfg.width*.12,height=cfg.height*.82;
+   tube(brow.map((q,i)=>P(...q,[.004,width*.78,width,.003][i],[.004,height*.80,height,.003][i])),'shell','body',{sides:style==='lithos'?8:16,seg:24,ridge:style==='lithos'?.16:.05,ref:[1,0,0]});
+   // Eye lens clipped to the actual head triangles, beyond the brow plate.
+   const eyeHalf=style==='lithos'?.27:.37;
+   dorsalInlay(surf,{direction:eyeDirection,start:cfg.eye-cfg.span*.69,end:cfg.eye+cfg.span*.69,half:eyeHalf*1.35,lens:true,offset:.005,material:'dark'});
+   dorsalInlay(surf,{direction:eyeDirection,start:cfg.eye-cfg.span*.43,end:cfg.eye+cfg.span*.43,half:eyeHalf,lens:true,offset:.009,material:'eye'});
+   const a=at(style==='mycel'?.80:.83,-.028),b=style==='aural'?add(a,[-.035,.15,s*.07]):style==='mycel'?add(a,[-.025,.10,s*.16]):add(a,[-.035,.10,s*.08]);
+   const c=style==='aural'?add(a,[-.15,.31+m.crest*.12,s*.15]):style==='mycel'?add(a,[-.09,.18,s*(.27+m.branch*.09)]):add(a,[-.08,.15,s*.13]);
+   const d=style==='aural'?add(a,[-.28,.47+m.crest*.14,s*.20]):style==='mycel'?add(a,[-.19,.27,s*(.36+m.branch*.11)]):add(a,[-.14,.21,s*.15]);
+   const r=style==='aural'?[.050,.046,.022,.002]:style==='mycel'?[.072,.115,.080,.002]:[.095,.11,.077,.002];
+   tube([a,b,c,d].map((q,i)=>P(...q,r[i],r[i]*(style==='mycel'?.43:.78))),'shell','body',{sides:style==='lithos'?8:14,seg:18,ridge:style==='lithos'?.14:.04,ref:[0,0,1]});
+  }
+  const front=t=>sideSurfaceAngle(surf,t,[1,0,0]),face=(t,off)=>sampleTorsoSurface(surf,t,front(t),off);
+  const cap=style==='aural'?{lo:.805,hi:.965,w:.077,h:.038}:style==='mycel'?{lo:.77,hi:.95,w:.10,h:.047}:{lo:.77,hi:.95,w:.146,h:.086};
+  const capPts=[face(cap.lo,-.022),face(mix(cap.lo,cap.hi,.36),.018),face(mix(cap.lo,cap.hi,.70),.025),face(cap.hi,-.012)];
+  tube(capPts.map((q,i)=>P(...q,[.003,cap.w*.82,cap.w,.003][i],[.003,cap.h,cap.h*.82,.003][i])),'shell','body',{seg:20,sides:style==='lithos'?8:16,ridge:style==='lithos'?.13:.04,ref:[0,0,1]});
+  return;
+ }
+ let p=sample(bodyPath,.81),x=p[0],y=p[1],z=p[2];for(let s of [-1,1]){let a=[x-.12,y+.04,z+s*p[3]*.62],b=[x+.07,y+p[4]*.71,z+s*p[3]*.8],c=[x+.17,y+.02,z+s*p[3]*.94],d=[x+.17,y-p[4]*.55,z+s*p[3]*.50];plate(a,b,c,d,.10,.07,'shell','body',[1,0,0]);eye(x+.12,y+.035,z+s*(p[3]+.045),.72);if(m.crest>.45)horn([b,add(b,[-.13,.20,s*.06]),add(b,[-.29,.35+m.crest*.18,s*.12])],.061);}
+}
 function extraOrgans(m,mode){let p=sample(bodyPath,mode==='upright'||mode==='rooted'?.61:.55);let x=p[0],y=p[1],z=p[2],b=p[3];
  if(m.wing>.28){for(let s of [-1,1]){let span=.50+m.wing*.95,a=[x,y+.1,z+s*b*.65],g='wing'+s;rig[g]={pivot:a,side:s,front:true,hover:true};let q=[[0,0,0],[-.13,.35,s*span*.40],[-.58,.47,s*span*.80],[-1.04,.20,s*span]];rig[g].softJoints=[q[0],q[1],q[3]];tube(q.map((v,i)=>P(...v,[.10,.09,.045,.003][i])),'skin',g);for(let k=0;k<4;k++){let t=k/3,base=sample(q,.18+t*.64),tip=add(base,[-.54-.33*(1-t),-.22+.12*t,s*(.10+.12*t)]);plate(base,add(base,[-.13,.01,0]),add(tip,[.18,.08,0]),tip,.12+m.wing*.08,.034,'shell',g,[0,1,0]);line([base,add(base,[-.22,.02,s*.035]),tip],.010,'edge',g);}line(q,.013,'light',g);}}
  if(m.tentacle>.28){let n=clamp(2+Math.round(m.tentacle*5),3,7),base=sample(bodyPath,mode==='radial'?.24:.30);for(let i=0;i<n;i++){let a=i*2*pi/n+.23,s=Math.sin(a),c=Math.cos(a),L=.43+m.tentacle*.76,rootP=[base[0]+c*base[3]*.55,base[1]-.08,base[2]+s*base[3]*.68];let qs=[rootP,add(rootP,[c*.23,-.15,s*.23]),add(rootP,[c*L*.57,-.34,s*L*.57]),add(rootP,[c*L*.90,-.32,s*L*.90]),add(rootP,[c*L,-.13,s*L])];let g='tentacle'+i;rig[g]={pivot:rootP,idx:i,side:s<0?-1:1,hover:true};let local=qs.map(q=>sub(q,rootP));rig[g].softJoints=[local[0],local[2],local[4]];tube(local.map((q,j)=>P(...q,[.13,.12,.09,.043,.003][j])),'skin',g,{seg:28,sides:16});line(local.map(q=>add(q,[0,.035,0])),.012,'light',g);}}

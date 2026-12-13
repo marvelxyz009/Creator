@@ -60,3 +60,30 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
  }
  console.log('4 CPU raster profile and silhouette fixtures passed');
 }
+
+/* Surface-attached upright facial structures: actual production mesh, not a drawing. */
+{
+ const assert=require('node:assert/strict');
+ const source=fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8');
+ const start='if(style&&torsoSurface){',end='  return;\n }\n let p=sample(bodyPath,.81)';
+ assert.ok(source.includes(start)&&source.includes(end),'upright face mesh branch missing');
+ const capture=source.replace(start,start+'const first=scene.length;').replace(end,'  globalThis.faceParts=scene.slice(first);return;\n }\n let p=sample(bodyPath,.81)');
+ const scope={},legacy={};
+ new Function('document','performance','globalThis',capture)(doc,performance,scope);
+ new Function('document','performance','globalThis',source.replace(start,'if(false&&style&&torsoSurface){'))(doc,performance,legacy);
+ let cases=0,triangles=0;
+ for(const family of [3,6,7])for(const seed of [0,42,73201,4294967295])for(const lod of [.30,.48,1]){
+  const g=V.pure(seed,family,0),d=scope.DNAVisual.meshData(g,lod),p=legacy.DNAVisual.meshData(g,lod);
+  for(const k of ['groups','rig','spine','socket','emitters'])assert.deepEqual(d[k],p[k]);
+  assert.ok(d.triangles<p.triangles,'new face should not increase geometry');
+  const packed=V.packGPU(d.parts);assert.ok(packed.v.every(Number.isFinite));assert.equal(packed.idx.length,d.triangles*3);
+  const parts=scope.faceParts;assert.equal(parts.length,9);
+  for(const part of parts){const v=part.vertices,ix=part.indices;assert.ok(ix.length>0&&v.every(Number.isFinite));for(let k=0;k<ix.length;k+=3){
+   const a=ix[k]*6,b=ix[k+1]*6,c=ix[k+2]*6,u=[v[b]-v[a],v[b+1]-v[a+1],v[b+2]-v[a+2]],w=[v[c]-v[a],v[c+1]-v[a+1],v[c+2]-v[a+2]],n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
+   assert.ok(Math.hypot(...n)>=1e-10,'degenerate face triangle');assert.ok(n.reduce((s,x,j)=>s+x*(v[a+j+3]+v[b+j+3]+v[c+j+3]),0)>=-1e-10,'face winding');triangles++;
+  }}
+  cases++;
+ }
+ for(const [a,b] of [[3,6],[3,7],[6,7],[7,0]]){const g=V.combine(V.pure(73201,a,0),V.pure(99,b,1),.4);assert.deepEqual(V.meshData(g,.48),legacy.DNAVisual.meshData(g,.48));}
+ console.log({uprightFaceCases:cases,faceTriangles:triangles,unchangedHybridCases:4});
+}
