@@ -130,6 +130,12 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'qa-survey');fs.mkdir
   await sp.waitForFunction(()=>dnaWorldDiagnostics.mode()==='source-field'&&!!dnaWorldDiagnostics.sourceField()?.target);
   // Compact physical Source layout on touch, then restore the original desktop route.
   await sp.setViewportSize({width:390,height:844});
+  const sourceTurnBeforeFold=await sp.evaluate(()=>dnaWorldDiagnostics.sourceField().turns);
+  await sourceClick('field-fold');
+  await sp.waitForFunction(()=>document.getElementById('field-details').hidden&&document.getElementById('field-fold').getAttribute('aria-expanded')==='false');
+  if(await sp.evaluate(()=>dnaWorldDiagnostics.sourceField().turns)!==sourceTurnBeforeFold)throw Error('Source fold consumes material turn');
+  await sourceClick('field-fold');
+  await sp.waitForFunction(()=>!document.getElementById('field-details').hidden&&document.getElementById('field-fold').getAttribute('aria-expanded')==='true');
   await sourceClick('field-touch');
   await sp.waitForFunction(()=>dnaWorldDiagnostics.touchInput().enabled&&document.getElementById('field-wait').hidden&&document.getElementById('field-weapon-0').hidden&&!document.getElementById('touchControls').hidden);
   let compact=await sp.evaluate(()=>{let rect=id=>document.getElementById(id).getBoundingClientRect(),hud=rect('source-field-hud'),stage=rect('stage'),touch=rect('touchControls');return {inside:hud.left>=stage.left&&hud.right<=stage.right+1&&hud.bottom<=stage.bottom,clear:hud.bottom<=touch.top+1,buttonHeight:rect('field-touch').height,duplicate:!document.getElementById('field-wait').hidden,enabled:dnaWorldDiagnostics.touchInput().enabled};});

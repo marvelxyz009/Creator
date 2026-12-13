@@ -279,6 +279,17 @@ function runUI(sources,standalone){
    h.el("source-field").onclick();h.tick(2);
    if(gpu){ok(d.renderStats().terrainPresentation==="source"&&d.renderStats().sceneryChunks===0&&d.renderStats().terrainChunks===3,"physical Source uses isolated deck and actual cover "+gpu);}
    ok(!h.el("field-wait").hidden&&h.el("field-controls-hint").textContent.includes("WASD"),"desktop Source layout "+gpu);
+   const turnsBeforeFold=d.sourceField().turns;
+   ok(!h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="true","Source details initially expanded "+gpu);
+   h.el("field-fold").onclick();h.tick(1);
+   ok(h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="false"&&h.el("field-fold").textContent==="Show details","Source desktop details collapse "+gpu);
+   ok(d.sourceField().turns===turnsBeforeFold&&d.mode()==="source-field","Source collapse does not consume turn "+gpu);
+   h.el("field-touch").onclick();
+   ok(!h.el("field-details").hidden&&h.el("field-fold").hidden,"Source touch restores details "+gpu);
+   h.el("field-touch").onclick();
+   ok(h.el("field-details").hidden&&!h.el("field-fold").hidden,"Source desktop collapse preference restored "+gpu);
+   h.el("field-fold").onclick();
+   ok(!h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="true","Source desktop details reopen "+gpu);
    h.el("field-touch").onclick();
    ok(h.el("field-wait").hidden&&h.el("field-weapon-0").hidden&&h.el("field-touch").style.minHeight==="44px"&&h.el("field-controls-hint").textContent.includes("stick")&&d.touchInput().enabled,"compact touch Source layout "+gpu);
    ok(d.mode()==="source-field"&&!h.el("field-wait").disabled&&!h.el("touch-KeyE").disabled&&!h.el("field-weapon-0").disabled,"source controls initially ready "+gpu);
