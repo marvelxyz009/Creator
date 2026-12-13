@@ -69,6 +69,8 @@ function checkGPU(V,E,create){
   ok(subdued>20&&accent>20,"dry debris has quieter and denser patches");
  }
  ok(JSON.stringify(create.terrainDebrisStyle(1,12,9,.28))!==JSON.stringify(create.terrainDebrisStyle(2,12,9,.28)),"dry debris seeded variation");
+ // Distinct bounded wake geometry follows the actual launch heading, not the camera.
+ {const modes=["wing","axial","stride","root","tendril","mass","flux"];for(const t of [0,.2,.5,.8,1]){const signatures=new Set();for(const mode of modes){const s=create.traversalWake(mode,t,0);ok(s.length===4&&s.every(q=>[...q.a,...q.b,q.width].every(Number.isFinite)&&q.a[0]<=0&&q.b[0]<=0&&q.width>0&&q.width<=.2),"bounded traversal wake");signatures.add(JSON.stringify(s));for(const h of [Math.PI/2,Math.PI,-Math.PI/2]){const r=create.traversalWake(mode,t,h);for(let i=0;i<r.length;i++)for(const k of ["a","b"]){const p=s[i][k],q=r[i][k];ok(Math.abs(q[0]-(Math.cos(h)*p[0]-Math.sin(h)*p[2]))<1e-9&&Math.abs(q[2]-(Math.sin(h)*p[0]+Math.cos(h)*p[2]))<1e-9&&p[1]===q[1],"traversal wake launch rotation");}}}ok(signatures.size===7,"distinct inherited traversal wakes");}}
  const atlas=create.makeSurfaceAtlas;
  // Preserve a readable, bounded skin-pore and shell-lamella relief signal at the uploaded resolution.
  {const a=atlas(128);const variation=c=>{let d=0;for(let y=0;y<128;y++)for(let x=0;x<128;x++){let k=(y*128+x)*4+c;d+=Math.abs(a[k]-a[(y*128+(x+1)%128)*4+c])+Math.abs(a[k]-a[(((y+1)%128)*128+x)*4+c]);}return d/(2*128*128);};const skin=variation(0),shell=variation(1);ok(skin>21&&skin<26,"skin pore and ridge relief");ok(shell>6.5&&shell<9,"shell lamella relief");}
