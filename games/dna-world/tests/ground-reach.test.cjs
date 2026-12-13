@@ -6,7 +6,7 @@ const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dn
 let numbers=1;const constants={};const gl=new Proxy({}, {get(o,k){if(k==='getShaderParameter'||k==='getProgramParameter')return()=>true;if(k==='checkFramebufferStatus')return()=>gl.FRAMEBUFFER_COMPLETE;if(k==='getUniformLocation')return(_,name)=>name;if(k==='getShaderInfoLog'||k==='getProgramInfoLog')return()=>'';if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=numbers++;return constants[k];}if(String(k).startsWith('create'))return()=>({id:numbers++});return()=>{};}});
 const canvas={width:0,height:0,getContext:()=>gl,getBoundingClientRect:()=>({width:960,height:640}),addEventListener(){}};
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-for(const [frame,legs,cap,stepCap] of [[0,4,80,.343],[2,6,0,.435],[3,2,24,.317],[6,2,23,.332],[7,2,18,.302]]){
+for(const [frame,legs,cap,stepCap] of [[0,4,0,.343],[2,6,0,.435],[3,2,24,.317],[6,2,23,.332],[7,2,18,.302]]){
  const w=E.create(73201,frame,'adaptive','stilldunes'),s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.enemies=[];w.reviewHideWeapon=true;
  const start=[w.p.x,w.p.y],feet=()=>s.emitterDiagnostics().find(x=>x.id===-1).feet;
  let clamps=0,peak=0,prev=null,release=0,landing=0,stanceClamps=0,swingClamps=0,releasePeak=0,landingPeak=0,contacts=0,stanceSlip=0,stanceSlipPeak=0,stancePairs=0,stanceMin=Infinity,stanceMax=-Infinity;
@@ -24,6 +24,7 @@ for(const [frame,legs,cap,stepCap] of [[0,4,80,.343],[2,6,0,.435],[3,2,24,.317],
  // These are measured ceilings, not an assertion of anatomically correct contact.
  const supportBudget={0:[.905,.148,.042],2:[.018,.018,.00001],3:[.214,.127,.035],6:[.130,.016,.030],7:[.249,.094,.037]}[frame];
  assert(stancePairs>0&&stanceSlip<=supportBudget[0]&&stanceSlipPeak<=supportBudget[1]&&stanceMax-stanceMin<=supportBudget[2],'do not exchange fewer reach clamps for stance sliding or vertical drift');
+ if(frame===0)assert(clamps===0&&stanceSlip<.16&&stanceMax-stanceMin<1e-5,'Vesper support stays reachable and preserves height');
  if([3,6,7].includes(frame))assert(clamps===0&&stanceSlip<1e-6&&stanceSlipPeak<1e-6&&stanceMax-stanceMin<1e-5,'two-leg straight support stays reachable and planted');
  assert(clamps<=cap,'known reach budget must not increase');assert(peak<=stepCap,'no worse frame-to-frame foot snap');
  const t=w.clock,held=feet();for(let i=1;i<=4;i++){s.render(w,t+i/60,E,t);const f=feet();assert(f.every((q,j)=>dist(q.p,held[j].p)<1e-6&&q.stance===held[j].stance),'pause holds contact');}
