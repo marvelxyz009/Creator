@@ -1,11 +1,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),scope={},doc={createElement:()=>({getContext:()=>({})})};
 new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
 const V=scope.DNAVisual,counts={fixtures:0,vertices:0,pigmented:0,unchanged:0,otherChannels:0};
-// The previous remainder-based reference is kept independent of the optimized packer.
+// The remainder-based reference independently checks the inherited profile and legacy fallback.
 function referenceRGB(part,j){
- const p=part.pigment,c=part.mat.c,raw=part.vertices,k=j*6,x=raw[k]+p.origin[0],y=raw[k+1]+p.origin[1],z=raw[k+2]+p.origin[2];
+ const p=part.pigment,c=part.mat.c,raw=part.vertices,k=j*6,x=raw[k]+p.origin[0],y=raw[k+1]+p.origin[1],z=p.profile?Math.abs(raw[k+2]+p.origin[2]):raw[k+2]+p.origin[2];
  let f=(z*.49-x*.22)%1;if(f<0)f+=1;let t=f<.5?f*2:(1-f)*2;
- f=(x*.54+y*.25+z*.35+p.phase*.159+.09*t*t*(3-2*t))%1;if(f<0)f+=1;t=f<.5?f*2:(1-f)*2;
+ const wave=p.profile?x*p.profile[0]+y*p.profile[1]+z*p.profile[2]+p.phase*.159+p.profile[3]*t*t*(3-2*t):x*.54+y*.25+z*.35+p.phase*.159+.09*t*t*(3-2*t);
+ f=wave%1;if(f<0)f+=1;t=f<.5?f*2:(1-f)*2;
  const band=t*t*(3-2*t),shell=p.kind==="shell",amount=p.strength*(shell?.10+.24*band:.06+.16*band),tone=1-(shell?.16:.09)*p.strength*band;
  return c.map((v,i)=>Math.fround((v+(p.accent[i]-v)*amount)*tone));
 }
