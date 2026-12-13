@@ -3305,6 +3305,7 @@ function syncSourceLayout(){
 function syncSourceControls(s){
  if(!sourceHud)return;const locked=!weaponSwitchReady(s),waitLocked=!fieldWaitReady(s);
  for(let i=0;i<4;i++){let b=$("field-weapon-"+i);if(b.disabled!==locked)b.disabled=locked;}
+ if(waitLocked){for(const [id,code] of touchHeld){if(code==="KeyE"){touchHeld.delete(id);releaseTouchCapture($("touch-KeyE"),id);}}touchPressed.delete("KeyE");touchCommitted.delete("KeyE");}
  for(const id of ["field-wait","touch-KeyE"]){let b=$(id);if(b.disabled!==waitLocked)b.disabled=waitLocked;}
  let hint=waitLocked&&fieldActive(s)?"Finish the current strike or projectile first":"Advance one material turn";if($("field-wait").title!==hint)$("field-wait").title=hint;
 }

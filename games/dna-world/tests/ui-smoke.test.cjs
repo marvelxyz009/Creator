@@ -294,7 +294,10 @@ function runUI(sources,standalone){
    ok(d.sourceField().turns===turns+1,"ready wait actually advances canonical turn "+gpu);
    h.el("field-touch").onclick();turns=d.sourceField().turns;h.fire("touch-KeyE","pointerdown");h.fire("touch-KeyE","pointerup");h.tick(2);
    ok(d.sourceField().turns===turns+1,"ready touch wait advances canonical turn "+gpu);
+   h.fire("touch-KeyE","pointerdown",{pointerId:77});h.tick(2);
+   ok(d.touchInput().held.includes("KeyE")&&h.el("touch-KeyE").hasPointerCapture(77),"held source wait owns pointer before lock "+gpu);
    h.key("KeyJ");for(let i=0;i<60&&d.weaponSwitchReady();i++){h.key("KeyJ",false);h.key("KeyJ");h.tick();}h.key("KeyJ",false);
+   ok(!d.weaponSwitchReady()&&!d.touchInput().held.includes("KeyE")&&!h.el("touch-KeyE").hasPointerCapture(77),"source wait lock relinquishes in-flight touch capture "+gpu);
    h.el("field-exit").onclick();
    ok(d.mode()==="victory"&&!h.el("touch-KeyE").disabled&&!h.errors.length,"source exit restores shared touch control "+gpu);
  }
