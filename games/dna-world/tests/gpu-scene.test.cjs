@@ -70,6 +70,8 @@ function checkGPU(V,E,create){
  }
  ok(JSON.stringify(create.terrainDebrisStyle(1,12,9,.28))!==JSON.stringify(create.terrainDebrisStyle(2,12,9,.28)),"dry debris seeded variation");
  const atlas=create.makeSurfaceAtlas;
+ // Preserve a readable, bounded skin-pore and shell-lamella relief signal at the uploaded resolution.
+ {const a=atlas(128);const variation=c=>{let d=0;for(let y=0;y<128;y++)for(let x=0;x<128;x++){let k=(y*128+x)*4+c;d+=Math.abs(a[k]-a[(y*128+(x+1)%128)*4+c])+Math.abs(a[k]-a[(((y+1)%128)*128+x)*4+c]);}return d/(2*128*128);};const skin=variation(0),shell=variation(1);ok(skin>21&&skin<26,"skin pore and ridge relief");ok(shell>6.5&&shell<9,"shell lamella relief");}
  for(const size of [64,128,256]){let a=atlas(size),b=atlas(size);ok(a instanceof Uint8Array&&a.length===size*size*4,"surface atlas dimensions");ok(a.every((v,i)=>v===b[i]),"surface atlas deterministic");for(let c=0;c<4;c++){let min=255,max=0,total=0,edge=0,inner=0,count=0;for(let y=0;y<size;y++)for(let x=0;x<size;x++){let k=(y*size+x)*4+c,z=a[k];min=Math.min(min,z);max=Math.max(max,z);total+=z;if(x<size-1){inner+=Math.abs(z-a[k+4]);count++;}else edge+=Math.abs(z-a[y*size*4+c]);if(y<size-1){inner+=Math.abs(z-a[k+size*4]);count++;}else edge+=Math.abs(z-a[x*4+c]);}ok(min>0&&max<255&&max-min>70&&total/size**2>125&&total/size**2<180,"surface channel range and exposure");if(c===1||c===3)ok(edge/(2*size)<=inner/count*1.15,"shell and soil tile boundary");}}
  // A reference-parallel bend must not flip the sweep ring by 180 degrees.
  const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),unit=a=>Math.abs(Math.hypot(...a)-1)<1e-6;let prev=null;

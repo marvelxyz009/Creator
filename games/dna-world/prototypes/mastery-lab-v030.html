@@ -2129,8 +2129,10 @@ function makeSurfaceAtlas(size=128){
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   let u=(x+.5)/size,v=(y+.5)/size,macro=noise(u,v,4,1),grain=noise(u,v,32,2),fine=hash(x,y,3),warpedU=u+.025*(noise(u,v,8,4)-.5),warpedV=v+.018*(noise(u,v,8,5)-.5);
   let row=Math.floor(warpedV*16),scute=Infinity;for(let rr=row-1;rr<=row+1;rr++){let sx=fract(warpedU*16+(rr%2)*.5)-.5,sy=warpedV*16-(rr+.5);scute=Math.min(scute,Math.hypot(sx,sy*.84));}let seam=smooth(clamp((scute-.30)/.20));
-  let skin=.72-.33*seam+.15*(macro-.5)+.11*(grain-.5)+.045*(fine-.5);
-  let shell=.62+.23*(macro-.5)+.17*(grain-.5)+.10*Math.sin(tau*(u*5+v*2+.30*noise(u,v,8,6)))-.10*smooth(clamp((.18-grain)/.18))+.035*(fine-.5);
+  let pore=smooth(clamp((.29-noise(u,v,48,12))/.22)),ridge=smooth(clamp((scute-.23)/.08))*(1-smooth(clamp((scute-.32)/.10)));
+  let skin=.72-.33*seam+.17*(macro-.5)+.11*(grain-.5)+.045*(fine-.5)+.06*ridge-.09*pore;
+  let flow=u*5+v*2+.30*noise(u,v,8,6),lamella=smooth(clamp((Math.sin(tau*(flow*3+.18*noise(u,v,16,13)))-.35)/.65));
+  let shell=.62+.23*(macro-.5)+.17*(grain-.5)+.10*Math.sin(tau*flow)-.10*smooth(clamp((.18-grain)/.18))+.035*(fine-.5)-.08*lamella;
   // Directional brushed grain instead of nearly uniform full-width bands. Both axes wrap.
   let brush=noise(u,v,8,9,48),metal=.58+.24*(brush-.5)+.16*(noise(u,v,4,10)-.5)+.12*(macro-.5)+.06*Math.sin(tau*(v*24+.65*noise(u,v,8,7)))+.065*(fine-.5);
   let soil=.56+.30*(macro-.5)+.23*(noise(u,v,16,8)-.5)+.12*(grain-.5)+.06*(fine-.5);
