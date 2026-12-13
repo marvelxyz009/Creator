@@ -87,3 +87,24 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
  for(const [a,b] of [[3,6],[3,7],[6,7],[7,0]]){const g=V.combine(V.pure(73201,a,0),V.pure(99,b,1),.4);assert.deepEqual(V.meshData(g,.48),legacy.DNAVisual.meshData(g,.48));}
  console.log({uprightFaceCases:cases,faceTriangles:triangles,unchangedHybridCases:4});
 }
+
+/* Pure upright torso shape: surface, rig attachment and unchanged mixed-body contract. */
+{
+ const assert=require('node:assert/strict');
+ const source=fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8');
+ const marker='const silhouette=!isHybrid()&&';assert.ok(source.includes(marker));
+ const legacy={};new Function('document','performance','globalThis',source.replace(marker,'const silhouette=false&&!isHybrid()&&'))(doc,performance,legacy);
+ let cases=0,triangles=0;
+ const width=(p,lo,hi)=>{let w=0;for(let i=0;i<p.vertices.length;i+=6)if(p.vertices[i+1]>lo&&p.vertices[i+1]<hi)w=Math.max(w,Math.abs(p.vertices[i+2]));return w;};
+ for(const family of [3,6,7])for(const seed of [42,73201])for(const lod of [.48,1]){
+  const g=V.pure(seed,family,0),a=legacy.DNAVisual.meshData(g,lod),b=V.meshData(g,lod),p=b.parts[0],q=a.parts[0];
+  assert.equal(b.triangles,a.triangles);assert.deepEqual(b.groups,a.groups);assert.deepEqual(b.socket,a.socket);
+  for(const k of Object.keys(a.rig)){assert.deepEqual(a.rig[k].joints,b.rig[k].joints);assert.deepEqual(a.rig[k].pivot.slice(0,2),b.rig[k].pivot.slice(0,2));}
+  const band=family===3?[1.43,1.67]:family===6?[.55,.84]:[1.72,2.02],before=width(q,...band),after=width(p,...band);
+  assert.ok(before>0&&after>0);assert.ok(family===3?after<before*.90:after>before*1.10,'family-specific silhouette');
+  const v=p.vertices,ix=p.indices;assert.ok(v.every(Number.isFinite));for(let k=0;k<ix.length;k+=3){const a=ix[k]*6,b=ix[k+1]*6,c=ix[k+2]*6,u=[v[b]-v[a],v[b+1]-v[a+1],v[b+2]-v[a+2]],w=[v[c]-v[a],v[c+1]-v[a+1],v[c+2]-v[a+2]],n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];assert.ok(Math.hypot(...n)>1e-11);assert.ok(n.reduce((s,x,j)=>s+x*(v[a+j+3]+v[b+j+3]+v[c+j+3]),0)>=-1e-10);triangles++;}
+  const packed=V.packGPU(b.parts);assert.ok(packed.v.every(Number.isFinite));assert.equal(packed.idx.length,b.triangles*3);cases++;
+ }
+ for(const f of [3,6,7]){let g=V.combine(V.pure(73201,f,0),V.pure(99,0,1),.4);assert.deepEqual(V.meshData(g,.48),legacy.DNAVisual.meshData(g,.48));}
+ console.log({uprightTorsoCases:cases,torsoTriangles:triangles,unchangedMixed:3});
+}
