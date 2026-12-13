@@ -25,3 +25,38 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
  }
  console.log('12 distinct bilateral pigment profiles and 4 inherited profile fixtures passed');
 }
+
+
+/* CPU raster consumes the same ancestry profile, without changing alpha or framing. */
+{
+ const assert=require('node:assert/strict');
+ function canvasMock(){
+  const c={width:300,height:150,pixels:null};
+  const ctx={
+   clearRect(){c.pixels=null;},
+   createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},
+   putImageData(img){c.pixels=img.data.slice();},
+   getImageData(x,y,w,h){const data=new Uint8ClampedArray(w*h*4);if(c.pixels)for(let j=0;j<h;j++)for(let i=0;i<w;i++){let k=((y+j)*c.width+x+i)*4;data.set(c.pixels.subarray(k,k+4),(j*w+i)*4);}return {data};},
+   drawImage(src,...args){
+    if(!src.pixels)return;let sx=0,sy=0,sw=src.width,sh=src.height,dx=0,dy=0,dw=sw,dh=sh;
+    if(args.length===2)[dx,dy]=args;else if(args.length===4)[dx,dy,dw,dh]=args;else [sx,sy,sw,sh,dx,dy,dw,dh]=args;
+    if(!c.pixels||c.pixels.length!==c.width*c.height*4)c.pixels=new Uint8ClampedArray(c.width*c.height*4);
+    for(let j=0;j<dh;j++)for(let i=0;i<dw;i++){let k=((sy+Math.floor(j*sh/dh))*src.width+sx+Math.floor(i*sw/dw))*4,d=((dy+j)*c.width+dx+i)*4;c.pixels.set(src.pixels.subarray(k,k+4),d);}
+   }
+  };c.getContext=()=>ctx;return c;
+ }
+ const source=fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8');
+ const marker='function pigmentProfile(g){';assert.ok(source.includes(marker));
+ // Change only the coefficients in the test isolate, not genotype or geometry.
+ const instrumented=source.replace(marker,marker+' if(globalThis.__testProfile)return globalThis.__testProfile;');
+ function load(profile){const scope={__testProfile:profile};new Function('document','performance','globalThis',instrumented)({createElement:canvasMock},performance,scope);return scope.DNAVisual;}
+ const a=load(null),b=load([.14,1.37,.88,.26]);
+ for(const [family,pose] of [[0,0],[5,2],[7,0],[10,3]]){
+  const g=a.pure(73201,family,0),p=a.bake(g,0,pose),q=b.bake(g,0,pose);
+  assert.equal(p.width,q.width);assert.equal(p.height,q.height);assert.equal(p.anchorX,q.anchorX);assert.equal(p.anchorY,q.anchorY);
+  let visible=0,changed=0;
+  for(let k=0;k<p.pixels.length;k+=4){assert.equal(p.pixels[k+3],q.pixels[k+3]);if(p.pixels[k+3]){visible++;if(p.pixels[k]!==q.pixels[k]||p.pixels[k+1]!==q.pixels[k+1]||p.pixels[k+2]!==q.pixels[k+2])changed++;}}
+  assert.ok(visible>0&&changed>0,'CPU raster must use inherited profile');
+ }
+ console.log('4 CPU raster profile and silhouette fixtures passed');
+}
