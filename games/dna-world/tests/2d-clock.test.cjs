@@ -41,4 +41,18 @@ for(const mode of modes)for(const heading of [0,Math.PI/2,-Math.PI/3])for(const 
 }
 assert.equal(signatures.size,7,'all seven locomotion modes differ');checked++;
 world.effects=[];sample(116,'playing');assert.equal(trace.lines.length,0);checked++;
+
+// Guard impact must show the actual guarded sector and remain at the contact event altitude,
+// even if the actor turns after blocking. Radial guards retain their full circle.
+for(const [defenseId,sides,halfAngle] of [['root',6,.8],['flux',10,Math.PI],['mass',4,1.12]])
+ for(const heading of [0,Math.PI/2,-Math.PI/3])for(const altitude of [-12,0,24]){
+ const fx={kind:'defenseContact',x:211,y:189,altitude,defenseId,a:heading,halfAngle,color:'#13c7eb',life:.21,max:.42};
+ world.effects=[fx];world.p.dir=heading+1.7;const saved=JSON.stringify(fx),a=sample(120,'playing'),b=sample(125,'playing');
+ const arc=a.arcs.find(q=>q[0]===fx.x);assert.ok(arc,'directional guard impact arc');
+ near(arc[1],fx.y-(altitude+.55*28)*.65);near(arc[2],1.1*28);near(arc[3],heading-halfAngle);near(arc[4],heading+halfAngle);
+ assert.equal(a.lines.length,1);const ring=a.lines[0].ps;assert.equal(ring.length,sides+1);assert.deepEqual(ring[0],ring.at(-1));
+ for(const q of ring)near(Math.hypot(q[0]-fx.x,q[1]-(fx.y-(altitude+.12*28)*.65)),(.42+.5*.55)*28);
+ assert.deepEqual(a,b,'paused guard contact');assert.equal(JSON.stringify(fx),saved);checked++;
+}
+world.effects=[];sample(126,'playing');assert.equal(trace.arcs.length,0);assert.equal(trace.lines.length,0);checked++;
 console.log('2D simulation clock renderer',{checked});
