@@ -2183,7 +2183,7 @@ function effects(w,time,actors,E){opaqueFX.length=0;addFX.length=0;let basin=E.w
  const opaqueFrom=opaqueFX.length,addFrom=addFX.length;
  // Persistent links are informational; actual damage propagation FX above remain bright.
  for(let r of w.relays)if(r.active)for(let e of w.enemies)if(!e.dead&&!e.boss&&e.group===r.id){
-  const a=[r.x/U,.6,r.y/U],b=[e.x/U,.65,e.y/U],cuts=relayLinkCuts(a,b,playerBodyRect,project),c=[.34,.85,.57,.23];
+  const a=[r.x/U,.6,r.y/U],b=[e.x/U,.65+(e.altitude||0)/U,e.y/U],cuts=relayLinkCuts(a,b,playerBodyRect,project),c=[.34,.85,.57,.23];
   if(cuts.length===2){ribbon(addFX,a,b,.024,c);continue;}
   let n=unit(cross(sub(b,a),unit(sub(eye,a))));if(Math.hypot(...n)<.001)n=[0,1,0];n=mul(n,.012);
   let p=a;for(let i=1;i<cuts.length;i++){const q=mixVec(a,b,cuts[i]);quad(addFX,add(p,n),sub(p,n),sub(q,n),add(q,n),c);p=q;}
