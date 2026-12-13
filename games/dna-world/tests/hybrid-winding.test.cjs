@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),scope={},doc={createElement:()=>({getContext:()=>({})})};
+new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);const V=scope.DNAVisual;
+let out={fixtures:0,parts:0,faces:0,bad:0,deg:0},issues=[];
+for(let f of [0,2])for(let seed of [73201,1,12345])for(let mate of [1,3,7])for(let blend of [.2,.35,.49])for(let lod of [.34,.48,.72,1]){let g=V.combine(V.pure(seed,f,0),V.pure(seed+1,mate,1),blend),m=V.meshData(g,lod),bad=0,deg=0;if(![0,2].includes(g.family))continue;out.fixtures++;
+for(let p of m.parts.filter(p=>m.groups[p.group].startsWith('geneLeg')&&p.pigment?.kind==='skin'&&p.joints?.length===3)){out.parts++;const v=p.vertices;for(let i=0;i<p.indices.length;i+=3){let [a,b,c]=Array.from(p.indices.subarray(i,i+3),k=>k*6),x=v[b]-v[a],y=v[b+1]-v[a+1],z=v[b+2]-v[a+2],u=v[c]-v[a],w=v[c+1]-v[a+1],t=v[c+2]-v[a+2],nx=y*t-z*w,ny=z*u-x*t,nz=x*w-y*u;out.faces++;if(!(Math.hypot(nx,ny,nz)>1e-10))deg++;if(!(nx*(v[a+3]+v[b+3]+v[c+3])+ny*(v[a+4]+v[b+4]+v[c+4])+nz*(v[a+5]+v[b+5]+v[c+5])>0))bad++;}}
+out.bad+=bad;out.deg+=deg;if(bad||deg)issues.push({f,seed,mate,blend,lod,bad,deg});}
+assert(out.parts>0&&out.faces>0);assert.equal(out.deg,0);assert.equal(out.bad,0,JSON.stringify(issues.slice(0,8)));console.log('Hybrid ground limb skin winding',out);
