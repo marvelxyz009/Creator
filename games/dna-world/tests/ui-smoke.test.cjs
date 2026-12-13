@@ -23,7 +23,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){}})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name){if(name==="visibilitychange")document.hidden=true;events[name]?.();},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -177,6 +177,23 @@ function runUI(sources,standalone){
    ok(!touch.el("touchStick").hasPointerCapture(17)&&!touch.el("touch-KeyJ").hasPointerCapture(18),"pause releases both native captures");touch.el("resume").onclick();ok(!touch.el("touchControls").hidden&&d.touchInput().vector.x===0,"resume without stale input");
    touch.fire("touch-KeyQ","pointerdown",{pointerId:19});touch.fire("touch-KeyQ","pointercancel",{pointerId:19});ok(!d.touchInput().edges.length,"cancel queued one-shot");
    touch.tick(3);ok(touch.errors.length===0,"touch no runtime errors "+touch.errors.join(" "));
+ }
+ // Auto-repeat must not toggle modal state or resurrect a held key after input reset.
+ for(const gpu of [false,true]){
+   const r=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu),d=r.diag();
+   r.key("Escape");ok(d.mode()==="paused","initial Escape pauses "+gpu);
+   r.key("Escape",true,{repeat:true});ok(d.mode()==="paused","held Escape does not resume "+gpu);
+   r.key("Escape",false);r.key("Escape");ok(d.mode()==="playing","fresh Escape resumes "+gpu);
+   r.key("KeyF");ok(d.mode()==="forge","initial F opens forge "+gpu);
+   r.key("KeyF",true,{repeat:true});ok(d.mode()==="forge","held F does not close forge "+gpu);
+   r.key("KeyF",false);r.key("KeyF");ok(d.mode()==="playing","fresh F closes forge "+gpu);
+   let actions=[],step=d.engine.step;d.engine.step=function(w,input,dt){actions.push({x:input.x,y:input.y,pulse:input.pulse});return step(w,input,dt);};
+   r.key("KeyD");r.key("KeyQ");r.tick(2);ok(actions.some(x=>Math.hypot(x.x,x.y)>.5)&&actions.some(x=>x.pulse),"fresh movement and pulse "+gpu);
+   r.key("Escape");r.el("resume").onclick();actions=[];
+   r.key("KeyD",true,{repeat:true});r.key("KeyQ",true,{repeat:true});r.tick(2);
+   ok(actions.length>0&&actions.every(x=>Math.hypot(x.x,x.y)===0&&!x.pulse),"modal reset rejects stale repeated keys "+gpu);
+   r.key("KeyD",false);r.key("KeyQ",false);actions=[];r.key("KeyD");r.key("KeyQ");r.tick(2);
+   ok(actions.some(x=>Math.hypot(x.x,x.y)>.5)&&actions.some(x=>x.pulse)&&!r.errors.length,"fresh keys work after reset "+gpu);
  }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
