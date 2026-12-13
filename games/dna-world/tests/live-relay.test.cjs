@@ -16,3 +16,11 @@ const r={id:0,x:100,y:120,active:true},a={id:0,x:220,y:180,group:0},w={relays:[r
 for(const h of [0,-28,42,-56])for(const t of [0,.25,.5,.75]){a.altitude=h;paths=[];dots=[];draw(w,{},line,circle,t*2);assert.equal(paths.length,2);assert.deepEqual(paths[0],paths[1]);const y=a.y-h*.65,mid=[(r.x+a.x)/2,(r.y+y)/2+14];assert.deepEqual(paths[0],[[r.x,r.y],mid,[a.x,y]]);const q=t<.5?[r.x,r.y]:mid,b=t<.5?mid:[a.x,y],u=t<.5?t*2:t*2-1;assert.equal(dots.length,1);assert(dots[0].every((v,i)=>near(v,q[i]+(b[i]-q[i])*u)),'dot on rendered path');count++;}
 for(const reason of ['dead','boss','group','inactive']){a.dead=reason==='dead';a.boss=reason==='boss';a.group=reason==='group'?1:0;r.active=reason!=='inactive';paths=[];dots=[];draw(w,{},line,circle,0);assert.equal(paths.length+dots.length,0,reason);count++;}
 console.log('Live relay endpoints and fallback path',count,'checks passed');
+// Actual relation law: observe shared damage, sever, verify isolated damage, save and reload.
+{
+ const w=E.create(73201,0,'adaptive','stilldunes'),s=create(canvas,V,{adaptive:false});s.setQualityProfile(0);w.reviewHideWeapon=true;const r=w.relays[0],actors=w.enemies.filter(e=>!e.dead&&!e.boss&&e.group===r.id);assert(actors.length>=2);w.relays[1].active=false;w.p.x=r.x;w.p.y=r.y;w.p.altitude=0;w.p.energy=100;
+ const [a,b]=actors,initial=b.hp;E.hit(w,a,10,true,'impact');assert(b.hp<initial&&r.observed,'real shared damage');uploads.length=0;s.render(w,w.clock,E,w.clock);assert(vertices().length>=6,'active persistent link visible');
+ assert(E.interact(w));assert.equal(w.p.energy,88);assert(!r.active);uploads.length=0;s.render(w,w.clock,E,w.clock);assert.equal(vertices().length,0,'severed persistent link gone');
+ const isolated=b.hp;E.hit(w,a,10,true,'impact');assert.equal(b.hp,isolated);assert(r.verified&&w.discoveries.includes('relation'),'actual law verified');
+ const saved=E.restore(E.serialize(w));assert(saved&&saved.relays[0].verified&&!saved.relays[0].active&&saved.discoveries.includes('relation'));uploads.length=0;s.render(saved,saved.clock,E,saved.clock);assert.equal(vertices().length,0,'verified save does not resurrect link');s.stop();console.log('Actual relation law and save/restore: 4 stages passed');
+}
