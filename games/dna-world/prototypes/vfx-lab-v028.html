@@ -1997,6 +1997,9 @@ function framebufferOK(){let status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);re
   const deck=mat("#223b43",.78,.12),rail=mat("#537a80",.48,.30,.025),socket=mat("#314e55",.65,.24),floor=mat("#142830",.88);
   const quad=(x0,z0,x1,z1,y,m)=>mesh(parts,[[x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0]],[[0,1,2,3]],m);
   quad(-36,-36,1440/U+36,920/U+36,-.055,floor);
+  // Match the 2D floor panel grid in engine coordinates. Keep seams below the main deck.
+  const panelColors=["#192e35","#1a3037","#1b3239"].map(c=>mat(c,.87,.12));
+  for(let z=0,iz=0;z<920;z+=112,iz++)for(let x=0,ix=0;x<1440;x+=112,ix++)quad((x+1)/U,(z+1)/U,(Math.min(1440,x+112)-1)/U,(Math.min(920,z+112)-1)/U,-.049,panelColors[(ix*7+iz*11)%3]);
   const z=w.region.spawn.y/U,x0=w.region.spawn.x/U-1.1,x1=w.region.sanctuary.x/U+1.8;
   quad(x0,z-2.8,x1,z+2.8,-.044,deck);
   for(let side of [-1,1]){quad(x0,z+side*2.54-.045,x1,z+side*2.54+.045,-.031,rail);

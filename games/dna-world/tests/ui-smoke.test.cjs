@@ -4,7 +4,8 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const [visual,skill,matter,world,eco,memory,audio,art,engine,gpu,exchange,ui]=sources;
  let now=0,frame=null,errors=[],nodes=new Map(),events={},storage=new Map(),frames=0;
  if(saved instanceof Map){for(const [k,v] of saved)storage.set(k,v);}else if(saved)storage.set("dna-world-journal-v04",saved);
- const cc=new Proxy({}, {get(t,k){if(k in t)return t[k];if(k==="createRadialGradient"||k==="createLinearGradient")return()=>({addColorStop(){}});return()=>{};}});
+ const floorTiles=[],floorColors=new Set(["#192e35","#1a3037","#1b3239"]);
+ const cc=new Proxy({fillRect:(x,y,w,h)=>{if(floorColors.has(cc.fillStyle))floorTiles.push([x,y,w,h]);}}, {get(t,k){if(k in t)return t[k];if(k==="createRadialGradient"||k==="createLinearGradient")return()=>({addColorStop(){}});return()=>{};}});
  let serial=1;const constants={},gl=new Proxy({}, {get(o,k){if(k==="getShaderParameter"||k==="getProgramParameter")return()=>true;if(k==="getUniformLocation")return(_,name)=>name;if(k==="checkFramebufferStatus")return()=>gl.FRAMEBUFFER_COMPLETE;if(k==="getError")return()=>0;if(String(k).match(/^[A-Z0-9_]+$/)){if(!constants[k])constants[k]=serial++;return constants[k];}if(String(k).startsWith("create"))return()=>({id:serial++});return()=>{};}});
  class El{constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.style={};this.hidden=false;this.textContent="";this.value="";this.width=240;this.height=196;this.listeners={};this.classList={toggle(){}}}
  get textContent(){return this._textContent||""}set textContent(v){this.textWrites=(this.textWrites||0)+1;this._textContent=String(v)}
@@ -17,13 +18,14 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelector:()=>null,querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
  const glob={addEventListener:(k,f)=>events[k]=f},performance={now:()=>now},con={error:(...args)=>errors.push(args.map(String).join(" ")),log:()=>{}};
  new Function("document","performance","globalThis",visual)(document,performance,glob);
+ const pack=glob.DNAVisual.packGPU;glob.DNAVisual.packGPU=function(parts){for(const p of parts){let a=p.vertices;if(!a?.length||Math.abs(a[1]+.049)>1e-6||!Array.from({length:a.length/6},(_,i)=>Math.abs(a[i*6+1]+.049)<1e-6).every(Boolean))continue;const xs=[],zs=[];for(let i=0;i<a.length;i+=6){xs.push(a[i]*28);zs.push(a[i+2]*28);if(a[i+4]<.99)throw Error("Source panel normal");}if(p.indices.length!==6)throw Error("Source panel triangle count");for(let i=0;i<6;i+=3){const [A,B,C]=Array.from(p.indices.slice(i,i+3),k=>[a[k*6],a[k*6+2]]);if((B[1]-A[1])*(C[0]-A[0])-(B[0]-A[0])*(C[1]-A[1])<=0)throw Error("Source panel winding");}const x=Math.min(...xs),z=Math.min(...zs);floorTiles.push([x,z,Math.max(...xs)-x,Math.max(...zs)-z].map(Math.round));}return pack.call(this,parts);};
  glob.DNAVisual.bake=()=>({width:160,height:100,anchorX:80,anchorY:96});glob.DNAVisual.request=glob.DNAVisual.bake;glob.DNAVisual.pump=()=>{};
  for(let src of [skill,matter,world,eco,memory,audio,art,engine,gpu,exchange])new Function("globalThis","module","performance",src)(glob,undefined,performance);
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name,props={}){if(name==="visibilitychange")document.hidden=true;events[name]?.(props);},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,floorTiles,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name,props={}){if(name==="visibilitychange")document.hidden=true;events[name]?.(props);},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -276,13 +278,17 @@ function runUI(sources,standalone){
  ok(a.E.coreStudy(sourceCampaign).complete&&a.E.campaignLegacy(sourceCampaign).closed,"physical Source fixture");
  for(const gpu of [false,true]){
    const h=makeHarness(sources,a.E.serialize(sourceCampaign),gpu),d=h.diag();
-   h.el("source-field").onclick();h.tick(2);
+   h.floorTiles.length=0;h.el("source-field").onclick();h.tick(2);
+   const expectedTiles=[];for(let z=0;z<920;z+=112)for(let x=0;x<1440;x+=112)expectedTiles.push([x+1,z+1,Math.min(112,1440-x)-2,Math.min(112,920-z)-2]);
+   ok(expectedTiles.length===117&&JSON.stringify(h.floorTiles)===JSON.stringify(expectedTiles),"Source segmented floor geometry "+gpu+" count "+h.floorTiles.length);
+   h.tick(1);ok(h.floorTiles.length===117,"Source floor cache reused "+gpu);
    if(gpu){ok(d.renderStats().terrainPresentation==="source"&&d.renderStats().sceneryChunks===0&&d.renderStats().terrainChunks===3,"physical Source uses isolated deck and actual cover "+gpu);}
    ok(!h.el("field-wait").hidden&&h.el("field-controls-hint").textContent.includes("WASD"),"desktop Source layout "+gpu);
    const turnsBeforeFold=d.sourceField().turns;
    ok(!h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="true","Source details initially expanded "+gpu);
    h.el("field-fold").onclick();h.tick(1);
    ok(h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="false"&&h.el("field-fold").textContent==="Show details","Source desktop details collapse "+gpu);
+   ok(h.el("field-feedback").textContent===d.sourceField().last,"Source folded live feedback stays updated "+gpu);
    ok(d.sourceField().turns===turnsBeforeFold&&d.mode()==="source-field","Source collapse does not consume turn "+gpu);
    h.el("field-touch").onclick();
    ok(!h.el("field-details").hidden&&h.el("field-fold").hidden,"Source touch restores details "+gpu);
