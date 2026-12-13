@@ -21,6 +21,6 @@ for(const frame of [3,6,7])for(const [label,commands] of [
   s.render(w,w.clock+.001,E,w.clock);const repeat=feet();err=Math.max(err,...f.map((q,j)=>dist(q.p,repeat[j].p)));
   assert(f.every((q,j)=>q.stance===repeat[j].stance&&q.clamped===repeat[j].clamped),'pause preserves stance and reach');prev=repeat;
  }
- assert(err<1e-5,'paused pose');const budget=budgets[frame+'/'+label];for(const [i,value] of [clamps,peak,slip,landing,release].entries())assert(value<=budget[i]+1e-8,frame+'/'+label+' budget '+i+' '+value+' > '+budget[i]);assert.equal(cast,budget[5],'actual action timing');
+ assert(err<1e-5,'paused pose');assert.equal(clamps,0,'two-leg reach must remain unclamped');if(label==='straight')assert(slip<1e-6,'straight support must not slide');const budget=budgets[frame+'/'+label];for(const [i,value] of [clamps,peak,slip,landing,release].entries())assert(value<=budget[i]+1e-8,frame+'/'+label+' budget '+i+' '+value+' > '+budget[i]);assert.equal(cast,budget[5],'actual action timing');
  s.stop();console.log(JSON.stringify({frame,label,peak,clamps,err,cast,slip,landing,release}));
 }

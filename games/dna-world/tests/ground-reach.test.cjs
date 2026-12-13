@@ -24,6 +24,7 @@ for(const [frame,legs,cap,stepCap] of [[0,4,80,.343],[2,6,0,.435],[3,2,24,.317],
  // These are measured ceilings, not an assertion of anatomically correct contact.
  const supportBudget={0:[.905,.148,.042],2:[.018,.018,.00001],3:[.214,.127,.035],6:[.130,.016,.030],7:[.249,.094,.037]}[frame];
  assert(stancePairs>0&&stanceSlip<=supportBudget[0]&&stanceSlipPeak<=supportBudget[1]&&stanceMax-stanceMin<=supportBudget[2],'do not exchange fewer reach clamps for stance sliding or vertical drift');
+ if([3,6,7].includes(frame))assert(clamps===0&&stanceSlip<1e-6&&stanceSlipPeak<1e-6&&stanceMax-stanceMin<1e-5,'two-leg straight support stays reachable and planted');
  assert(clamps<=cap,'known reach budget must not increase');assert(peak<=stepCap,'no worse frame-to-frame foot snap');
  const t=w.clock,held=feet();for(let i=1;i<=4;i++){s.render(w,t+i/60,E,t);const f=feet();assert(f.every((q,j)=>dist(q.p,held[j].p)<1e-6&&q.stance===held[j].stance),'pause holds contact');}
  s.stop();console.log('Ground reach audit',{frame,legs,clamps,stanceClamps,swingClamps,peak,release,landing,releasePeak,landingPeak,contacts,stanceSlip,stanceSlipPeak,stancePairs,stanceMin,stanceMax,travel:dist(start,[w.p.x,w.p.y])});
