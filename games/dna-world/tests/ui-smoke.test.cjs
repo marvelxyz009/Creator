@@ -268,6 +268,30 @@ function runUI(sources,standalone){
    ok(calls.every(x=>Math.hypot(x.x,x.y)===0)&&!r.errors.length,"editable key fallback releases held movement "+gpu);
    r.key("KeyD",false);
  }
+ // Native non-editor controls must also own game shortcuts and held keyboard state.
+ for(const gpu of [false,true]){
+   const r=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu),d=r.diag();
+   let calls=[],prevented=0,step=d.engine.step;
+   d.engine.step=function(w,input,dt){calls.push(input);return step(w,input,dt);};
+   const button={matches:q=>q.split(",").includes("button")};
+   const linkChild={matches:()=>false,closest:q=>q.includes("a[href]")?{}:null};
+   const targets=[button,linkChild,{matches:q=>q.split(",").includes("summary")},{matches:q=>q.split(",").includes("[role=button]")}];
+   for(const target of targets)for(const code of ["KeyF","KeyL","KeyC","KeyT","KeyD","KeyQ","Space","Digit4"]){
+     r.key(code,true,{target,preventDefault(){prevented++}});r.tick(1);r.key(code,false,{target});
+     ok(d.mode()==="playing","native control retains mode "+code+" "+gpu);
+   }
+   ok(prevented===0,"native control default preserved "+gpu);
+   ok(calls.length>0&&calls.every(x=>Math.hypot(x.x,x.y)===0&&!x.pulse&&!x.dodge&&x.weapon===undefined),"native controls do not reach game "+gpu);
+   calls=[];r.key("KeyD");r.key("ShiftLeft");r.tick(2);ok(calls.some(x=>Math.hypot(x.x,x.y)>.5&&x.sprint),"canvas movement before control handoff "+gpu);
+   calls=[];r.key("KeyQ");r.event("focusin",{target:linkChild});r.tick(2);
+   ok(calls.length>0&&calls.every(x=>Math.hypot(x.x,x.y)===0&&!x.pulse&&!x.sprint),"link focus clears keyboard state "+gpu);
+   calls=[];r.key("KeyD",true,{repeat:true});r.tick(2);ok(calls.every(x=>Math.hypot(x.x,x.y)===0),"stale movement repeat ignored "+gpu);
+   r.key("KeyD",false);r.key("ShiftLeft",false);r.key("KeyQ",false);
+   calls=[];r.fire("world","pointerdown");r.fire("world","pointerup");r.event("focusin",{target:button});r.tick(2);ok(calls.some(x=>x.attack),"native focus preserves mouse edge "+gpu);
+   r.key("Escape",true,{target:button});ok(d.mode()==="paused","Escape still pauses from button "+gpu);
+   r.key("Escape",false,{target:button});r.key("Escape",true,{target:button});ok(d.mode()==="playing","Escape still resumes from button "+gpu);
+   calls=[];r.key("KeyD");r.tick(2);r.key("KeyD",false);ok(calls.some(x=>Math.hypot(x.x,x.y)>.5)&&!r.errors.length,"canvas input restored "+gpu);
+ }
  // Physical Source field buttons must follow actual engine action availability, not just experiment status.
  // This is a UI fixture; fresh-campaign.test.cjs independently exercises the earned seven-core route.
  let sourceCampaign=a.E.create(42,0,"guardian");
