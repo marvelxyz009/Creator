@@ -4,12 +4,12 @@ const source=fs.readFileSync(path.join(__dirname,'../src/journey.js'),'utf8'),sc
 new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
 const V=scope.DNAVisual,S=require('../src/skill-dna.js')(),M=require('../src/matter-dna.js')(),W=require('../src/world-dna.js')(),EC=require('../src/ecology-dna.js')(),MEM=require('../src/memory-dna.js')(),E=require('../src/engine.js')(V,S,M,W,EC,MEM);
 const excerpt=(start,end)=>{const i=source.indexOf(start),j=source.indexOf(end,i+start.length);assert(i>=0&&j>i);return source.slice(i,j);};
-const code=excerpt('function createSourceTerrain(field)','// The CSS-sized canvas')+excerpt('function sprite(e,scale,now,player=false)','function castField(')+excerpt('function renderSourceField(now)','function bindLegacy(')+excerpt('function render(now)','function combatAim(');
+const code=excerpt('function createWorldTerrain(world)','// The physical Source field')+excerpt('function createSourceTerrain(field)','// The CSS-sized canvas')+excerpt('function sprite(e,scale,now,player=false)','function castField(')+excerpt('function renderSourceField(now)','function bindLegacy(')+excerpt('function render(now)','function combatAim(');
 const noop=()=>{},world=E.create(73201,1),field=E.create(73202,1);world.enemies=[];world.memory.npcs=[];world.relays=[];world.drops=[];world.effects=[];world.projectiles=[];field.effects=[];field.projectiles=[];
 const trace={poses:[],material:[],rotate:[],gpu:[],lines:[],arcs:[]},ctx=new Proxy({rotate:a=>trace.rotate.push(a),arc:(...args)=>{if(args[0]===211)trace.arcs.push(args);},createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop});
 const v={...V,request:(g,dir,pose)=>{trace.poses.push(pose);return {width:240,height:196};}};
-let sourceTerrainBuilds=0;
-const env={document:{createElement:()=>{sourceTerrainBuilds++;return {getContext:()=>({fillRect:noop})};}},w:world,sourceField:field,ctx,E:{...E,sourceFieldStatus:()=>({phase:0,status:'active'})},V:v,EC,MEM,W:1000,H:620,cam:{x:0,y:0},GPU:{project:()=>null,render:(w,t)=>{trace.gpu.push(t);return env.gpuResult;}},gpuOn:()=>env.gpu,createTerrain:()=>({}),camera:noop,size:noop,circle:noop,line:(c,ps,color,width)=>{if(color==='#13c7eb')trace.lines.push({ps,color,width});},glow:noop,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),draw3DLabels:noop,drawSocialCues:noop,materialFX:noop,castField:noop,materialNode:(n,t)=>trace.material.push(t),roleColor:{},updateView:noop};
+let sourceTerrainBuilds=0,worldTerrainBuilds=[];
+const env={document:{createElement:()=>{sourceTerrainBuilds++;return {getContext:()=>({fillRect:noop})};}},w:world,sourceField:field,ctx,E:{...E,sourceFieldStatus:()=>({phase:0,status:'active'})},V:v,EC,MEM,W:1000,H:620,cam:{x:0,y:0},GPU:{project:()=>null,render:(w,t)=>{trace.gpu.push(t);return env.gpuResult;}},gpuOn:()=>env.gpu,createTerrain:(region,active)=>{worldTerrainBuilds.push({region,active});return {};},camera:noop,size:noop,circle:noop,line:(c,ps,color,width)=>{if(color==='#13c7eb')trace.lines.push({ps,color,width});},glow:noop,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),draw3DLabels:noop,drawSocialCues:noop,materialFX:noop,castField:noop,materialNode:(n,t)=>trace.material.push(t),roleColor:{},updateView:noop};
 const scene=require('../src/gpu-scene.js');
 const render=new Function('env','globalThis',`let {document,w,sourceField,ctx,E,V,EC,MEM,W,H,cam,GPU,gpuOn,createTerrain,camera,size,circle,line,glow,clamp,draw3DLabels,drawSocialCues,materialFX,castField,materialNode,roleColor,updateView}=env;let mode='playing',terrain=null,sourceTerrain=null,rendererFailure='',use3D=true;${code};return (t,m)=>{mode=m;render(t);};`)(env,{createDNAGPUScene:scene});
 function sample(t,mode){for(const a of Object.values(trace))a.length=0;render(t,mode);return JSON.parse(JSON.stringify(trace));}
@@ -24,6 +24,14 @@ for(const [m,w] of [['playing',world],['source-field',field]]){
  env.gpuResult=false;const fallback=sample(106,m);assert.deepEqual(fallback.gpu,[106]);assert(fallback.material.every(t=>t===w.clock));assert.deepEqual(fallback.poses,d.poses);checked++;env.gpu=false;
 }
 assert.equal(sourceTerrainBuilds,1,'paused draws reuse the Source deck');field.coverRevision=(field.coverRevision||0)+1;sample(107,'source-field');assert.equal(sourceTerrainBuilds,2,'cover changes rebuild the Source deck');checked+=2;
+
+assert.equal(worldTerrainBuilds.length,1,'paused draws reuse ordinary terrain');
+assert.equal(worldTerrainBuilds[0].region,world.region,'seeded region retained');
+assert.deepEqual(worldTerrainBuilds[0].active,E.regionObstacles(world),'active cover supplied');
+world.coverRevision=(world.coverRevision||0)+1;sample(108,'playing');
+assert.equal(worldTerrainBuilds.length,2,'cover revision rebuilds ordinary terrain once');
+sample(109,'playing');assert.equal(worldTerrainBuilds.length,2,'ordinary terrain revision stamped');
+checked+=5;
 
 // Actual render branch: shared directional wake geometry, 2D altitude projection,
 // launch heading rather than live actor facing, fade, pause and no effect mutation.
