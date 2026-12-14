@@ -9,7 +9,7 @@ function setText(id,value){let el=$(id),text=String(value);if(el.textContent!==t
 const portraitJobs=[],htmlCache=new Map(),childrenCache=new Map();function setHTML(id,value){if(htmlCache.get(id)!==value){htmlCache.set(id,value);$(id).innerHTML=value;}}function setEntries(id,values,format){let signature=JSON.stringify(values);if(childrenCache.get(id)===signature)return;childrenCache.set(id,signature);$(id).replaceChildren(...values.map(format));}
 let labTrial=null; // Prior campaign/Infinity remains in memory; never serialize a trial into either slot.
 let focusView=false;
-let sourceField=null,sourceTerrain=null,sourceHud=null,sourceHudHidden=[],sourceTurns=0;
+let sourceField=null,sourceTerrain=null,sourceHud=null,sourceHudHidden=[],sourceTurns=0,sourceSuspended=false;
 let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y:0,down:false,valid:false},W=1000,H=620,D=1,cam={x:0,y:0},last=performance.now(),acc=0,lastHud=0,lastSave=0,lastBake=0,terrain=null,portraitKey='';
 
  // Touch input is independent of keyboard ownership. Only the existing fixed-step input is shared.
@@ -29,7 +29,7 @@ let w=null,mode="start",choice=0,keys=new Set(),pressed=new Set(),pointer={x:0,y
  function syncTouch(){let live=touchLive();$("touchControls").hidden=!live;$("touchToggle").textContent=touchEnabled?"Touch on":"Touch off";$("touchToggle").setAttribute?.("aria-pressed",String(touchEnabled));$("stage").classList.toggle("touch-active",live);$("stage").classList.toggle("touch-layout",touchEnabled);invalidateCanvasSize();for(let a of touchActions)$("touch-"+a.code).hidden=mode==="source-field"&&!a.source;for(let i=1;i<=4;i++)$("touch-Digit"+i).hidden=false;$("touchPause").textContent=mode==="source-field"?"Exit field":"Pause";if(mode!=="source-field")$("touch-KeyE").disabled=false;if(!live)resetTouch();}
  
  let touchWeaponReadout="";
- function fieldActive(s=sourceField&&E.sourceFieldStatus(sourceField)){return mode==="source-field"&&s?.status==="active";}
+ function fieldActive(s=sourceField&&E.sourceFieldStatus(sourceField)){return mode==="source-field"&&!sourceSuspended&&s?.status==="active";}
  function fieldWaitReady(s){return fieldActive(s)&&!sourceField.p.weaponQueue&&!sourceField.projectiles.length;}
  function weaponSwitchReady(s){let world=mode==="source-field"?sourceField:mode==="playing"?w:null,p=world?.p;return !!(p&&world.status==="playing"&&(mode!=="source-field"||fieldActive(s))&&!world.pending&&!p.maneuver&&!p.defense&&!p.castQueue&&!p.weaponQueue);}
  function syncTouchWeapons(equipped){let locked=!weaponSwitchReady(),key=equipped+":"+locked;if(key===touchWeaponReadout)return;touchWeaponReadout=key;for(let i=1;i<=4;i++){let el=$("touch-Digit"+i),active=equipped===i-1;el.classList.toggle("equipped",active);el.classList.toggle("cool",locked);el.setAttribute("aria-pressed",String(active));el.setAttribute("aria-disabled",String(locked));el.title=locked?"Weapon locked until current action finishes":"Select weapon "+i;}}
@@ -283,13 +283,13 @@ function bindSource(){function refresh(id){let panel=$("source-panel");if(!panel
 
 // Source field shares canonical proof with the journal; its spatial scene is transient.
 function cleanupSourceField(){
- if(sourceField)E.closeSourceField(sourceField);sourceField=null;sourceTerrain=null;sourceHud?.remove();sourceHud=null;
+ if(sourceField)E.closeSourceField(sourceField);sourceField=null;sourceSuspended=false;sourceTerrain=null;sourceHud?.remove();sourceHud=null;
  for(let [el,display] of sourceHudHidden)el.style.display=display;sourceHudHidden=[];acc=0;save();
 }
 function leaveSourceField(){if(mode==="source-field")endDialog();}
 function enterSourceField(){
  if(mode!=="victory"||sourceField)return;let field=E.createSourceField(w);if(!field)return;
- sourceField=field;sourceTurns=E.sourceFieldStatus(field).turns;sourceTerrain=null;changeMode("source-field");pointer.valid=false;acc=0;
+ sourceField=field;sourceSuspended=!!document.hidden||document.hasFocus?.()===false;sourceTurns=E.sourceFieldStatus(field).turns;sourceTerrain=null;changeMode("source-field");pointer.valid=false;acc=0;
  for(let selector of [".hud-top",".hud-map",".hud-bottom",".interaction","#guardianEncounter"]){let el=document.querySelector(selector);if(el){sourceHudHidden.push([el,el.style.display]);el.style.display="none";}}
  sourceHud=document.createElement("section");sourceHud.id="source-field-hud";sourceHud.setAttribute("aria-label","Physical source field controls");Object.assign(sourceHud.style,{position:"absolute",left:"12px",top:"12px",zIndex:"8",width:"min(330px, calc(100% - 24px))",padding:"9px",background:"#0c1c20eb",border:"1px solid #709e9d",borderRadius:"12px",color:"#e5eee9",boxShadow:"0 8px 26px #0005"});
  sourceHud.innerHTML='<div class="eyebrow">Source field · material feedback</div><strong id="field-title">Approach the active material</strong><p id="field-meters" style="margin:5px 0"></p><p id="field-feedback" role="status" style="margin:5px 0;color:#b6d9d3"></p><div id="field-details"><p id="field-hint" style="margin:5px 0"></p><small id="field-controls-hint"></small><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">'+M.forms.map((f,i)=>'<button id="field-weapon-'+i+'" aria-pressed="false">'+(i+1)+' · '+safeText(f.name)+'</button>').join("")+'<button id="field-wait">Wait 1 s</button></div></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px"><button id="field-fold" aria-controls="field-details" aria-expanded="true">Hide details</button><button id="field-view">Switch view</button><button id="field-touch">Touch off</button><button id="field-exit">Return to journal</button></div>';
@@ -303,7 +303,7 @@ function sourceFieldHUD(){
  let values={"field-title":s.status==="resolved"?"Feedback stabilized":s.status==="failed"?"Feedback overload":q.material,
  "field-meters":s.phase+"/"+s.total+" stable · Reserve "+s.reserve+"/"+s.capacity+" · Instability "+s.pressure+"/10"+(s.target?" · "+Math.round(s.target.distance)+" distance":""),
  "field-hint":q?q.hint+" · Charge "+q.stored.toFixed(1)+"s · Strain "+q.strain.toFixed(2):"Return to the journal to review the result.",
- "field-feedback":s.last,"field-view":gpuOn()?"View: 3D":"View: 2D"};
+ "field-feedback":sourceSuspended?"Paused while window is inactive. "+s.last:s.last,"field-view":gpuOn()?"View: 3D":"View: 2D"};
  for(let [id,value] of Object.entries(values)){let el=$(id);if(el.textContent!==value)el.textContent=value;}
  for(let i=0;i<4;i++)$("field-weapon-"+i).setAttribute("aria-pressed",String(i===s.weapon));syncSourceLayout();syncSourceControls(s);
 }
@@ -324,8 +324,13 @@ function syncSourceControls(s){
  let hint=waitLocked&&fieldActive(s)?"Finish the current strike or projectile first":"Advance one material turn";if($("field-wait").title!==hint)$("field-wait").title=hint;
 }
 function sourceFieldVector(x,y){return gpuOn()?GPU.moveVector(x,y):{x,y};}
+// Preserve a committed strike in the transient field, but never advance it while unfocused.
+function setSourceSuspended(next){
+ if(mode!=="source-field"||sourceSuspended===next)return;
+ sourceSuspended=next;acc=0;last=performance.now();clearInput();pointer.valid=false;sourceFieldHUD();
+}
 function sourceFieldFrame(dt){
- if(!sourceField)return;acc+=dt;let n=0;
+ if(!sourceField||sourceSuspended)return;acc+=dt;let n=0;
  while(acc>=1/60&&n++<6){
   let s=E.sourceFieldStatus(sourceField),{x,y}=movementInput(),vec=sourceFieldVector(x,y);
   let touchAttack=touchEdge("KeyJ"),keyboard=pressed.has("KeyJ")||(touchAttack&&!pointer.valid),attack=!orbitDrag&&(keyboard||touchAttack||mouseEdge()),aim=keyboard?s.target:null;
@@ -555,7 +560,7 @@ function frame(ts){try{let dt=Math.min(.1,(ts-last)/1000);last=ts;if(mode==="sou
  function clearKeyboardInput(){keys.clear();for(const code of gameKeys)pressed.delete(code);}
  document.addEventListener?.("focusin",e=>{if(controlTarget(e.target))clearKeyboardInput();});
  window.addEventListener("keydown",e=>{if(editableTarget(e.target)){clearKeyboardInput();return;}if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;if(controlTarget(e.target)&&e.code!=="Escape"){clearKeyboardInput();return;}if(e.repeat&&!keys.has(e.code))return;if(e.code==="Escape"){if(mode==="source-field"){e.preventDefault();leaveSourceField();return;}if(mode==="playing")pause();else if(mode==="paused"||mode==="forge"||mode==="talk"||mode==="memory"){changeMode("playing");canvas.focus();}return}if(e.code==="KeyC"&&(mode==="playing"||mode==="source-field")&&!e.repeat){e.preventDefault();cameraMode();return;}if(e.code==="KeyT"||e.code==="KeyL"){if(mode==="playing"&&!e.repeat&&!w?.p.castQueue&&!w?.p.weaponQueue&&!E.airborne(w.p)&&!E.submerged(w.p)){e.preventDefault();if(e.code==="KeyT")showNPC();else showMemory();}return;}if(e.code==="KeyF"){if(mode==="playing"&&w&&!E.airborne(w.p)&&!E.submerged(w.p)){e.preventDefault();forgeDialog();}else if(mode==="forge"){changeMode("playing");canvas.focus();}return;}if(!["playing","source-field"].includes(mode)||e.target?.matches("input,select,button,textarea"))return;if(mode==="source-field"&&!["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyJ","KeyE","Digit1","Digit2","Digit3","Digit4"].includes(e.code))return;if(gameKeys.includes(e.code)){e.preventDefault();if(!keys.has(e.code))pressed.add(e.code);keys.add(e.code);}});
- window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>{clearInput();if(mode==="playing")pause()});document.addEventListener?.("visibilitychange",()=>{if(document.hidden){clearInput();if(mode==="playing")pause();}});bindTouch();
+ window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>{clearInput();if(mode==="playing")pause();else setSourceSuspended(true);});window.addEventListener("focus",()=>{if(!document.hidden)setSourceSuspended(false);});document.addEventListener?.("visibilitychange",()=>{if(document.hidden){clearInput();if(mode==="playing")pause();else setSourceSuspended(true);}else if(document.hasFocus?.()!==false)setSourceSuspended(false);});bindTouch();
  // Canvas capture has one owner; a canceled click must not become a queued strike.
  function finishCanvasPointer(e,cancel){if(canvasPointer===null||e.pointerId!==canvasPointer)return;const attacking=pointer.down;canvasPointer=null;pointer.down=false;orbitDrag=null;if(attacking&&pressed.has("MouseAttack")){pressed.delete("MouseAttack");if(!cancel)pressed.add("MouseAttackCommitted");}}
  canvas.addEventListener("pointermove",e=>{if(canvasPointer!==null&&e.pointerId!==canvasPointer)return;if(orbitDrag&&gpuOn()){GPU.orbit(e.clientX-orbitDrag.x,e.clientY-orbitDrag.y);orbitDrag={x:e.clientX,y:e.clientY};}else screenPointer(e);});canvas.addEventListener("pointerdown",e=>{if(!["playing","source-field"].includes(mode)||canvasPointer!==null)return;if(e.button===2&&gpuOn()){canvasPointer=e.pointerId;orbitDrag={x:e.clientX,y:e.clientY};pointer.down=false;canvas.focus();canvas.setPointerCapture(e.pointerId);}else if(e.button===0){screenPointer(e);if(e.pointerType==="touch"){pointer.down=false;canvas.focus({preventScroll:true});return;}canvasPointer=e.pointerId;pointer.down=true;pressed.add("MouseAttack");canvas.focus();canvas.setPointerCapture(e.pointerId);}});canvas.addEventListener("pointerup",e=>finishCanvasPointer(e,false));canvas.addEventListener("pointercancel",e=>finishCanvasPointer(e,true));canvas.addEventListener("lostpointercapture",e=>finishCanvasPointer(e,true));canvas.addEventListener("contextmenu",e=>e.preventDefault());canvas.addEventListener("wheel",e=>{if(gpuOn()&&["playing","source-field"].includes(mode)){e.preventDefault();GPU.zoom(e.deltaY);}},{passive:false});

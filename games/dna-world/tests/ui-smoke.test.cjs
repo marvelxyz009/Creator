@@ -15,7 +15,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  remove(){}append(...v){this.children.push(...v)}prepend(...v){this.children.unshift(...v)}replaceChildren(...v){this.children=[...v]}
  querySelectorAll(q){return this.children.filter(x=>q==="button"&&x.tagName==="BUTTON")}focus(){}setPointerCapture(id){(this.captured??=new Set()).add(id)}hasPointerCapture(id){return this.captured?.has(id)||false}releasePointerCapture(id){this.captured?.delete(id);this.listeners.lostpointercapture?.({pointerId:id})}addEventListener(k,f){this.listeners[k]=f}matches(){return false}}
  const buttons=Array.from({length:4},()=>new El("button"));
- const document={hidden:false,addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelector:()=>null,querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
+ const document={hidden:false,focused:true,hasFocus(){return this.focused;},addEventListener(k,f){events[k]=f},getElementById(id){if(!nodes.has(id))nodes.set(id,new El(id==="world"||id==="minimap"?"canvas":"div"));return nodes.get(id)},createElement:tag=>new El(tag),querySelector:()=>null,querySelectorAll:q=>q==="[data-weapon]"?buttons:[]};
  const glob={addEventListener:(k,f)=>events[k]=f},performance={now:()=>now},con={error:(...args)=>errors.push(args.map(String).join(" ")),log:()=>{}};
  new Function("document","performance","globalThis",visual)(document,performance,glob);
  const pack=glob.DNAVisual.packGPU;glob.DNAVisual.packGPU=function(parts){for(const p of parts){let a=p.vertices;if(!a?.length||Math.abs(a[1]+.049)>1e-6||!Array.from({length:a.length/6},(_,i)=>Math.abs(a[i*6+1]+.049)<1e-6).every(Boolean))continue;const xs=[],zs=[];for(let i=0;i<a.length;i+=6){xs.push(a[i]*28);zs.push(a[i+2]*28);if(a[i+4]<.99)throw Error("Source panel normal");}if(p.indices.length!==6)throw Error("Source panel triangle count");for(let i=0;i<6;i+=3){const [A,B,C]=Array.from(p.indices.slice(i,i+3),k=>[a[k*6],a[k*6+2]]);if((B[1]-A[1])*(C[0]-A[0])-(B[0]-A[0])*(C[1]-A[1])<=0)throw Error("Source panel winding");}const x=Math.min(...xs),z=Math.min(...zs);floorTiles.push([x,z,Math.max(...xs)-x,Math.max(...zs)-z].map(Math.round));}return pack.call(this,parts);};
@@ -25,7 +25,7 @@ function makeHarness(sources,saved=null,gpuEnabled=false,observeLayout=false){
  const layoutCallbacks=new Map();const Observer=observeLayout?class{constructor(cb){this.cb=cb}observe(el){layoutCallbacks.set(el,this.cb)}disconnect(){for(let [el,cb] of layoutCallbacks)if(cb===this.cb)layoutCallbacks.delete(el)} }:undefined;glob.ResizeObserver=Observer;
  new Function("document","window","globalThis","localStorage","performance","devicePixelRatio","requestAnimationFrame","setTimeout","console","ResizeObserver",ui)(document,glob,glob,localStorage,performance,1,f=>{frame=f},()=>0,con,Observer);
  const el=id=>document.getElementById(id),diag=()=>glob.dnaWorldDiagnostics;
- return {el,diag,errors,storage,buttons,floorTiles,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name,props={}){if(name==="visibilitychange")document.hidden=true;events[name]?.(props);},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
+ return {el,diag,errors,storage,buttons,floorTiles,audio:glob.DNAAudio,resizeCanvas(width,height,via="observer"){el("world").rect={width,height,left:0,top:0};if(via==="observer")layoutCallbacks.get(el("world"))?.();else if(via==="window")events.resize?.();},resizeGPU(width,height,notify=true){el("world3d").rect={width,height,left:0,top:0};if(notify)layoutCallbacks.get(el("world3d"))?.();},setDPR(value){glob.devicePixelRatio=value;},fire(id,event,props={}){let fn=el(id).listeners[event];if(!fn)throw Error("missing event "+id+" "+event);fn({pointerId:1,button:0,clientX:450,clientY:300,preventDefault(){},...props});},event(name,props={}){if(name==="visibilitychange")document.hidden=props.hidden??true;if(name==="blur")document.focused=false;if(name==="focus")document.focused=true;events[name]?.(props);},E:glob.makeDNAEngine(glob.DNAVisual,glob.DNASkills,glob.DNAMatter),V:glob.DNAVisual,C:glob.DNAEcology,tick(n=1){for(let i=0;i<n;i++){now+=17;if(!frame)throw Error("animation callback missing");let f=frame;frame=null;f(now);frames++;}},key(code,down=true,props={}){events[down?"keydown":"keyup"]({code,target:el("world"),preventDefault(){},...props})},count:()=>frames};
 }
 function runUI(sources,standalone){
  let n=0;const ok=(x,m)=>{if(!x)throw Error(m);n++},h=saved=>makeHarness(sources,saved);
@@ -347,6 +347,33 @@ function runUI(sources,standalone){
    h.el("field-exit").onclick();
    ok(d.mode()==="victory"&&!h.el("touch-KeyE").disabled&&!h.errors.length,"source exit restores shared touch control "+gpu);
    if(gpu){h.el("source-field").onclick();h.tick(2);ok(d.renderStats().terrainPresentation==="source"&&!h.errors.length,"source terrain re-entry "+gpu);h.el("field-exit").onclick();}
+ }
+ // Inactive Source field must preserve an already committed strike, not simulate in the background.
+ for(const gpu of [false,true]){
+   const h=makeHarness(sources,a.E.serialize(sourceCampaign),gpu),d=h.diag();
+   h.el("source-field").onclick();h.tick(2);
+   const original=d.engine.sourceFieldStep;let field=null,steps=0;
+   d.engine.sourceFieldStep=(world,input,dt)=>{field=world;steps++;return original(world,input,dt);};
+   h.key("KeyJ");h.tick(1);h.key("KeyJ",false);
+   ok(field?.p.weaponQueue&&!d.weaponSwitchReady(),"committed Source strike before focus loss "+gpu);
+   const clock=field.clock,queue=JSON.stringify(field.p.weaponQueue),status=JSON.stringify(d.sourceField()),save=h.storage.get("dna-world-journal-v04"),count=steps;
+   h.event("blur");h.tick(24);
+   ok(steps===count&&field.clock===clock&&JSON.stringify(field.p.weaponQueue)===queue,"Source committed strike freezes on blur "+gpu);
+   ok(JSON.stringify(d.sourceField())===status&&h.storage.get("dna-world-journal-v04")===save&&d.mode()==="source-field","Source canonical state unchanged while blurred "+gpu);
+   ok(h.el("field-feedback").textContent.includes("Paused")&&h.el("field-wait").disabled&&h.el("field-weapon-0").disabled,"Source suspended feedback and controls "+gpu);
+   h.event("visibilitychange",{hidden:true});h.event("focus");h.tick(4);
+   ok(steps===count,"focus while hidden does not resume Source "+gpu);
+   h.event("blur");h.event("visibilitychange",{hidden:false});h.tick(4);
+   ok(steps===count,"visibility while unfocused does not resume Source "+gpu);
+   h.event("focus");h.tick(1);
+   ok(steps>count&&field.clock>clock&&field.clock-clock<=2/60&&!h.el("field-feedback").textContent.includes("Paused"),"Source resumes without elapsed-time catchup "+gpu);
+   for(let i=0;i<120&&!d.weaponSwitchReady();i++)h.tick(1);
+   ok(d.weaponSwitchReady()&&!h.el("field-wait").disabled&&!h.errors.length,"Source finishes original strike and unlocks "+gpu);
+   h.event("blur");h.el("field-exit").onclick();h.event("focus");
+   ok(d.mode()==="victory"&&d.sourceField()===null,"Source can leave while suspended "+gpu);
+   h.el("source-field").onclick();h.tick(2);
+   ok(d.mode()==="source-field"&&d.weaponSwitchReady()&&!h.el("field-feedback").textContent.includes("Paused"),"Source re-entry resets suspension "+gpu);
+   h.el("field-exit").onclick();
  }
  // A disposable Lab trial must be escapable even with an undecided mutation.
  let trial=h(a.E.serialize(a.E.create(98765,0,"adaptive","lumen")));
