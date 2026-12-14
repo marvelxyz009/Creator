@@ -1,0 +1,22 @@
+// Check actual packed meshes and the production software creature rasterizer.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const source=fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8');
+let checks=0,vertices=0,changed=0,fixtures=0,rasters=0;
+function ok(v,m){assert.ok(v,m);checks++;}
+function load(text){let captures=[];function canvas(){let a={width:0,height:0,pixels:null};let context={clearRect(){a.pixels=null;},createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){a.pixels=img.data;captures.push(img);},drawImage(src,...args){let [sx,sy,sw,sh,dx,dy,dw,dh]=args.length===8?args:args.length===4?[0,0,src.width,src.height,...args]:[0,0,src.width,src.height,...args,src.width,src.height];a.pixels=new Uint8ClampedArray(a.width*a.height*4);if(!src.pixels)return;for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){let p=(Math.floor(sy+y*sh/dh)*src.width+Math.floor(sx+x*sw/dw))*4;a.pixels.set(src.pixels.subarray(p,p+4),((dy+y)*a.width+dx+x)*4);}},getImageData(){return {data:a.pixels};}};a.getContext=()=>context;return a;}
+ let scope={};new Function('document','performance','globalThis',text)({createElement:canvas},performance,scope);return {V:scope.DNAVisual,captures};}
+const {V,captures}=load(source),reference=process.env.DW_COUNTERSHADE_BASELINE?load(fs.readFileSync(process.env.DW_COUNTERSHADE_BASELINE,'utf8')):null;
+const specimens=[];for(let i=0;i<12;i++){specimens.push(V.pure(73201+i,i,i%6));specimens.push(V.combine(V.pure(73201,i,i%6),V.pure(91821,(i+5)%12,(i+2)%6),.38));}
+for(const g of specimens)for(const detail of [.35,.72,1]){
+ const m=V.meshData(g,detail),a=V.packGPU(m.parts),unshaded=V.packGPU(m.parts.map(p=>p.pigment?{...p,pigment:{...p.pigment,shadeAxis:undefined}}:p));fixtures++;
+ const axis=['upright','rooted','hover'].includes(m.mode)?[-1,0]:[0,1];let offset=0,caseChanged=0;
+ for(const p of m.parts){const n=p.vertices.length/6;let pc=0;for(let j=0;j<n;j++){
+  let z=(offset+j)*17;for(let k=0;k<17;k++)if(k<6||k>8)ok(a.v[z+k]===unshaded.v[z+k],'non-color unchanged');
+  for(let k=6;k<9;k++){let v=a.v[z+k],old=unshaded.v[z+k];ok(Number.isFinite(v)&&v>=0&&v<=1,'bounded color');if(!p.pigment)ok(v===old,'non-pigmented color unchanged');else if(Math.abs(v-old)>1e-7){pc++;caseChanged++;}}
+  if(p.pigment){const d0=Math.max(0,Math.min(1,.5+.5*(p.vertices[j*6+3]*axis[0]+p.vertices[j*6+4]*axis[1]))),d=d0*d0*(3-2*d0),t=1+p.pigment.strength*(p.pigment.kind==='shell'?.10-.34*d:.24-.44*d);for(let k=6;k<9;k++)ok(Math.abs(a.v[z+k]-Math.min(1,Math.max(0,unshaded.v[z+k]*t)))<2e-7,'actual anatomy tone');}
+ }if(p.pigment){ok(p.pigment.shadeAxis.every((v,i)=>v===axis[i]),'locomotion axis');ok(pc>0,'pigment region changed');}offset+=n;vertices+=n;}
+ ok(caseChanged>0,'specimen changed');changed+=caseChanged;ok(a.idx.length===unshaded.idx.length&&a.idx.every((v,i)=>v===unshaded.idx[i]),'indices identical');
+ if(reference){const old=reference.V.meshData(g,detail),b=reference.V.packGPU(old.parts);ok(JSON.stringify(m.rig)===JSON.stringify(old.rig)&&JSON.stringify(m.emitters)===JSON.stringify(old.emitters)&&JSON.stringify(m.bounds)===JSON.stringify(old.bounds),'actual old rig/emitters/bounds unchanged');ok(b.idx.length===a.idx.length&&b.idx.every((v,i)=>v===a.idx[i]),'actual old indices identical');ok(b.v.every((v,i)=>i%17>=6&&i%17<=8||v===a.v[i]),'actual old non-color bytes identical');ok(b.v.every((v,i)=>v===unshaded.v[i]),'legacy pack identical to actual old');}
+}
+for(const i of [0,1,3,4,6,7,9,10]){const g=V.pure(73201+i,i,0);for(const dir of [0,2]){V.bake(g,dir,0);const pic=captures.at(-1);ok(pic&&pic.data.some((v,i)=>i%4===3&&v===255),'actual raster contains creature');rasters++;if(reference){reference.V.bake(g,dir,0);let prev=reference.captures.at(-1);ok(pic.width===prev.width&&pic.height===prev.height&&pic.data.length===prev.data.length,'same raster dimensions');let delta=0,opaque=0;for(let j=0;j<pic.data.length;j+=4){ok(pic.data[j+3]===prev.data[j+3],'same coverage');if(pic.data[j+3]){opaque++;delta+=Math.abs(pic.data[j]-prev.data[j])+Math.abs(pic.data[j+1]-prev.data[j+1])+Math.abs(pic.data[j+2]-prev.data[j+2]);}}ok(delta>opaque,'visible pigment change');if(process.env.DW_COUNTERSHADE_IMAGES){for(const [key,img] of [['old',prev],['new',pic]])fs.writeFileSync(path.join(process.env.DW_COUNTERSHADE_IMAGES,i+"-"+dir+"-"+key+".rgba"),img.data);}}}}
+console.log('Anatomical countershade',{fixtures,vertices,changed,checks,rasters,paired:!!reference});
