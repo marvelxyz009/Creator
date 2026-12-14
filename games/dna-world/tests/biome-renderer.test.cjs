@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const scope={},doc={createElement:()=>({getContext:()=>({})})};
 new Function('document','performance','globalThis',fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8'))(doc,performance,scope);
 const V=scope.DNAVisual,E=require('../src/engine.js')(V,require('../src/skill-dna.js')(),require('../src/matter-dna.js')(),require('../src/world-dna.js')(),require('../src/ecology-dna.js')(),require('../src/memory-dna.js')()),create=require('../src/gpu-scene.js');
-const journey=fs.readFileSync(path.join(__dirname,'../src/journey.js'),'utf8'),excerpt=journey.slice(journey.indexOf('function createTerrain(reg)'),journey.indexOf('// The physical Source field'));
+const journey=fs.readFileSync(path.join(__dirname,'../src/journey.js'),'utf8'),excerpt=journey.slice(journey.indexOf('function createTerrain(reg,'),journey.indexOf('// The physical Source field'));
 const stats={regions:0,motifs:0,triangles:0,draws:0,uploads:0};
 let next=1;const constants={},gl=new Proxy({}, {get(o,k){
  if(k==='getShaderParameter'||k==='getProgramParameter')return()=>true;

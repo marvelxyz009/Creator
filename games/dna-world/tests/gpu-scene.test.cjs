@@ -1034,7 +1034,7 @@ function checkGPU(V,E,create){
 
  // Both real terrain render paths must use identical deterministic strata, with upward faces above ground and outside water/cover.
  {
-  const pack=V.packGPU,journey=fs.readFileSync(path.join(__dirname,"../src/journey.js"),"utf8"),excerpt=journey.slice(journey.indexOf("function createTerrain(reg)"),journey.indexOf("// The physical Source field"));
+  const pack=V.packGPU,journey=fs.readFileSync(path.join(__dirname,"../src/journey.js"),"utf8"),excerpt=journey.slice(journey.indexOf("function createTerrain(reg,"),journey.indexOf("// The physical Source field"));
   for(const region of ["lumen","glasswater","stilldunes"])for(const seed of [1,42,73201]){
    const world=E.create(seed,0,"adaptive",region),reg=world.region,before=JSON.stringify(reg),patches=create.terrainGroundPatches(reg);
    ok(patches.length>10&&patches.length<=70&&JSON.stringify(patches)===JSON.stringify(create.terrainGroundPatches(reg))&&JSON.stringify(reg)===before,"deterministic nonmutating regional strata");
