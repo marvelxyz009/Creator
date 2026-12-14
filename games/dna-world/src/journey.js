@@ -444,7 +444,7 @@ function hud(){if(mode==="source-field"){sourceFieldHUD();syncTouchHud();return;
 function sprite(e,scale,now,player=false){
  let dir=((Math.round((e.dir||0)/(Math.PI/2))%4)+4)%4,pose=V.motionPose(e.genome,e.moving?e.motionTime:now,!!e.moving,e.castAnim||0,now,e);
  if(!player&&e.eco&&e.eco.role!=="warden"&&E.dist(w.p,e)>260){pose=0;if(E.dist(w.p,e)>380)dir=0;}
- let lift=(e.altitude||0)*.65,image=V.request(e.genome,dir,pose);if(!image){V.request(e.genome,0,0);let c=V.colors(e.genome);circle(ctx,e.x,e.y-12-lift,13,c.skin,c.glow,2);return}
+ let lift=(e.altitude||0)*.65,image=V.request(e.genome,dir,pose,player&&pose>=7?pose===8?3:2:0);if(!image){V.request(e.genome,0,0);let c=V.colors(e.genome);circle(ctx,e.x,e.y-12-lift,13,c.skin,c.glow,2);return}
  let iw=scale*image.width/180,h=scale*image.height/180;ctx.save();if(!player&&e.hit>0)ctx.filter="brightness(1.65)";if(player&&e.invuln>0)ctx.globalAlpha=.7;let bob=0;
  ctx.fillStyle="#07131596";ctx.beginPath();ctx.ellipse(e.x,e.y+2,scale*.39,scale*.12,0,0,Math.PI*2);ctx.fill();
  if(Math.abs(lift)>.1){ctx.globalAlpha=.45;line(ctx,[[e.x,e.y],[e.x,e.y-lift]],"#90c6e0",1);ctx.globalAlpha=1;}if(e.altitude<0){ctx.filter="hue-rotate(16deg) saturate(.72)";ctx.globalAlpha=.82;}ctx.drawImage(image,e.x-(Number.isFinite(image.anchorX)?image.anchorX*scale/180:iw/2),e.y-lift-(Number.isFinite(image.anchorY)?image.anchorY*scale/180:h-10),iw,h);ctx.restore();
