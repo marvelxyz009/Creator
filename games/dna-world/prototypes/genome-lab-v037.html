@@ -355,15 +355,17 @@ function surfaceDetail(){
  const m=expression(),[lo,hi]=anatomy.dorsal,mode=frameInfo[family].locomotion;
  if(hi-lo<.08)return;
  const n=genes[3]>65?4:3,metal=family===7||family===2||m.shell>.73,upright=mode==='upright'||mode==='rooted';
+ // Low-contrast inherited skin markings should read as pigment, not holes.
+ mat.flank={...mat.skin,c:mat.skin.c.map((v,i)=>mix(v,mat.dark.c[i],.32))};
  for(let j=0;j<n;j++){
   const t=mix(lo+.035,hi-.035,(j+.5)/n),p=sample(bodyPath,t);
   if(p[3]<.12||p[4]<.12)continue;
   const d=Math.min(.045,(hi-lo)/n*.29);
   for(const side of [-1,1]){
    const direction=upright?[.34,0,side]:[0,.34,side];
-   dorsalInlay(torsoSurface,{direction,start:t-d,end:t+d,half:metal?.16:.21,lens:true,material:metal?'edge':'dark'});
+   dorsalInlay(torsoSurface,{direction,start:t-d,end:t+d,half:metal?.10:.115,lens:true,material:metal?'edge':'flank'});
    if(genes[5]>57&&j%2===0){
-    dorsalInlay(torsoSurface,{direction,start:t-d*.62,end:t+d*.62,half:.075,lens:true,material:'light',offset:.005});
+    dorsalInlay(torsoSurface,{direction,start:t-d*.72,end:t+d*.72,half:.045,lens:true,material:'light',offset:.005});
    }
   }
  }
