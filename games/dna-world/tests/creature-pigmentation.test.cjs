@@ -8,7 +8,10 @@ function referenceRGB(part,j){
  const wave=p.profile?x*p.profile[0]+y*p.profile[1]+z*p.profile[2]+p.phase*.159+p.profile[3]*t*t*(3-2*t):x*.54+y*.25+z*.35+p.phase*.159+.09*t*t*(3-2*t);
  f=wave%1;if(f<0)f+=1;t=f<.5?f*2:(1-f)*2;
  const band=t*t*(3-2*t),shell=p.kind==="shell",amount=p.strength*(shell?.10+.24*band:.06+.16*band),tone=1-(shell?.16:.09)*p.strength*band;
- return c.map((v,i)=>Math.fround((v+(p.accent[i]-v)*amount)*tone));
+ // Rest-space anatomical tone multiplies the inherited band; legacy packs omit the axis.
+ let anatomical=1;
+ if(p.shadeAxis){let u=Math.max(0,Math.min(1,.5+.5*(raw[k+3]*p.shadeAxis[0]+raw[k+4]*p.shadeAxis[1])));u=u*u*(3-2*u);anatomical=1+p.strength*(shell?.10-.34*u:.24-.44*u);}
+ return c.map((v,i)=>{const value=(v+(p.accent[i]-v)*amount)*(tone*anatomical);return Math.fround(p.shadeAxis?Math.min(1,Math.max(0,value)):value);});
 }
 function verify(g,lod){
  const m=V.meshData(g,lod),plain=V.packGPU(m.parts.map(({pigment,...part})=>part)),colored=V.packGPU(m.parts);
