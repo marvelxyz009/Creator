@@ -2427,7 +2427,8 @@ function traversalWake(mode,t,heading){
 // A contact pose is reached at the simulation release boundary, never by advancing game time.
 function choreographyT(kind,phase,t){
  let cl=(v,a,b)=>Math.max(a,Math.min(b,v)),peak={blade:.50,pike:.50,bow:.50,bite:.50,wing:.48,tail:.49,grasp:.47,arc:.49,beam:.46,focus:.46,chain:.45,radial:.44,self:.40,natural:.48}[kind]??.46;
- if(phase==="windup"){let u=cl(t/.36,0,1);return u<=.76?.36*u/.76:.36+(peak-.36)*(u-.76)/.24;}
+ // The short pike windup needs time for the long two-handed thrust; keep the release keyframe exact.
+ if(phase==="windup"){let u=cl(t/.36,0,1),prep=kind==="pike"?.45:.76;return u<=prep?.36*u/prep:.36+(peak-.36)*(u-prep)/(1-prep);}
  if(phase==="release")return peak+(1-peak)*cl((t-.36)/.64,0,1);
  return 1;
 }
