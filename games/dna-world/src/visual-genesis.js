@@ -342,7 +342,25 @@ function request(g,dir=0,pose=0){dir=((dir%4)+4)%4;const k=key(g,dir,pose);if(ca
 function bake(g,dir=0,pose=0,res=240){res=res===720?720:240;const k=key(g,dir,pose,res);if(cache.has(k))return cache.get(k);let gid=id(g);if(gid!==last){assign(g);previewing=true;build();last=gid;}canvas.width=res;canvas.height=Math.round(res*196/240);az=dir*Math.PI/2+.22;el=.61;dist=(family===1?9.4:family>=3?9.7:8.1)+(isHybrid()?.9:0);motion=pose>=7?'strike':pose?'walk':'idle';let phase=pose>=7?[.68,1.08,1.50][pose-7]||0:pose?(pose-1)*2*pi/6/(2.8+genes[2]*.023):0;renderSoft(phase,false);const out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;out.getContext('2d').drawImage(canvas,0,0);const pixels=out.getContext('2d').getImageData(0,0,out.width,out.height).data;let x0=out.width,y0=out.height,x1=-1,y1=-1;for(let y=0;y<out.height;y++)for(let x=0;x<out.width;x++){if(pixels[(y*out.width+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}}if(x1<0)throw Error('Empty creature raster');const crop=document.createElement('canvas');crop.width=x1-x0+1;crop.height=y1-y0+1;crop.getContext('2d').drawImage(out,x0,y0,crop.width,crop.height,0,0,crop.width,crop.height);crop.anchorX=rasterOrigin[0]-x0;crop.anchorY=rasterOrigin[1]-y0;if(res===240)cache.set(k,crop);if(cache.size>160)cache.delete(cache.keys().next().value);return crop;}
 function pump(){if(!queue.length)return;let q=queue.shift();pending.delete(q.k);try{bake(q.g,q.dir,q.pose)}catch(e){console.error('Genesis sprite bake',e)}}
 // Expose the original procedural meshes and anatomical attachment points without CPU rasterization.
-function surfaceDetail(){let m=expression(),[lo,hi]=anatomy.dorsal;if(!bodyPath||hi-lo<.08)return;let n=genes[3]>65?4:3,metal=family===7||family===2||m.shell>.73;for(let j=0;j<n;j++){let t=mix(lo+.035,hi-.035,(j+.5)/n),p=sample(bodyPath,t);if(p[3]<.12||p[4]<.12)continue;let d=Math.min(.045,(hi-lo)/n*.29);for(let s of [-1,1]){let a=surface(t-d,s*.88,.34),b=surface(t,s*.98,.20),c=surface(t+d,s*.91,-.04);let material=metal?'edge':'dark';tube([P(...a,.001),P(...b,.012+genes[3]*.000045),P(...c,.001)],material,'body',{seg:7,sides:6});if(genes[5]>57&&j%2===0){let q=surface(t,s*.98,.29);tube([P(q[0]-.045,q[1],q[2],.001),P(...q,.016),P(q[0]+.045,q[1],q[2],.001)],'light','body',{seg:6,sides:6});}}}}
+// Inherited flank markings follow the real swept skin instead of detached ornamental tubes.
+function surfaceDetail(){
+ if(!torsoSurface)return;
+ const m=expression(),[lo,hi]=anatomy.dorsal,mode=frameInfo[family].locomotion;
+ if(hi-lo<.08)return;
+ const n=genes[3]>65?4:3,metal=family===7||family===2||m.shell>.73,upright=mode==='upright'||mode==='rooted';
+ for(let j=0;j<n;j++){
+  const t=mix(lo+.035,hi-.035,(j+.5)/n),p=sample(bodyPath,t);
+  if(p[3]<.12||p[4]<.12)continue;
+  const d=Math.min(.045,(hi-lo)/n*.29);
+  for(const side of [-1,1]){
+   const direction=upright?[.34,0,side]:[0,.34,side];
+   dorsalInlay(torsoSurface,{direction,start:t-d,end:t+d,half:metal?.16:.21,lens:true,material:metal?'edge':'dark'});
+   if(genes[5]>57&&j%2===0){
+    dorsalInlay(torsoSurface,{direction,start:t-d*.62,end:t+d*.62,half:.075,lens:true,material:'light',offset:.005});
+   }
+  }
+ }
+}
 // Sample the actual triangulated torso, including transported ring orientation and LOD.
 // Use the same diagonal as tube(): (a,b,c), (b,d,c).
 function sampleTorsoSurface(surface,t,angle,offset=0){
