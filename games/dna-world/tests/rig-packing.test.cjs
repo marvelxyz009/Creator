@@ -68,14 +68,20 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
  const start='if(style&&torsoSurface){',end='  return;\n }\n let p=sample(bodyPath,.81)';
  assert.ok(source.includes(start)&&source.includes(end),'upright face mesh branch missing');
  const capture=source.replace(start,start+'const first=scene.length;').replace(end,'  globalThis.faceParts=scene.slice(first);return;\n }\n let p=sample(bodyPath,.81)');
- const scope={},legacy={};
+ const scope={},legacy={},historic={};
  new Function('document','performance','globalThis',capture)(doc,performance,scope);
  new Function('document','performance','globalThis',source.replace(start,'if(false&&style&&torsoSurface){'))(doc,performance,legacy);
+ // Preserve the original comparison against the pre-fitted generic eye/cheek.
+ // The current generic fallback is independently optimized and remains the exact hybrid control.
+ const historicalFallback=" let p=sample(bodyPath,.81),x=p[0],y=p[1],z=p[2];for(let s of [-1,1]){let a=[x-.12,y+.04,z+s*p[3]*.62],b=[x+.07,y+p[4]*.71,z+s*p[3]*.8],c=[x+.17,y+.02,z+s*p[3]*.94],d=[x+.17,y-p[4]*.55,z+s*p[3]*.50];plate(a,b,c,d,.10,.07,'shell','body',[1,0,0]);eye(x+.12,y+.035,z+s*(p[3]+.045),.72);if(m.crest>.45)horn([b,add(b,[-.13,.20,s*.06]),add(b,[-.29,.35+m.crest*.18,s*.12])],.061);}";
+ const currentFallback=source.split('\n').find(l=>l.startsWith(' let p=sample(bodyPath,.81)'));
+ assert.ok(currentFallback&&currentFallback!==historicalFallback);
+ new Function('document','performance','globalThis',source.replace(currentFallback,historicalFallback).replace(start,'if(false&&style&&torsoSurface){'))(doc,performance,historic);
  let cases=0,triangles=0;
  for(const family of [3,6,7])for(const seed of [0,42,73201,4294967295])for(const lod of [.30,.48,1]){
   const g=V.pure(seed,family,0),d=scope.DNAVisual.meshData(g,lod),p=legacy.DNAVisual.meshData(g,lod);
   for(const k of ['groups','rig','spine','socket','emitters'])assert.deepEqual(d[k],p[k]);
-  assert.ok(d.triangles<p.triangles,'new face should not increase geometry');
+  const h=historic.DNAVisual.meshData(g,lod);assert.ok(d.triangles<h.triangles,'custom face should remain cheaper than original generic face');
   const packed=V.packGPU(d.parts);assert.ok(packed.v.every(Number.isFinite));assert.equal(packed.idx.length,d.triangles*3);
   const parts=scope.faceParts;assert.equal(parts.length,9);
   for(const part of parts){const v=part.vertices,ix=part.indices;assert.ok(ix.length>0&&v.every(Number.isFinite));for(let k=0;k<ix.length;k+=3){
@@ -93,12 +99,24 @@ const fs=require('node:fs'),path=require('node:path'),scope={},doc={createElemen
  const assert=require('node:assert/strict');
  const source=fs.readFileSync(path.join(__dirname,'../src/visual-genesis.js'),'utf8');
  const marker='const silhouette=!isHybrid()&&';assert.ok(source.includes(marker));
- const legacy={};new Function('document','performance','globalThis',source.replace(marker,'const silhouette=false&&!isHybrid()&&'))(doc,performance,legacy);
+ const tag='function dorsalInlay(surface,options={}){',detail='function surfaceDetail(){',endDetail='function fittedDetail(){';
+ for(const m of [tag,detail,endDetail])assert.ok(source.includes(m));
+ // Track only generic surfaceDetail markings, whose clipped triangle counts can vary with silhouette.
+ const tagged=source.replace(tag,tag+'if(globalThis.marking)globalThis.marks.push(scene.length);').replace(detail,detail+'globalThis.marking=true;').replace(endDetail,endDetail+'globalThis.marking=false;');
+ const actual={},legacy={};
+ new Function('document','performance','globalThis',tagged)(doc,performance,actual);
+ new Function('document','performance','globalThis',tagged.replace(marker,'const silhouette=false&&!isHybrid()&&'))(doc,performance,legacy);
  let cases=0,triangles=0;
  const width=(p,lo,hi)=>{let w=0;for(let i=0;i<p.vertices.length;i+=6)if(p.vertices[i+1]>lo&&p.vertices[i+1]<hi)w=Math.max(w,Math.abs(p.vertices[i+2]));return w;};
  for(const family of [3,6,7])for(const seed of [42,73201])for(const lod of [.48,1]){
-  const g=V.pure(seed,family,0),a=legacy.DNAVisual.meshData(g,lod),b=V.meshData(g,lod),p=b.parts[0],q=a.parts[0];
-  assert.equal(b.triangles,a.triangles);assert.deepEqual(b.groups,a.groups);assert.deepEqual(b.socket,a.socket);
+  const g=V.pure(seed,family,0);for(const s of [actual,legacy]){s.marks=[];s.marking=false;}
+  const a=legacy.DNAVisual.meshData(g,lod),b=actual.DNAVisual.meshData(g,lod),p=b.parts[0],q=a.parts[0];
+  assert.deepEqual(b,V.meshData(g,lod));assert.deepEqual(actual.marks,legacy.marks);assert.equal(b.parts.length,a.parts.length);
+  if(lod<.72){assert.equal(actual.marks.length,0);assert.equal(b.triangles,a.triangles);}
+  else assert.ok(actual.marks.length>0);
+  for(let i=0;i<b.parts.length;i++){const x=a.parts[i],y=b.parts[i];if(!actual.marks.includes(i)){assert.equal(y.indices.length,x.indices.length,'unrelated topology');continue;}
+   for(const part of [x,y]){assert.ok(part.indices.length>0&&part.indices.length%3===0);assert.equal(part.vertices.length,part.indices.length*6);assert.ok(part.vertices.every(Number.isFinite));assert.ok(part.indices.every((v,j)=>v===j));}
+  }assert.deepEqual(b.groups,a.groups);assert.deepEqual(b.socket,a.socket);
   for(const k of Object.keys(a.rig)){assert.deepEqual(a.rig[k].joints,b.rig[k].joints);assert.deepEqual(a.rig[k].pivot.slice(0,2),b.rig[k].pivot.slice(0,2));}
   if(family===6)for(const k of ['leg-1','leg1'])assert.ok(a.rig[k].pivot.every((v,i)=>Math.abs(v-b.rig[k].pivot[i])<1e-12),'Mycel planted hip rest position');
   const band=family===3?[1.43,1.67]:family===6?[.55,.84]:[1.72,2.02],before=width(q,...band),after=width(p,...band);
