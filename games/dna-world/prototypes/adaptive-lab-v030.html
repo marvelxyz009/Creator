@@ -2466,7 +2466,7 @@ function spineAngles(kind,actor,time,action,gait=0,mode="ground",impact=null,wet
  // The dry head and neck counter-sway follow the same distance cycle as the feet.
  let headStroke=Number.isFinite(groundPhase)?groundPhase:stroke;
  let flinch=dead?0:Math.sin(Math.PI*cl(f(actor.hit)/.18,0,1))*(impact?.strength||0),headHit=impact?.part==="head"?flinch:0,tailHit=impact?.part==="axial"?flinch:0;
- const axialWave=offset=>Math.sin(stroke+offset)*motion*(1-wet)+Math.sin(wetStroke+offset)*.28*wet,sideWave=(offset,trig)=>trig(stroke+offset)*walk*(1-wet)+trig(wetStroke+offset)*wet;
+ const axialWave=offset=>((dead?0:.02*(1-walk)*Math.sin(stroke+offset)+.12*walk*Math.sin(headStroke+offset))*(1-wet)+Math.sin(wetStroke+offset)*.28*wet),sideWave=(offset,trig)=>trig(headStroke+offset)*walk*(1-wet)+trig(wetStroke+offset)*wet;
  if(kind==="Rear")return [0,ax*(axialWave(-.70)+.12*follow*(mastery==="coil"?1:0))+.15*tailHit,.035*ax*sideWave(-.70,Math.cos)];
  if(kind==="Tail")return [0,ax*(axialWave(-1.45)*1.20+.16*follow*(mastery==="coil"||mastery==="torpedo"?1:0))+.26*tailHit,.045*ax*sideWave(-1.45,Math.cos)-.10*fall];
  if(kind==="Neck")return [0,.045*head*(Math.sin(headStroke)*walk*(1-wet)+Math.sin(wetStroke)*wet),head*(.28*aim+(bite?.12*charge-.15*follow:0))-.07*fall-.13*headHit];
