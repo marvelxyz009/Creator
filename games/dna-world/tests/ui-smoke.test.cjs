@@ -292,6 +292,17 @@ function runUI(sources,standalone){
    r.key("Escape",false,{target:button});r.key("Escape",true,{target:button});ok(d.mode()==="playing","Escape still resumes from button "+gpu);
    calls=[];r.key("KeyD");r.tick(2);r.key("KeyD",false);ok(calls.some(x=>Math.hypot(x.x,x.y)>.5)&&!r.errors.length,"canvas input restored "+gpu);
  }
+ // A pointer click on non-modal actions returns play focus; keyboard activation keeps native focus.
+ for(const gpu of [false,true]){
+   const h=makeHarness(sources,a.E.serialize(a.E.create(73201,0)),gpu),d=h.diag(),focus=[];
+   h.el("world").focus=options=>focus.push(options);
+   ok(h.el("save").onclick({detail:0})===true&&focus.length===0,"keyboard Save retains UI focus "+gpu);
+   const original=h.storage.get("dna-world-journal-v04");
+   ok(h.el("save").onclick({detail:1})===true&&focus.length===1&&focus[0]?.preventScroll===true,"pointer Save returns canvas focus "+gpu);
+   ok(h.storage.get("dna-world-journal-v04")===original,"Save focus handoff preserves canonical bytes "+gpu);
+   h.el("touchToggle").onclick({detail:0});ok(d.touchInput().enabled&&focus.length===1,"keyboard touch toggle retains UI focus "+gpu);
+   h.el("touchToggle").onclick({detail:1});ok(!d.touchInput().enabled&&focus.length===2&&focus[1]?.preventScroll===true,"pointer touch toggle returns canvas focus "+gpu);
+ }
  // Physical Source field buttons must follow actual engine action availability, not just experiment status.
  // This is a UI fixture; fresh-campaign.test.cjs independently exercises the earned seven-core route.
  let sourceCampaign=a.E.create(42,0,"guardian");
@@ -313,6 +324,10 @@ function runUI(sources,standalone){
    if(gpu){ok(d.renderStats().terrainPresentation==="source"&&d.renderStats().sceneryChunks===0&&d.renderStats().terrainChunks===3,"physical Source uses isolated deck and actual cover "+gpu);}
    ok(!h.el("field-wait").hidden&&h.el("field-controls-hint").textContent.includes("WASD"),"desktop Source layout "+gpu);
    const turnsBeforeFold=d.sourceField().turns;
+   const focus=[];h.el("world").focus=options=>focus.push(options);
+   h.el("field-fold").onclick({detail:0});ok(h.el("field-details").hidden&&focus.length===0,"keyboard Source fold retains UI focus "+gpu);
+   h.el("field-fold").onclick({detail:1});ok(!h.el("field-details").hidden&&focus.length===1&&focus[0]?.preventScroll===true,"pointer Source fold returns canvas focus "+gpu);
+   ok(d.sourceField().turns===turnsBeforeFold,"Source focus handoff consumes no turn "+gpu);
    ok(!h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="true","Source details initially expanded "+gpu);
    h.el("field-fold").onclick();h.tick(1);
    ok(h.el("field-details").hidden&&h.el("field-fold")["aria-expanded"]==="false"&&h.el("field-fold").textContent==="Show details","Source desktop details collapse "+gpu);
