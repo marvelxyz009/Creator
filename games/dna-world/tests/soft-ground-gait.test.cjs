@@ -1,0 +1,31 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const source=fs.readFileSync(process.env.DNA_GAIT_CANDIDATE||path.join(__dirname,'../src/visual-genesis.js'),'utf8');
+const marker='global.DNAVisual={',gaitMarker='function softGroundLeg(g,t){';assert.ok(source.includes(marker)&&source.includes(gaitMarker));
+const expose=`global.__gaitQA={prepare(g){assign(g);previewing=true;motion='walk';root=I();build();last=null;},pose(t,kind='walk'){motion=kind;const bob=hovering()?Math.sin(t*1.9)*.09:kind==='walk'?Math.sin(t*(5.6+genes[2]*.046))*.025:0;root=mm(translate(0,bob,0),family===1?scale(1.10+(genes[1]-50)*.0015,.94,1):I());if(isHybrid())root=mm(root,scale(...shapeTransform()));return {root,rig,scene,mode:frameInfo[family].locomotion,hover:hovering()};},softGroundLeg,softLegWeights,softSkinTransform,modelFor,transform};`;
+function load(src,doc){const scope={};new Function('document','performance','globalThis',src)(doc,performance,scope);return scope;}
+const scope=load(source.replace(marker,expose+marker),{createElement:()=>({getContext:()=>({})})}),V=scope.DNAVisual,Q=scope.__gaitQA;
+const dist=(a,b)=>Math.hypot(...a.slice(0,3).map((x,i)=>x-b[i])),close=(a,b,tol=1e-5)=>assert.ok(Math.abs(a-b)<=tol,`${a} != ${b}`);
+let fixtures=0,legs=0,stances=0,swings=0,weights=0,oldError=0,newError=0,soleCount=0,soleOld=0,soleNew=0,soleWorst=0;
+for(const family of [0,2,3,6,7])for(const seed of [0,42,73201,91821,4294967295])for(const variant of [0,1,2]){
+ let g=V.pure(seed,family,0);if(variant===1)g=V.combine(g,V.pure(91821,(family+3)%12,1),.30);if(variant===2)g.genes=g.genes.map((_,i)=>i%2?100:0);
+ Q.prepare(g);const first=Q.pose(0),active=Object.keys(first.rig).filter(k=>Q.softGroundLeg(k,0));assert.ok(!first.hover&&active.length>=2);fixtures++;
+ for(const name of active){const r=first.rig[name],parts=first.scene.filter(o=>o.group===name),[A,B,C]=r.joints,axis=C.map((v,i)=>v-A[i]),length=Math.hypot(...axis);assert.ok(parts.length>0&&length>0);for(const p of parts){const w=Q.softLegWeights(p);assert.strictEqual(w,Q.softLegWeights(p));assert.equal(w.length,p.vertices.length/6);for(let i=0;i<w.length;i++){const k=i*6,t=Math.max(0,Math.min(1,.5+axis.reduce((s,v,j)=>s+(p.vertices[k+j]-B[j])*v/length,0)/.18));close(w[i],t*t*(3-2*t),1e-6);}weights+=w.length;}}
+ for(let n=0;n<36;n++){const t=n/36*2*Math.PI/(2.8+g.genes[2]*.023),state=Q.pose(t),root=state.root;let support=0;
+  for(const name of active){const r=state.rig[name],p=Q.softGroundLeg(name,t),[A,B,C]=r.joints,piv=r.pivot,anchor=Q.transform(root,...A.map((x,i)=>x+piv[i])),rest=Q.transform(root,...C.map((x,i)=>x+piv[i])),a=Q.transform(p.upper,...A),b=Q.transform(p.upper,...B),bb=Q.transform(p.lower,...B),end=Q.transform(p.lower,...C),original=Q.transform(Q.modelFor(name,t),...C);
+   assert.ok(p.upper.every(Number.isFinite)&&p.lower.every(Number.isFinite));assert.ok(dist(anchor,a)<1e-5&&dist(b,bb)<1e-5);
+   const unscale=(u,v)=>Math.hypot(...u.slice(0,3).map((x,i)=>(x-v[i])/root[i*5]));close(unscale(a,b),dist(A,B));close(unscale(b,end),dist(B,C));
+   const target=rest[1]-root[13]+p.lift*root[5],error=Math.abs(end[1]-target);assert.ok(error<1e-5,'foot height');
+   if(p.stance){support++;stances++;oldError+=Math.abs(original[1]-target);newError+=error;
+    if(seed===73201&&n%6===0){let oldY=Infinity,newY=Infinity,restY=Infinity,legacy=Q.modelFor(name,t);for(const o of state.scene.filter(o=>o.group===name)){const w=Q.softLegWeights(o),v=o.vertices;for(let k=0;k<v.length;k+=6){const q=[v[k],v[k+1],v[k+2]];oldY=Math.min(oldY,Q.transform(legacy,...q)[1]);newY=Math.min(newY,Q.softSkinTransform(p.upper,p.lower,w[k/6],...q)[1]);restY=Math.min(restY,Q.transform(root,...q.map((x,i)=>x+piv[i]))[1]-root[13]);}}soleOld+=Math.abs(oldY-restY);soleNew+=Math.abs(newY-restY);soleWorst=Math.max(soleWorst,Math.abs(newY-restY));soleCount++;}
+   }else{assert.ok(p.lift>=0);swings++;}legs++;
+  }assert.ok(support>=Math.floor(active.length/2),'alternating support');
+ }
+ for(const kind of ['idle','strike']){Q.pose(0,kind);for(const name of active)assert.equal(Q.softGroundLeg(name,0),null);}
+}
+assert.equal(fixtures,75);assert.ok(soleCount>0&&soleNew<soleOld*.60&&soleWorst<.10);
+// Exercise the actual CPU raster and compare against the original rigid-leg path.
+function canvas(){let w=0,h=0,data=new Uint8ClampedArray();const c={get width(){return w},set width(v){w=v;data=new Uint8ClampedArray(w*h*4)},get height(){return h},set height(v){h=v;data=new Uint8ClampedArray(w*h*4)},get data(){return data},getContext(){return ctx}};
+ const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}),clearRect(){data.fill(0)},putImageData(img){assert.equal(img.data.length,data.length);data.set(img.data)},getImageData(){return {data:data.slice()}},drawImage(src,...a){let sx=0,sy=0,sw=src.width,sh=src.height,dx=0,dy=0,dw=sw,dh=sh;if(a.length===2)[dx,dy]=a;else if(a.length===4)[dx,dy,dw,dh]=a;else [sx,sy,sw,sh,dx,dy,dw,dh]=a;const v=src.data;for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const i=4*(Math.floor(sy+y*sh/dh)*src.width+Math.floor(sx+x*sw/dw)),j=4*((dy+y)*w+dx+x);data[j]=v[i];data[j+1]=v[i+1];data[j+2]=v[i+2];data[j+3]=v[i+3]}}};return c;}
+const raster=load(source,{createElement:canvas}).DNAVisual,reference=process.env.DNA_GAIT_REFERENCE?fs.readFileSync(process.env.DNA_GAIT_REFERENCE,'utf8'):source.replace(gaitMarker,gaitMarker+'return null;'),rigid=load(reference,{createElement:canvas}).DNAVisual;let unchanged=0,changed=0;
+for(let f=0;f<12;f++){const g=V.pure(73201,f,0),target=[0,2,3,6,7].includes(f);for(const [dir,pose] of [[0,0],[1,8],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6]]){const a=rigid.bake(g,dir,pose,240),b=raster.bake(g,dir,pose,240),equal=a.width===b.width&&a.height===b.height&&a.anchorX===b.anchorX&&a.anchorY===b.anchorY&&Buffer.from(a.data).equals(Buffer.from(b.data));if(!target||pose===0||pose>=7){assert.ok(equal,`unexpected image change ${f} ${pose}`);unchanged++;}else{assert.ok(!equal,`missing gait change ${f} ${pose}`);changed++;}assert.ok(b.data.some((x,i)=>i%4===3&&x));}}
+console.log('CPU articulated gait',{fixtures,legs,stances,swings,weights,meanStanceBefore:oldError/stances,meanStanceAfter:newError/stances,soleCount,meanSoleBefore:soleOld/soleCount,meanSoleAfter:soleNew/soleCount,soleWorst,unchanged,changed});
