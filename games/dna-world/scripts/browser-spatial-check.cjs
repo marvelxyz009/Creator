@@ -21,6 +21,17 @@ const trials=[['arrow-up',2.2,true,.42],['wrong-height',2.2,false,.42],['air-str
  await page.evaluate(()=>dnaSpatialDiagnostics.seek('wing-plunge',0));await page.click('#play');await page.waitForFunction(()=>dnaSpatialDiagnostics.state().damage>0,{},{timeout:30000});report.livePlayback=true;
  await page.goto(pathToFileURL(path.join(root,'play.html')).href);await page.click('#begin');
  await page.waitForFunction(()=>dnaWorldDiagnostics.renderer()==='webgl2'&&dnaWorldDiagnostics.renderStats().models>0,{},{timeout:30000});
+ // Exercise actual CSS layout and HUD on the same production game page.
+ const focusSnapshot=()=>page.evaluate(()=>{const $=id=>document.getElementById(id);return {width:$('stage').getBoundingClientRect().width,left:getComputedStyle($('genomePanel')).display,right:getComputedStyle($('ecosystemPanel')).display,button:getComputedStyle($('focusViewBtn')).display,pressed:$('focusViewBtn').getAttribute('aria-pressed'),hp:$('focusHp').textContent==='HP '+$('hpText').textContent,energy:$('focusEnergy').textContent==='EN '+$('energyText').textContent,weapon:$('focusWeapon').textContent===$('weaponName').textContent};});
+ const focusBefore=await focusSnapshot();
+ await page.click('#focusViewBtn');await page.waitForFunction(()=>getComputedStyle(document.getElementById('genomePanel')).display==='none');
+ const focused=await focusSnapshot();
+ if(focused.width<focusBefore.width+150||focused.left!=='none'||focused.right!=='none'||focused.pressed!=='true'||!focused.hp||!focused.energy||!focused.weapon)throw Error('Focus layout/vitals '+JSON.stringify({focusBefore,focused}));
+ await page.screenshot({path:path.join(out,'game-focus-view.png')});
+ await page.click('#focusViewBtn');await page.waitForFunction(()=>getComputedStyle(document.getElementById('genomePanel')).display!=='none');
+ const restored=await focusSnapshot();
+ if(Math.abs(restored.width-focusBefore.width)>1||restored.right==='none'||restored.pressed!=='false')throw Error('Focus restore '+JSON.stringify(restored));
+ report.focus={before:focusBefore,focused,restored};
  const saves=await page.evaluate(()=>Object.fromEntries(['flight','swim'].map(kind=>{let E=dnaWorldDiagnostics.engine,w=E.create(73201,kind==='flight'?4:1,'adaptive',kind==='flight'?'stilldunes':'glasswater');w.p.x=kind==='flight'?65:w.region.water.x;w.p.y=kind==='flight'?65:w.region.water.y;w.p.altitude=kind==='flight'?120:-100;return [kind,E.serialize(w)];})));
  // Close the original live WebGL context before starting the foreground fixture.
  // CI 48671360124 observed an unchanged simulation clock (0) for 20 seconds.
