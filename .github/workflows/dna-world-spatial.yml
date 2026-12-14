@@ -33,7 +33,8 @@ concurrency:
 jobs:
   spatial:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    # Full deterministic suite plus eleven native browser groups exceeded 22 minutes.
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: games/dna-world
