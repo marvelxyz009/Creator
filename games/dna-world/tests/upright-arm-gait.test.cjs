@@ -15,6 +15,18 @@ for(let i=0;i<64;i++)for(const gait of [0,.25,.5,1]){
  check(Math.abs(r[0])<=.028+1e-12&&r[1]>=0&&r[1]<=.008+1e-12,'bounded excursion');
 }
 check(arm(1,0,1,1)[0]<0&&arm(1,Math.PI*1.16,1,1)[0]>0,'arm opposes same-side forward/backward planted foot');
+const free=create.freeArmGaitOffset;
+for(let i=0;i<32;i++)for(const weapon of ['blade','focus','pike','bow']){
+ const p=i*Math.PI/16,one=weapon==='blade'||weapon==='focus';
+ const x=free(2,p,-1,1,0,2,weapon,'idle',0);
+ check(one?near(x,arm(2,p,-1,1)):x===null,'only free one-handed arm swings');
+ check(free(2,p,1,1,0,2,weapon,'idle',0)===null,'weapon hand unchanged');
+ for(const action of ['windup','release'])check(free(2,p,-1,1,0,2,weapon,action,0)===null,'committed action unchanged');
+ check(free(2,p,-1,1,0,2,weapon,'idle',.5)===null,'defense pose unchanged');
+ check(free(2,null,-1,1,0,2,weapon,'idle',0)===null,'air and studio legacy');
+ check(free(2,p,-1,1,0,4,weapon,'idle',0)===null,'non-biped legacy');
+}
+
 let captured=[],model=null,numbers=1,draws=0;const constants={};
 const gl=new Proxy({}, {get(o,k){
  if(k==='getShaderParameter'||k==='getProgramParameter')return()=>true;
