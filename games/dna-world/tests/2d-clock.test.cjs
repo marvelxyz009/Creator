@@ -19,7 +19,7 @@ for(const [m,w] of [['playing',world],['source-field',field]]){
  assert(a.poses.length>0&&a.material.length>0);assert.deepEqual(a,b,'paused 2D draws use simulation clock');checked++;
  assert(a.material.every(t=>t===5));assert(a.poses.includes(V.motionPose(w.p.genome,5,false,0)));checked++;
  w.clock=5.22;const c=sample(101,m);assert(c.material.every(t=>t===5.22));assert.notDeepEqual(c,a);checked++;
- w.p.moving=true;w.p.motionTime=1.2;const d=sample(102,m);assert(d.poses.includes(V.motionPose(w.p.genome,1.2,true,0)));checked++;
+ w.p.moving=true;w.p.motionTime=1.2;const d=sample(102,m);const continuous=['winged','swimmer','hover','radial','colonial'].includes(V.frames[w.p.genome.family].locomotion), expected=1+Math.floor((continuous?w.clock:1.2)*(5.2+(w.p.genome.genes?.[2]||50)*.042))%6;assert(d.poses.includes(expected),'moving sprite uses the correct simulation or locomotion clock');checked++;if(continuous){assert.deepEqual(d.poses,c.poses,'continuous sprite does not jump when movement starts');checked++;}
  env.gpu=true;env.gpuResult=true;const gpu=sample(105,m);assert.deepEqual(gpu.gpu,[105]);assert.equal(gpu.poses.length,0);checked++;
  env.gpuResult=false;const fallback=sample(106,m);assert.deepEqual(fallback.gpu,[106]);assert(fallback.material.every(t=>t===w.clock));assert.deepEqual(fallback.poses,d.poses);checked++;env.gpu=false;
 }
