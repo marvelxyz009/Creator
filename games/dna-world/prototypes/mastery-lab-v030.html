@@ -2285,6 +2285,37 @@ function terrainForm(seed,x,z){
  const r=()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h/4294967296;};
  return {turn:r()*Math.PI*2,aspect:.64+r()*.36,height:.84+r()*.32,lean:.08+r()*.27,spread:.80+r()*.20,twist:(r()-.5)*.9};
 }
+// Biome-specific ground inlays. All vertices stay inside the original stratum;
+// no collision, water depth, navigation or simulation changes.
+function terrainGroundMotifs(id,x,z,rx,rz,cs,sn){
+ const items=[],point=([u,v])=>[x+u*rx*cs-v*rz*sn,z+u*rx*sn+v*rz*cs];
+ const add=(poly,color,weight)=>{
+  let vertices=poly.map(point),area=vertices.reduce((a,p,i)=>{let q=vertices[(i+1)%vertices.length];return a+p[0]*q[1]-q[0]*p[1]},0);
+  if(area>0)vertices.reverse(); // clockwise in XZ gives upward-facing normal
+  items.push({vertices,color,weight});
+ };
+ if(id==="lumen"){
+  add([[-.48,-.023],[.48,-.023],[.48,.023],[-.48,.023]],"#729a59",.43);
+  for(let i=0;i<3;i++)for(let sign of [-1,1]){
+   const u=-.35+i*.24,v=sign;
+   add([[u,.024*v],[u-.025,.12*v],[u+.12,.32*v],[u+.17,.13*v],[u+.09,.024*v]],i===1?"#8aab65":"#587d52",.42);
+  }
+ }else if(id==="glasswater"){
+  for(let i=0;i<3;i++){
+   const u=-.31+i*.30,v=i%2===0?1:-1;
+   const a=[u-.10,-.28*v],b=[u+.08,-.06*v],c=[u+.03,.28*v],d=[u-.04,.02*v];
+   add([a,b,d],"#96b9c5",.46);add([b,c,d],"#344e70",.46);
+  }
+ }else{
+  for(let j=-1;j<=1;j++){
+   let xs=[-.42,-.14,.14,.42],line=xs.map(u=>[u,j*.21+.17*u*u]);
+   for(let i=1;i<line.length;i++){let a=line[i-1],b=line[i];
+    add([[a[0],a[1]-.025],[b[0],b[1]-.025],[b[0],b[1]+.025],[a[0],a[1]+.025]],j===0?"#c0a170":"#ad8356",.47);
+   }
+  }
+ }
+ return items;
+}
 // Shared low-profile ground strata: deterministic, region-specific and strictly cosmetic.
 function terrainGroundPatches(reg){
  const colors=reg.id==="lumen"?["#3d6950","#526a3e","#244f43"]:reg.id==="glasswater"?["#506c7a","#44566d","#608c9c"]:["#80644b","#6c4c38","#a2845b"],patches=[];
@@ -2296,7 +2327,7 @@ function terrainGroundPatches(reg){
   if([reg.spawn,...(reg.relays||[]),reg.sanctuary].some(q=>q&&Math.hypot(x-q.x,z-q.y)<rx+38))continue;
   const angle=reg.id==="stilldunes"?.28+f.twist*.32:f.turn,cs=Math.cos(angle),sn=Math.sin(angle),outer=[];
   for(let i=0;i<9;i++){const a=i*Math.PI*2/9,k=.82+.18*Math.sin(i*2.399+f.turn),px=Math.cos(a)*rx*k,pz=Math.sin(a)*rz*k;outer.push([x+px*cs-pz*sn,z+px*sn+pz*cs]);}
-  patches.push({x,z,outer,inner:outer.map(p=>[x+(p[0]-x)*.55,z+(p[1]-z)*.55]),color:colors[(col+row*2+Math.floor(f.turn*3))%3]});
+  patches.push({x,z,outer,inner:outer.map(p=>[x+(p[0]-x)*.55,z+(p[1]-z)*.55]),color:colors[(col+row*2+Math.floor(f.turn*3))%3],motifs:terrainGroundMotifs(reg.id,x,z,rx,rz,cs,sn)});
  }
  return patches;
 }
@@ -2705,9 +2736,13 @@ function framebufferOK(){let status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);re
   for(let i=0;i<28;i++){let a=i*PI*2/28,xx=x+Math.cos(a)*(R+.08),zz=z+Math.sin(a)*(R+.08);rock(parts,xx,-.05,zz,.11+.09*(i%4),.07+.035*(i%3),rim,r);}
  }
  // Thin natural strata sit above ground and below the expedition path; they never enter the basin or alter navigation.
- for(const p of terrainGroundPatches(w.region))for(const [ring,y,weight] of [[p.outer,-.050,.15],[p.inner,-.046,.27]]){
-  const tint=mat(p.color,.9),m={...ground,c:ground.c.map((v,k)=>mix(v,tint.c[k],weight))};
-  const points=[[p.x/U,y,p.z/U],...ring.map(q=>[q[0]/U,y,q[1]/U])],faces=ring.map((_,i)=>[0,1+(i+1)%ring.length,1+i]);mesh(parts,points,faces,m);
+ for(const p of terrainGroundPatches(w.region)){
+  for(const [ring,y,weight] of [[p.outer,-.050,.15],[p.inner,-.046,.27]]){
+   const tint=mat(p.color,.9),m={...ground,c:ground.c.map((v,k)=>mix(v,tint.c[k],weight))};
+   const points=[[p.x/U,y,p.z/U],...ring.map(q=>[q[0]/U,y,q[1]/U])],faces=ring.map((_,i)=>[0,1+(i+1)%ring.length,1+i]);mesh(parts,points,faces,m);
+  }
+  for(const motif of p.motifs){const tint=mat(motif.color,.9),m={...ground,c:ground.c.map((v,k)=>mix(v,tint.c[k],motif.weight))};
+   mesh(parts,motif.vertices.map(q=>[q[0]/U,-.041,q[1]/U]),[motif.vertices.map((_,i)=>i)],m);}
  }
  // Broad curved walkable paths in geometry, subdued so terrain does not compete with combat.
  // Curved, feathered earth route: no luminous rectangular strips.

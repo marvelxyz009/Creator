@@ -78,7 +78,7 @@ function createTerrain(reg){
  let b=document.createElement("canvas");b.width=E.MAX_X;b.height=E.MAX_Y;let c=b.getContext("2d"),r=rng(reg.seed^674),th=reg.theme,style=reg.id;
  let grad=c.createLinearGradient(0,0,b.width,b.height);grad.addColorStop(0,th.stone);grad.addColorStop(.38,th.ground);grad.addColorStop(1,th.edge);c.fillStyle=grad;c.fillRect(0,0,b.width,b.height);
  // Use the same strata in the fallback renderer, beneath the path and other terrain details.
- for(const p of globalThis.createDNAGPUScene?.terrainGroundPatches?.(reg)||[]){c.save();c.fillStyle=p.color;for(const [ring,alpha] of [[p.outer,.22],[p.inner,.18]]){c.globalAlpha=alpha;c.beginPath();ring.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();}c.restore();}
+ for(const p of globalThis.createDNAGPUScene?.terrainGroundPatches?.(reg)||[]){c.save();c.fillStyle=p.color;for(const [ring,alpha] of [[p.outer,.22],[p.inner,.18]]){c.globalAlpha=alpha;c.beginPath();ring.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();}for(const motif of p.motifs||[]){c.fillStyle=motif.color;c.globalAlpha=motif.weight;c.beginPath();motif.vertices.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();}c.restore();}
  let route=[{x:60,y:460},reg.spawn,...reg.relays,reg.sanctuary,{x:1400,y:reg.sanctuary.y}];c.save();c.lineCap="round";c.beginPath();c.moveTo(route[0].x,route[0].y);
  for(let i=1;i<route.length-1;i++){let q=route[i],n=route[i+1];c.quadraticCurveTo(q.x,q.y,(q.x+n.x)/2,(q.y+n.y)/2);}c.lineTo(route.at(-1).x,route.at(-1).y);
  c.strokeStyle=th.path+"30";c.lineWidth=156;c.stroke();c.strokeStyle=th.path+"22";c.lineWidth=86;c.stroke();c.strokeStyle=th.path+"14";c.lineWidth=42;c.stroke();c.restore();
