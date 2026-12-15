@@ -3171,7 +3171,7 @@ function pose(data,actor,time,weaponId=null,gaitBlend=null,ctx=null){
  // Grounded weapon anticipation and recovery: keep grip/contact keyframes untouched.
  // Different delivery forms load the stance differently; do not move the aiming pose in flight or water.
  if(weaponId&&act.kind===weaponId&&!actor.dead&&!flight&&!swim&&wet<=1e-6&&!drive&&!actor.maneuver&&!mastery&&!dw&&!react.hit&&!react.dodge&&gait<.05&&data.legCount>=2&&["ground","upright","rooted"].includes(data.mode)){
-  const profile=weaponId==="blade"?[.055,.035,.035,.022]:weaponId==="pike"?[.065,.055,.040,.030]:weaponId==="bow"?[.026,.016,.018,.010]:weaponId==="focus"?[.035,.020,.026,.015]:null;
+  const profile=weaponId==="blade"?[.055,.035,.035,.022]:weaponId==="pike"?[.0325,.0275,.020,.015]:weaponId==="bow"?[.026,.016,.018,.010]:weaponId==="focus"?[.035,.020,.026,.015]:null;
   if(profile){let wind=act.phase==="windup",u=wind?cl(act.t/.36,0,1):act.phase==="release"?cl((act.t-.56)/.44,0,1):0,heavy=cl(((ctx?.mass??1.2)-.7)/1.5,0,1),load=Math.sin(PI*u)**2*(1-gait/.05)*(.45+.55*limbHealth)*(.65+.35*heavy),i=wind?0:2;
    bodyLift-=profile[i]*load;bodyMove-=profile[i+1]*load;
   }

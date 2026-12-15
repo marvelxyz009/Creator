@@ -5,7 +5,7 @@ const scope={};new Function('document','performance','globalThis',visual)({creat
 function load(s){let m={exports:{}};new Function('module',s.replace(' function view(e,c){',' return {pose,transform};\n function view(e,c){'))(m);return m.exports({getContext:()=>({})},V);}
 const Q=load(source),R=load(process.env.DNA_GPU_REFERENCE?fs.readFileSync(process.env.DNA_GPU_REFERENCE,'utf8'):source.slice(0,i)+source.slice(j));
 const diff=(p,q)=>Math.max(...p.map((m,i)=>Math.max(...m.map((v,j)=>Math.abs(v-q[i][j])))));let fixtures=0,checked=0,unchanged=0,changed=0,footDelta=0,footCount=0,excluded=0;
-const profiles={blade:[.055,.035,.035,.022],pike:[.065,.055,.040,.030],bow:[.026,.016,.018,.010],focus:[.035,.020,.026,.015]};
+const profiles={blade:[.055,.035,.035,.022],pike:[.0325,.0275,.020,.015],bow:[.026,.016,.018,.010],focus:[.035,.020,.026,.015]};
 for(let f=0;f<12;f++)for(const seed of [42,73201])for(const hybrid of [false,true]){
  let g=V.pure(seed,f,0);if(hybrid)g=V.combine(g,V.pure(91821,(f+3)%12,1),.25);let d=V.meshData(g,.72);d.legCount=Object.keys(d.rig).filter(k=>/leg/i.test(k)&&d.rig[k].joints).length;d.index=Object.fromEntries(d.groups.map((k,i)=>[k,i]));fixtures++;
  for(const [weapon,profile] of Object.entries(profiles))for(const phase of ['windup','release'])for(let k=0;k<=10;k++){
